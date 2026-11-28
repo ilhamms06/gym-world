@@ -26,13 +26,13 @@ export function gambarPotret(cv: HTMLCanvasElement, pr: Profil): void {
   if (pr.gayaRambut !== 'botak') {
   x.beginPath(); x.moveTo(S * 0.22, S * 0.5); x.quadraticCurveTo(c, S * 0.28, S * 0.78, S * 0.5); x.lineTo(S * 0.72, S * 0.4); x.quadraticCurveTo(c, S * 0.3, S * 0.28, S * 0.4); x.closePath(); x.fill();
   }
-  // mata dan senyum
+  // mata besar gelap berkilau dan senyum kecil, sama seperti model 3D
   for (const ex of [0.38, 0.62]) {
-    x.fillStyle = '#fff'; x.beginPath(); x.ellipse(S * ex, S * 0.58, S * 0.07, S * 0.09, 0, 0, 7); x.fill(); x.stroke();
-    x.fillStyle = '#1b1233'; x.beginPath(); x.ellipse(S * ex + 1, S * 0.6, S * 0.035, S * 0.05, 0, 0, 7); x.fill();
+    x.fillStyle = '#20172a'; x.beginPath(); x.ellipse(S * ex, S * 0.6, S * 0.065, S * 0.09, 0, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(S * ex + S * 0.02, S * 0.56, S * 0.022, 0, 7); x.fill();
   }
-  x.fillStyle = '#7a2a2a';
-  x.beginPath(); x.moveTo(S * 0.36, S * 0.73); x.quadraticCurveTo(c, S * 0.9, S * 0.64, S * 0.73); x.quadraticCurveTo(c, S * 0.77, S * 0.36, S * 0.73); x.fill(); x.stroke();
+  x.strokeStyle = '#2b1a2a'; x.lineCap = 'round'; x.lineWidth = S * 0.035;
+  x.beginPath(); x.arc(c, S * 0.7, S * 0.07, 0.2 * Math.PI, 0.8 * Math.PI); x.stroke();
   x.fillStyle = 'rgba(255,120,110,.5)';
   for (const ex of [0.28, 0.72]) { x.beginPath(); x.ellipse(S * ex, S * 0.68, S * 0.05, S * 0.03, 0, 0, 7); x.fill(); }
 }

@@ -154,7 +154,7 @@ const KEPALA = () => jala(28, 18, (u, v, L, O) => {
 /** Penutup rambut: kepala diperbesar sedikit, tepinya turun di belakang dan naik di depan. */
 const TOPI = (turun: number) => jala(28, 12, (u, v) => {
   const ph = u * Math.PI * 2, belakang = (1 - Math.cos(ph)) / 2;
-  const th = v * Math.PI * (0.34 + belakang * (0.44 + turun));
+  const th = v * Math.PI * (0.36 + Math.pow(belakang, 0.8) * (0.5 + turun));
   const p = titikKepala(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph), 0, 0, 1.075);
   return [p[0], p[1] + 0.01, p[2] - 0.015];
 }, false);
@@ -171,10 +171,10 @@ const PI = Math.PI;
 const GAYA_RUMBAI: Record<GayaRambut, DefRumbai[]> = {
   jambul: [
     { th: 0.17 * PI, ph: 0, arah: [0, 1, 1.1], panjang: 0.36, jari: 0.125, lengkung: -0.55 },
-    { th: 0.2 * PI, ph: 0.6, arah: [0.7, 1, 0.5], panjang: 0.32, jari: 0.11, lengkung: 0.35 },
-    { th: 0.2 * PI, ph: -0.6, arah: [-0.7, 1, 0.5], panjang: 0.32, jari: 0.11, lengkung: -0.35 },
-    { th: 0.3 * PI, ph: 1.7, arah: [1, 0.8, -0.5], panjang: 0.28, jari: 0.1, lengkung: 0.3 },
-    { th: 0.3 * PI, ph: -1.7, arah: [-1, 0.8, -0.5], panjang: 0.28, jari: 0.1, lengkung: -0.3 },
+    { th: 0.22 * PI, ph: 0.7, arah: [0.35, 1, 0.1], panjang: 0.3, jari: 0.11, lengkung: 0.3 },
+    { th: 0.22 * PI, ph: -0.7, arah: [-0.35, 1, 0.1], panjang: 0.3, jari: 0.11, lengkung: -0.3 },
+    { th: 0.34 * PI, ph: 1.8, arah: [0.55, 0.9, -0.6], panjang: 0.26, jari: 0.1, lengkung: 0.3 },
+    { th: 0.34 * PI, ph: -1.8, arah: [-0.55, 0.9, -0.6], panjang: 0.26, jari: 0.1, lengkung: -0.3 },
     { th: 0.25 * PI, ph: PI, arah: [0, 0.8, -1], panjang: 0.3, jari: 0.12, lengkung: 0.4 },
   ],
   pendek: [
@@ -274,7 +274,7 @@ export function buatAvatar(pr: Profil): Avatar {
     tambah(l, g.lenganPendek, mBaju, true);
     tambah(l, g.tangan, mKulit, true);
     const j = tambah(l, g.jempol, mKulit);
-    j.position.set(-sisi * 0.058, -0.585, 0.035);
+    j.position.set(-sisi * 0.058, -0.585, 0.035); j.userData.tanpaGaris = true;
   }
 
   const kepala = new THREE.Group();
@@ -303,7 +303,7 @@ export function buatAvatar(pr: Profil): Avatar {
     const kilau = tambah(kepala, g.kilau, matKilau);
     kilau.position.set(sx * 0.135 + 0.025, 0.02, 0.335); kilau.castShadow = false; kilau.userData.tanpaGaris = true;
     const alis = tambah(kepala, g.alis, mRambut);
-    alis.position.set(sx * 0.14, 0.115, 0.31); alis.rotation.set(0, 0, PI / 2 + sx * 0.12); alis.castShadow = false;
+    alis.position.set(sx * 0.14, 0.115, 0.31); alis.rotation.set(0, 0, PI / 2 + sx * 0.12); alis.castShadow = false; alis.userData.tanpaGaris = true;
     mata.push(m);
   }
   const pipi: THREE.Mesh[] = [];
