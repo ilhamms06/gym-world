@@ -9,9 +9,9 @@ Tanpa langkah ini permainan tetap jalan dalam mode lokal (progres di perangkat s
 
 ## 2. Skema dan RLS
 
-Buka **SQL Editor**, tempel seluruh isi `supabase/migrations/20261128000000_awal.sql`, jalankan. Atau pakai CLI Supabase: `supabase db push`.
+Jalankan dua berkas di `supabase/migrations/` berurutan di **SQL Editor** (atau `supabase db push`): `20261128000000_awal.sql` (tabel, RLS, pemicu) lalu `20261128000100_hak_akses.sql` (hak akses role `authenticated`). Proyek Supabase baru tidak lagi memberi hak otomatis pada tabel buatan SQL; tanpa berkas kedua, pemain yang login pun mendapat `permission denied for table ...`. Role `anon` sengaja tidak diberi hak apa pun.
 
-Setelah itu, di **Table Editor** semua tabel (`profil`, `progres`, `log_latihan`, `blokir`, `laporan`) harus berlabel *RLS enabled*. Migrasi yang sama diuji otomatis di `test/rls.test.ts` (Postgres sungguhan lewat PGlite): pemain lain tidak bisa membaca progres, menulis atas nama orang lain, atau memalsukan laporan.
+Setelah itu, di **Table Editor** semua tabel (`profil`, `progres`, `log_latihan`, `blokir`, `laporan`) harus berlabel *RLS enabled*. Kedua migrasi diuji otomatis di `test/rls.test.ts` (Postgres sungguhan lewat PGlite, hak akses hanya dari migrasi): pemain lain tidak bisa membaca progres, menulis atas nama orang lain, atau memalsukan laporan.
 
 ## 3. Login
 

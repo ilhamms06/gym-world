@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import migrasi from '../supabase/migrations/20261128000000_awal.sql?raw';
+import hakAkses from '../supabase/migrations/20261128000100_hak_akses.sql?raw';
 
 /**
  * Menjalankan migrasi SQL asli di Postgres (PGlite) dan memeriksa RLS dan pemicu sebagai pengguna berbeda.
@@ -30,7 +31,7 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(prelude);
   await db.exec(migrasi);
-  await db.exec('grant select, insert, update, delete on all tables in schema public to anon, authenticated; grant usage on all sequences in schema public to anon, authenticated;');
+  await db.exec(hakAkses); // hak akses datang dari migrasi, bukan GRANT buatan uji: yang diuji adalah yang benar-benar dipasang
   await sebagai(A, async () => {
     await db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [A, 'Budi', tampilan]);
     await db.query('insert into progres (user_id, data, versi) values ($1, $2, 2)', [A, pemain()]);
@@ -62,11 +63,17 @@ describe('RLS dan pemicu', () => {
     expect(hapus.affectedRows).toBe(0);
   });
 
-  it('pengguna tanpa sesi (anon) tidak melihat apa pun dan tidak bisa menulis', async () => {
-    // Tanpa kebijakan untuk anon, RLS menyaring semua baris (bukan galat): hasilnya kosong.
-    expect((await sebagai(null, () => db.query('select * from profil'))).rows).toEqual([]);
-    expect((await sebagai(null, () => db.query('select * from progres'))).rows).toEqual([]);
-    expect(await sebagai(null, () => galat(() => db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [A, 'Anon', tampilan])))).toMatch(/row-level security/);
+  it('pengguna tanpa sesi (anon) tidak punya hak apa pun atas tabel', async () => {
+    for (const tabel of ['profil', 'progres', 'log_latihan', 'blokir', 'laporan']) {
+      expect(await sebagai(null, () => galat(() => db.query(`select * from ${tabel}`))), tabel).toMatch(/permission denied/);
+    }
+    expect(await sebagai(null, () => galat(() => db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [A, 'Anon', tampilan])))).toMatch(/permission denied/);
+  });
+
+  it('pemain login hanya punya hak yang dibutuhkan: progres tidak bisa dihapus, laporan tidak bisa dibaca', async () => {
+    expect(await sebagai(A, () => galat(() => db.query('delete from progres where user_id = $1', [A])))).toMatch(/permission denied/);
+    expect(await sebagai(A, () => galat(() => db.query('select * from laporan')))).toMatch(/permission denied/);
+    expect(await sebagai(A, () => galat(() => db.query('update blokir set dibuat = now()')))).toMatch(/permission denied/);
   });
 
   it('nama harus unik tanpa memandang huruf besar dan valid', async () => {
@@ -109,7 +116,6 @@ describe('RLS dan pemicu', () => {
 
   it('laporan: bisa dikirim sebagai diri sendiri, tidak bisa dibaca atau dipalsukan', async () => {
     await sebagai(A, () => db.query(`insert into laporan (pelapor, terlapor, alasan) values ($1, $2, 'spam')`, [A, B]));
-    expect((await sebagai(A, () => db.query('select * from laporan'))).rows).toEqual([]);
     expect(await sebagai(B, () => galat(() => db.query(`insert into laporan (pelapor, terlapor, alasan) values ($1, $2, 'palsu')`, [A, B])))).toMatch(/row-level security/);
     expect(await sebagai(A, () => galat(() => db.query(`insert into laporan (pelapor, terlapor, alasan) values ($1, $2, '')`, [A, B])))).toMatch(/alasan/);
     const jumlah = await db.query<{ n: number }>('select count(*)::int as n from laporan');
