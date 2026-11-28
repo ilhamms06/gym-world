@@ -24,7 +24,7 @@ Jalankan `npm run build` dan `npm test` sebelum menyatakan pekerjaan selesai.
 ## Aturan
 
 1. `src/sim/` tidak boleh mengimpor three, DOM, atau `src/render/` dan `src/ui/`. Jangan pakai `Math.random()` di sana.
-2. Jenis alat didefinisikan sekali di `src/data/alat.ts` (`KATALOG_ALAT`); penempatannya ada di denah club. Menambah jenis alat = tambah di `JENIS_ALAT` dan katalog, model di `src/render/alat.ts`, dan gaya pakai di `GAYA` (`src/main.ts`). Menambah alat di club = satu baris di `alat` pada berkas denah.
+2. Jenis alat didefinisikan sekali di `src/data/alat.ts` (`KATALOG_ALAT`); penempatannya ada di denah club. Menambah jenis alat = tambah di `JENIS_ALAT` dan katalog, model di `src/render/alat.ts` (bagian yang bergerak didaftarkan dengan `gerak()`), tempat berdiri di `TEMPAT` (`src/main.ts`), dan pose di `POSE_ALAT` (`src/render/gerakan.ts`). Menambah alat di club = satu baris di `alat` pada berkas denah.
 3. Konvensi model: depan = +Z, titik asal di lantai. `rot` pada data alat = putaran model dan dipakai menghitung titik berdiri pemain.
 4. Kalau bentuk `Pemain` berubah, tambahkan cabang di `migrasi()` (`src/sim/save.ts`) dan naikkan `VERSI_SIMPANAN`.
 5. Bahasa Indonesia untuk nama variabel dan komentar; komentar hanya menjelaskan kenapa.
@@ -43,6 +43,10 @@ Cel-shaded kartun: semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts`
 ## Belum dikerjakan
 
 Lihat `docs/RENCANA.md`. Singkatnya: dunia interior saja, gaya membulat, denah berbasis data, avatar chibi, backend, multiplayer, interaksi sosial, NPC PT dan MANAGER, desain menu baru. Suara dan mode manajemen gym sengaja ditunda.
+
+## Gerak karakter
+
+`render/gerakan.ts`: tiap bingkai pose dihitung sebagai `Rangka` (pinggul, putaran badan, sudut tiap sendi), diperhalus, lalu dipasang ke avatar. Siku dan lutut menekuk lewat morph di geometri lengan dan kaki (`tekukSendi` di `render/avatar.ts`; normal dan garis tepi ikut). Badan berputar di `Avatar.panggul` (rebah, duduk, membungkuk). Kaki dan lengan yang harus menyentuh sesuatu (lantai, pedal, setang, gagang kabel) memakai IK dua ruas (`ik`, `kakiKe`, `lenganKe`); bagian alat yang mengikuti tubuh (palang bench dan smith) dibaca dari posisi tangan atau bahu (`susul`). Pose dinamai sama dengan jenis alat. Bagian alat yang bergerak ada di `userData.gerak` grup alat dan dikumpulkan di `dunia.bagianAlat`; `pulihkanBagian` mengembalikannya setelah latihan. Satuan avatar = model (grup diskalakan 0,85); angka dalam meter diubah dengan `M()`. Di pengembangan, `__ftl.pakaiAlat('bench1')` memulai latihan tanpa batas waktu.
 
 ## Tampilan dan UI
 

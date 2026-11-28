@@ -2,7 +2,8 @@ import './style.css';
 import * as THREE from 'three';
 import type { DefAlat, JenisAlat } from './data/alat';
 import { CLUB, type Club } from './data/club';
-import { animasiAvatar, buatAvatar, terapkanTubuh, type Avatar, type Pose } from './render/avatar';
+import { buatAvatar, terapkanTubuh, type Avatar } from './render/avatar';
+import { animasiAvatar, pulihkanBagian, type Pose } from './render/gerakan';
 import { buatDunia, type Tabrak } from './render/dunia';
 import type { Interaksi } from './sim/denah';
 import { buatEfek } from './render/efek';
@@ -99,22 +100,31 @@ const tampilTubuh = { lemak: P.lemak, otot: P.otot };
 interface Pakai { alat: DefAlat; t: number }
 let pakai: Pakai | null = null;
 
-/** Cara tiap jenis alat dipakai: pose, titik berdiri (lokal terhadap alat), dan arah hadap relatif. */
-const GAYA: Record<JenisAlat, { pose: Pose; off: [number, number, number]; hadap: number }> = {
-  treadmill: { pose: 'lari', off: [0, 0.27, 0], hadap: 0 },
-  sepeda: { pose: 'kayuh', off: [0, 0.2, -0.25], hadap: 0 },
-  bench: { pose: 'angkat', off: [0, 0, -1.15], hadap: 0 },
-  rak: { pose: 'angkat', off: [0, 0, 1.0], hadap: Math.PI },
-  cable: { pose: 'angkat', off: [0, 0, 0.85], hadap: Math.PI },
-  smith: { pose: 'angkat', off: [0, 0, 0.75], hadap: Math.PI },
-  elips: { pose: 'kayuh', off: [0, 0.25, 0], hadap: 0 },
+/**
+ * Tempat berdiri saat memakai alat (lokal terhadap alat), arah hadap relatif, dan tinggi pijakan. Gerak tubuhnya
+ * (tiduran, mengayuh, jongkok) ada di `render/gerakan.ts`; pose dinamai sama dengan jenis alatnya.
+ */
+const TEMPAT: Record<JenisAlat, { off: [number, number, number]; hadap: number }> = {
+  treadmill: { off: [0, 0.27, 0], hadap: 0 },
+  sepeda: { off: [0, 0, 0], hadap: 0 },
+  bench: { off: [0, 0, 0], hadap: 0 },
+  rak: { off: [0.75, 0, 0], hadap: -Math.PI / 2 }, // di samping rak, menghadapnya
+  cable: { off: [0, 0, 0.85], hadap: Math.PI },
+  smith: { off: [0, 0, 0], hadap: 0 },
+  elips: { off: [0, 0, 0], hadap: 0 },
 };
 
 const titikPakai = (a: DefAlat) => {
-  const g = GAYA[a.jenis], c = Math.cos(a.rot), s = Math.sin(a.rot);
+  const g = TEMPAT[a.jenis], c = Math.cos(a.rot), s = Math.sin(a.rot);
   const [ox, oy, oz] = g.off;
   return { x: a.x + ox * c + oz * s, y: oy, z: a.z - ox * s + oz * c, yaw: a.rot + g.hadap };
 };
+
+/** Akhiri latihan (selesai atau batal): bagian alat dikembalikan ke tempatnya. */
+function akhiriPakai(): void {
+  if (pakai) pulihkanBagian(dunia.bagianAlat.get(pakai.alat.id));
+  pakai = null;
+}
 
 const masukan = pasangMasukan(kanvas);
 
@@ -166,7 +176,7 @@ function terdekat(): Sasaran | null {
 masukan.saatAksi = () => {
   if (dialogAktif()) { lanjutDialog(); return; }
   if (pindaiAktif() || mode !== 'main') return;
-  if (pakai) { pakai = null; toast('Latihan dibatalkan.', 'r'); return; }
+  if (pakai) { akhiriPakai(); toast('Latihan dibatalkan.', 'r'); return; }
   const t = terdekat();
   if (!t) return;
   if (t.itu) {
@@ -288,7 +298,7 @@ const klubTerpilih = (): Club => CLUB.find((c) => c.id === terpilih) ?? (CLUB[0]
 const taruh = (c: Club): void => { pos.set(c.denah.spawn.x, 0, c.denah.spawn.z); yawBadan = c.denah.spawn.yaw; masuk = false; };
 
 function setMode(m: Mode): void {
-  mode = m; pakai = null; snapKam = true;
+  mode = m; akhiriPakai(); snapKam = true;
   document.body.dataset.mode = m;
   avatar.grup.visible = m !== 'daftar';
   dunia.latarGanti.visible = m === 'karakter';
@@ -368,11 +378,11 @@ function loop(now: number): void {
   const g = masukan.gerak, mag = Math.hypot(g.x, g.y);
 
   if (mode === 'main' && pakai) {
-    if (mag > 0.4) { pakai = null; toast('Latihan dibatalkan.', 'r'); }
+    if (mag > 0.4) { akhiriPakai(); toast('Latihan dibatalkan.', 'r'); }
     else {
       pakai.t += dt;
-      pose = GAYA[pakai.alat.jenis].pose; kec = 1; tinggi = GAYA[pakai.alat.jenis].off[1];
-      if (pakai.t >= pakai.alat.durasi) { const a = pakai.alat; pakai = null; selesaiLatihan(a); }
+      pose = pakai.alat.jenis; kec = 1; tinggi = TEMPAT[pakai.alat.jenis].off[1];
+      if (pakai.t >= pakai.alat.durasi) { const a = pakai.alat; akhiriPakai(); selesaiLatihan(a); }
     }
   }
   const beku = dialogAktif() || pindaiAktif() || panelTerbuka();
@@ -403,7 +413,7 @@ function loop(now: number): void {
   efek.perbarui(dt);
   avatar.grup.position.set(pos.x, pos.y + tinggi, pos.z);
   avatar.grup.rotation.y = yawBadan;
-  animasiAvatar(avatar, dt, kec, pose, waktu);
+  animasiAvatar(avatar, dt, kec, pose, waktu, pakai ? dunia.bagianAlat.get(pakai.alat.id) : undefined);
   if (mode === 'karakter') yawBadan = sudut(yawBadan, yawPutar, Math.min(1, dt * 8));
   const sasaran = mode === 'karakter' ? bentukAwal(profilAktif.bentuk) : P;
   const kb = 1 - Math.exp(-dt * (mode === 'karakter' ? 5 : 2));
@@ -450,7 +460,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sim
 window.addEventListener('beforeunload', () => simpan(S));
 setTimeout(() => { const p = document.getElementById('petunjuk'); if (p) p.style.opacity = '0'; }, 9000);
 
-if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, lantai: () => lantaiDari(gedung, pos.y) };
+// Di pengembangan, pakaiAlat(id) memulai latihan tanpa batas waktu supaya gerakan bisa diamati lama.
+if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, pakaiAlat: (id: string) => { const a = klub.alat.find((x) => x.id === id); if (!a) return; const tp = titikPakai(a); pos.set(tp.x, a.lantai ? gedung.tinggiLantai : 0, tp.z); yawBadan = tp.yaw;  pakai = { alat: { ...a, durasi: 1e9 }, t: 0 }; }, lantai: () => lantaiDari(gedung, pos.y) };
 if (cloudAktif) {
   // Sesi dipulihkan (atau dibuat dari tautan email) sebelum layar pertama dipilih.
   const sesi = await sesiSaatIni();

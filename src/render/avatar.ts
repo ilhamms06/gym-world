@@ -10,16 +10,23 @@
 import * as THREE from 'three';
 import type { GayaRambut, Profil } from '../sim/profil';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { gradien, tekstur } from './bahan';
+import { PALET } from '../data/palet';
+import { bahan, gradien, tekstur } from './bahan';
 
-export type Pose = 'diam' | 'jalan' | 'lari' | 'angkat' | 'tarik' | 'kayuh';
 export type Ekspresi = 'senyum' | 'usaha' | 'kaget' | 'netral';
 
 export interface Avatar {
-  grup: THREE.Group; badan: THREE.Group; kepala: THREE.Group;
+  grup: THREE.Group;
+  /** pusat putaran badan (setinggi pinggul): rebah, duduk, dan membungkuk berputar di sini */
+  panggul: THREE.Group;
+  badan: THREE.Group; kepala: THREE.Group;
+  /** lengan dan kaki (mesh) yang bisa menekuk di siku dan lutut lewat morph */
+  lenganM: THREE.Mesh[]; kakiM: THREE.Mesh[];
+  /** barang di genggaman (dumbbell), tersembunyi sampai dipakai */
+  pegang: THREE.Group[];
   kakiK: THREE.Group; kakiR: THREE.Group; lenganK: THREE.Group; lenganR: THREE.Group;
   fase: number; mata: THREE.Mesh[]; kedipT: number;
-  /** mesh yang punya morph [lemak, otot] */
+  /** mesh yang punya morph [lemak, otot]; lengan dan kaki menambah [tekuk1, tekuk2] */
   morf: THREE.Mesh[];
   mulut: THREE.Mesh; pipi: THREE.Mesh[]; ekspresi: Ekspresi;
 }
@@ -263,10 +270,52 @@ function rakit(bagian: Potong[]): THREE.BufferGeometry {
 }
 
 const gabungan = new Map<string, THREE.BufferGeometry>();
-function ambilGabungan(kunci: string, buat: () => Potong[]): THREE.BufferGeometry {
+function ambilGabungan(kunci: string, buat: () => Potong[], tekuk?: Tekuk): THREE.BufferGeometry {
   let g = gabungan.get(kunci);
-  if (!g) { g = rakit(buat()); gabungan.set(kunci, g); }
+  if (!g) { g = rakit(buat()); if (tekuk) tambahTekuk(g, tekuk); gabungan.set(kunci, g); }
   return g;
+}
+
+/* ---------- tekuk siku dan lutut ---------- */
+/** Sendi menekuk lewat dua morph tambahan: 0..50 derajat lalu 50..125 derajat (hampir melengkung, tanpa tulang). */
+const SUDUT_TEKUK = [(50 * PI) / 180, (125 * PI) / 180] as const;
+interface Tekuk { pivotY: number; zona: number; /** +1 = ruas bawah berputar ke belakang (lutut), -1 = ke depan (siku) */ arah: 1 | -1 }
+
+/**
+ * Tambahkan morph tekuk ke geometri anggota badan: titik di bawah `pivotY` berputar mengelilingi sumbu X di sendi,
+ * dengan peralihan halus selebar `zona`. Normal ikut diputar supaya cahaya dan garis tepi tetap benar.
+ */
+function tambahTekuk(g: THREE.BufferGeometry, t: Tekuk): void {
+  const pos = g.getAttribute('position') as THREE.BufferAttribute, nor = g.getAttribute('normal') as THREE.BufferAttribute;
+  const n = pos.count;
+  const bobot = (y: number) => { const u = Math.max(0, Math.min(1, (t.pivotY + t.zona - y) / (2 * t.zona))); return u * u * (3 - 2 * u); };
+  const hitung = (sudut: number) => {
+    const p = new Float32Array(n * 3), q = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const a = t.arah * sudut * bobot(y), c = Math.cos(a), s = Math.sin(a), py = y - t.pivotY;
+      p[i * 3] = x; p[i * 3 + 1] = t.pivotY + py * c - z * s; p[i * 3 + 2] = py * s + z * c;
+      const ny = nor.getY(i), nz = nor.getZ(i);
+      q[i * 3] = nor.getX(i); q[i * 3 + 1] = ny * c - nz * s; q[i * 3 + 2] = ny * s + nz * c;
+    }
+    return { p, q };
+  };
+  const a0 = { p: pos.array as Float32Array, q: nor.array as Float32Array }, a1 = hitung(SUDUT_TEKUK[0]), a2 = hitung(SUDUT_TEKUK[1]);
+  const selisih = (b: Float32Array, a: Float32Array) => { const o = new Float32Array(b.length); for (let i = 0; i < b.length; i++) o[i] = (b[i] as number) - (a[i] as number); return new THREE.BufferAttribute(o, 3); };
+  const nol = () => new THREE.BufferAttribute(new Float32Array(n * 3), 3);
+  g.morphAttributes.position = [...(g.morphAttributes.position ?? []), selisih(a1.p, a0.p), selisih(a2.p, a1.p)];
+  // Normal morph harus ada untuk setiap target, jadi target lemak dan otot diisi nol.
+  g.morphAttributes.normal = [nol(), nol(), selisih(a1.q, a0.q), selisih(a2.q, a1.q)];
+  g.morphTargetsRelative = true;
+}
+
+/** Tekuk satu sendi (siku atau lutut) sebesar `rad` radian. */
+export function tekukSendi(mesh: THREE.Mesh, rad: number): void {
+  const w = mesh.morphTargetInfluences;
+  if (!w || w.length < 4) return;
+  const r = Math.max(0, Math.min(SUDUT_TEKUK[1], rad));
+  w[2] = Math.min(1, r / SUDUT_TEKUK[0]);
+  w[3] = r > SUDUT_TEKUK[0] ? (r - SUDUT_TEKUK[0]) / (SUDUT_TEKUK[1] - SUDUT_TEKUK[0]) : 0;
 }
 const geser = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 const TINGGI_KEPALA = 1.86;
@@ -302,11 +351,11 @@ const geometriLengan = (sisi: -1 | 1) => ambilGabungan(`lengan${sisi}`, () => {
     { g: g.lengan, slot: SLOT.kulit }, { g: g.lenganPendek, slot: SLOT.baju }, { g: g.tangan, slot: SLOT.kulit },
     { g: g.jempol, slot: SLOT.kulit, m: geser(-sisi * 0.058, -0.585, 0.035) },
   ];
-});
+}, { pivotY: -0.28, zona: 0.05, arah: -1 });
 const geometriKaki = () => ambilGabungan('kaki', () => {
   const g = geo();
   return [{ g: g.kaki, slot: SLOT.kulit }, { g: g.celanaPendek, slot: SLOT.celana }, { g: g.sepatu, slot: SLOT.sepatu }];
-});
+}, { pivotY: -0.36, zona: 0.05, arah: 1 });
 
 /** Satu bahan toon per avatar; warna dibaca dari palet lewat atribut `slot`. Program shader dibagi semua avatar. */
 function bahanAvatar(pr: Profil): THREE.MeshToonMaterial {
@@ -336,8 +385,9 @@ function sendi(induk: THREE.Object3D, x: number, y: number): THREE.Group {
 export function buatAvatar(pr: Profil): Avatar {
   const g = geo();
   const mAvatar = bahanAvatar(pr);
-  const grup = new THREE.Group(), badan = new THREE.Group();
-  grup.add(badan);
+  const grup = new THREE.Group(), panggul = new THREE.Group(), badan = new THREE.Group();
+  panggul.position.y = 0.78; badan.position.y = -0.78; // semua koordinat badan tetap seperti sebelumnya; hanya poros putarnya di pinggul
+  panggul.add(badan); grup.add(panggul);
   const morf: THREE.Mesh[] = [];
   const pasang = (induk: THREE.Object3D, geometri: THREE.BufferGeometry): void => {
     const mesh = new THREE.Mesh(geometri, mAvatar);
@@ -351,6 +401,20 @@ export function buatAvatar(pr: Profil): Avatar {
   for (const k of [kakiK, kakiR]) pasang(k, geometriKaki());
   const lenganK = sendi(badan, -0.3, 1.34), lenganR = sendi(badan, 0.3, 1.34);
   pasang(lenganK, geometriLengan(-1)); pasang(lenganR, geometriLengan(1));
+
+  // Barang di genggaman: dumbbell di telapak, tersembunyi sampai pose yang memerlukannya.
+  const pegang = [lenganK, lenganR].map((l) => {
+    const d = new THREE.Group();
+    d.position.set(0, -0.6, 0.02); d.visible = false;
+    const logam = bahan(PALET.logam), pelat = bahan(PALET.hitam), aksen = bahan(PALET.jingga);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 8), logam); bar.rotation.z = Math.PI / 2;
+    d.add(bar);
+    for (const sx of [-0.1, 0.1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 12), pelat); p.rotation.z = Math.PI / 2; p.position.x = sx; d.add(p); }
+    for (const sx of [-0.135, 0.135]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10), aksen); p.rotation.z = Math.PI / 2; p.position.x = sx; d.add(p); }
+    d.traverse((o) => { o.castShadow = true; o.userData.tanpaGaris = true; });
+    l.add(d);
+    return d;
+  });
 
   // Wajah: bagian yang bergerak sendiri (kedip, ekspresi) atau tidak berlampu, jadi tetap terpisah.
   const kepala = new THREE.Group();
@@ -375,7 +439,7 @@ export function buatAvatar(pr: Profil): Avatar {
   mulut.position.set(0, -0.155, 0.29); mulut.userData.tanpaGaris = true;
   kepala.add(mulut);
 
-  return { grup, badan, kepala, kakiK, kakiR, lenganK, lenganR, fase: 0, mata, kedipT: 2, morf, mulut, pipi, ekspresi: 'senyum' };
+  return { grup, panggul, badan, kepala, kakiK, kakiR, lenganK, lenganR, lenganM: [morf[3] as THREE.Mesh, morf[4] as THREE.Mesh], kakiM: [morf[1] as THREE.Mesh, morf[2] as THREE.Mesh], pegang, fase: 0, mata, kedipT: 2, morf, mulut, pipi, ekspresi: 'senyum' };
 }
 
 /** Bentuk tubuh dari komposisi 0..1. Dipanggil tiap bingkai dengan nilai yang sudah dihaluskan. */
@@ -396,42 +460,4 @@ export function atur(a: Avatar, e: Ekspresi): void {
   if (a.ekspresi === e) return;
   a.ekspresi = e;
   a.mulut.material = mulutBahan(e);
-}
-
-/** kec 0..1 = seberapa cepat ayunan. Dipanggil tiap bingkai. */
-export function animasiAvatar(a: Avatar, dt: number, kec: number, pose: Pose, waktu: number): void {
-  const laju = pose === 'lari' ? 11 : pose === 'jalan' ? 8 : pose === 'kayuh' ? 7 : pose === 'angkat' ? 4.5 : pose === 'tarik' ? 4 : 2;
-  a.fase += dt * laju * Math.max(kec, pose === 'diam' ? 0.2 : 0.6);
-  const s = Math.sin(a.fase), c = Math.cos(a.fase);
-  let kk = 0, kr = 0, lk = 0, lr = 0, naik = 0, miring = 0;
-
-  if (pose === 'jalan' || pose === 'lari') {
-    const amp = pose === 'lari' ? 1.0 : 0.7;
-    kk = s * amp; kr = -s * amp; lk = -s * amp * 0.9; lr = s * amp * 0.9;
-    naik = Math.abs(c) * (pose === 'lari' ? 0.08 : 0.04);
-    miring = pose === 'lari' ? 0.12 : 0.04;
-  } else if (pose === 'kayuh') {
-    kk = s * 0.9; kr = -s * 0.9; lk = -1.0; lr = -1.0; miring = 0.18;
-  } else if (pose === 'angkat') {
-    lk = -1.3 + s * 0.9; lr = -1.3 + s * 0.9; naik = Math.max(0, s) * 0.03;
-  } else if (pose === 'tarik') {
-    lk = -3.0; lr = -3.0; naik = 1.2 + s * 0.3; kk = 0.3; kr = 0.3;
-  } else {
-    // napas pelan saat diam
-    naik = Math.sin(waktu * 2.2) * 0.012;
-    lk = Math.sin(waktu * 2.2) * 0.05; lr = -lk;
-  }
-  const lerp = (x: number, y: number) => x + (y - x) * Math.min(1, dt * 14);
-  a.kakiK.rotation.x = lerp(a.kakiK.rotation.x, kk);
-  a.kakiR.rotation.x = lerp(a.kakiR.rotation.x, kr);
-  a.lenganK.rotation.x = lerp(a.lenganK.rotation.x, lk);
-  a.lenganR.rotation.x = lerp(a.lenganR.rotation.x, lr);
-  a.badan.position.y = lerp(a.badan.position.y, naik);
-  a.badan.rotation.x = lerp(a.badan.rotation.x, miring);
-
-  atur(a, pose === 'angkat' || pose === 'tarik' ? 'usaha' : pose === 'lari' || pose === 'kayuh' ? 'netral' : 'senyum');
-  a.kedipT -= dt;
-  const tutup = a.kedipT < 0.12 && a.kedipT > 0;
-  if (a.kedipT <= 0) a.kedipT = 2.2 + ((waktu * 7) % 2.5);
-  for (const m of a.mata) m.scale.y = tutup ? 0.2 : (m.userData.sy as number);
 }

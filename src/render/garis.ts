@@ -27,7 +27,8 @@ function bahanGaris(tebal: number, warna: number): THREE.MeshBasicMaterial {
   if (!m) {
     m = new THREE.MeshBasicMaterial({ color: warna, side: THREE.BackSide });
     m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${tebal.toFixed(3)};`);
+      // Normal ikut ter-morph (siku dan lutut menekuk), jadi garis tepi tetap tegak lurus pada permukaan.
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 objectNormal = vec3( normal );\n#include <morphnormal_vertex>\nvec3 transformed = position + normalize(objectNormal) * ${tebal.toFixed(3)};`);
     };
     m.customProgramCacheKey = () => `garis${tebal.toFixed(3)}`;
     matGaris.set(k, m);
@@ -52,7 +53,7 @@ function bahanGarisAtribut(warna: number): THREE.MeshBasicMaterial {
     matGarisAtribut.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float tebal;')
-        .replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * tebal;');
+        .replace('#include <begin_vertex>', 'vec3 objectNormal = vec3( normal );\n#include <morphnormal_vertex>\nvec3 transformed = position + normalize(objectNormal) * tebal;');
     };
     matGarisAtribut.customProgramCacheKey = () => 'garis-atribut';
   }

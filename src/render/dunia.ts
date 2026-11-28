@@ -9,6 +9,7 @@ import { buatAlat } from './alat';
 import { langit } from './bahan';
 import { buatGedung, type Gedung3D } from './denah';
 import type { Tabrak } from '../sim/tabrak';
+import type { BagianAlat } from './gerakan';
 import { gabungStatis } from './gabung';
 import { buatRuangGanti } from './ruangGanti';
 import { garis } from './garis';
@@ -20,6 +21,8 @@ export interface Dunia {
   tabrak: Tabrak[];
   cahaya: THREE.DirectionalLight;
   gedung: Gedung3D;
+  /** bagian bergerak tiap alat (palang, pedal, pegangan), menurut id alat */
+  bagianAlat: Map<string, BagianAlat>;
   /** latar pembuat karakter; tampil hanya di mode `karakter` */
   latarGanti: THREE.Group;
   /** pusat.y = tinggi pijakan pemain; masuk = sudah check-in di gate */
@@ -47,11 +50,13 @@ export function buatDunia(club: Club): Dunia {
 
   // Alat satu lantai digabung jadi satu grup, lalu digabung per bahan: puluhan alat jadi segelintir draw call.
   const alatBawah = new THREE.Group(), alatAtas = new THREE.Group();
+  const bagianAlat = new Map<string, BagianAlat>();
   for (const a of club.alat) {
     const g = buatAlat(a.jenis);
     g.position.set(a.x, 0.05 + (a.lantai ? H : 0), a.z);
     g.rotation.y = a.rot;
     (a.lantai ? alatAtas : alatBawah).add(g);
+    if (g.userData.gerak) bagianAlat.set(a.id, g.userData.gerak as BagianAlat);
   }
   gabungStatis(alatBawah); gabungStatis(alatAtas);
   scene.add(alatBawah, alatAtas);
@@ -61,7 +66,7 @@ export function buatDunia(club: Club): Dunia {
   garis(scene);
 
   return {
-    scene, tabrak, cahaya, gedung, latarGanti,
+    scene, tabrak, cahaya, gedung, latarGanti, bagianAlat,
     perbarui(t, pusat, masuk, kamera, segera) {
       cahaya.position.set(pusat.x - 14, 30 + pusat.y, pusat.z + 10);
       cahaya.target.position.copy(pusat);
