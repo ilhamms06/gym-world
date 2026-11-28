@@ -1,0 +1,36 @@
+# Keputusan
+
+Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagian "Riwayat".
+
+## Sudah diputuskan
+
+| # | Keputusan | Alasan |
+|---|---|---|
+| 1 | Lanjutkan proyek `ftl-world`, bongkar hanya lapisan dunia (render). Tidak mulai dari nol. | `sim/`, simpanan, alur UI, interaksi, dan uji sudah benar dan dibutuhkan multiplayer. Yang salah arah hanya dunia terbuka luar ruang. |
+| 2 | Dunia hanya interior gym. Tidak bisa keluar, tidak bisa melihat keluar. | Tujuan produk: gym virtual di tempat familiar. Juga menghemat performa besar. |
+| 3 | Dinding dekat kamera memudar (dollhouse) dengan latar polos di baliknya. | Kamera orang ketiga di ruang sempit tidak nyaman kalau harus bertabrakan dengan dinding. |
+| 4 | Bentuk membulat: `RoundedBoxGeometry` dengan cache per ukuran. Dinding dan lantai tetap rata. | Permintaan gaya "tidak kotak-kotak". Biaya segitiga dijaga dengan cache dan segmen 2 sampai 3. |
+| 5 | Multiplayer dengan satu instance per club, sekitar 20 pemain. | Lebih dari itu berat di HP dan terlalu padat untuk interaksi wajar. |
+| 6 | Tanpa server sendiri: Cloudflare Pages (klien) + Supabase (auth dan database) + Cloudflare Durable Objects (ruang realtime). | Pemilik hanya punya domain. Serverless tidak butuh perawatan mesin. |
+| 7 | Server memutuskan klaim alat, XP, dan filter chat. Klien memegang posisinya sendiri. | Cegah kecurangan tanpa fisika penuh di server. |
+| 8 | `packages/sim` dipakai bersama klien dan server. | Aturan XP, energi, dan tubuh tidak ditulis dua kali. |
+| 9 | Denah club berbasis data (JSON + zod). Struktur bangunan nyata dari glTF bila ada Blender. | Menambah club cukup satu berkas data. |
+| 10 | Avatar chibi realistis, bukan kapsul. Dibuat dari kode dulu, bentuk seadanya. Diganti glTF buatan seniman setelah Blender tersedia. | Pemilik belum punya Blender dan tidak punya gambar acuan. Antarmuka avatar dijaga tetap supaya bisa diganti. |
+| 11 | Tubuh dibentuk lewat morph target `lemak` dan `otot` (0..1). | Cocok dengan model data yang sudah ada dan data jaringan tetap kecil. |
+| 12 | Palet dan huruf mengikuti [DESAIN.md](DESAIN.md). | Dipilih untuk kenyamanan mata; pemilik belum punya palet. |
+| 13 | Rekaman video konten ditunda. | Fokus pengerjaan dulu. |
+
+## Masih terbuka
+
+| # | Pertanyaan | Dibutuhkan di |
+|---|---|---|
+| A | Pengguna tampil dengan nama asli member FTL atau nama samaran? | Fase 4 |
+| B | Apakah akun game terhubung ke akun aplikasi FTL Gym yang nyata (misalnya check-in nyata memberi XP)? | Fase 4 |
+| C | Registrar dan akses DNS domain. | Fase 5 |
+| D | Nasib club `taman` dan `ftl-gym` (hapus sampai ada denah asli)? Rekomendasi: hapus `taman`, tunda `ftl-gym`. | Fase 1 |
+| E | Warna merek FTL yang wajib masuk. | Fase 2 dan A |
+| F | Satu tipe tubuh atau pria dan wanita? Rekomendasi: satu tubuh netral dulu. | Fase A |
+
+## Riwayat
+
+- 2026-11-28: dokumen dibuat dari diskusi perencanaan MVP.

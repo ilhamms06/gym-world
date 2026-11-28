@@ -1,6 +1,16 @@
 # Catatan untuk Claude Code
 
-Game open world 3D: pemain berjalan di kota, masuk gym, dan memakai alat. Three.js + TypeScript + Vite.
+Gym virtual 3D bergaya dunia terbuka, multiplayer, di dalam gedung club yang meniru FTL nyata. Three.js + TypeScript + Vite.
+
+## Arah proyek
+
+Baca `docs/README.md` dulu. Ringkasnya:
+
+- Dunia hanya interior gym: pemain tidak bisa keluar dan tidak bisa melihat keluar. Kode dunia luar ruang (kota, jalan, pohon, club `taman`) akan dihapus di Fase 1; jangan menambah fitur baru di atasnya.
+- Gaya membulat, bukan kotak. Avatar chibi realistis, bukan kapsul.
+- Multiplayer: Cloudflare Durable Objects (ruang) + Supabase (auth dan data). Server memutuskan klaim alat dan XP.
+- Rencana fase dan statusnya ada di `docs/RENCANA.md`; keputusan dan pertanyaan terbuka di `docs/KEPUTUSAN.md`. Perbarui keduanya saat fase selesai atau keputusan berubah.
+- Bagian di bawah menjelaskan kode yang ada sekarang, bukan target akhir.
 
 ## Perintah
 
@@ -32,7 +42,7 @@ Cel-shaded kartun: semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts`
 
 ## Belum dikerjakan
 
-Suara. NPC dan misi. Kustomisasi karakter. Tabrakan kamera dengan bangunan. Culling dan LOD untuk HP kelas bawah (kota sekarang dirender semua). Mode manajemen gym.
+Lihat `docs/RENCANA.md`. Singkatnya: dunia interior saja, gaya membulat, denah berbasis data, avatar chibi, backend, multiplayer, interaksi sosial, NPC PT dan MANAGER, desain menu baru. Suara dan mode manajemen gym sengaja ditunda.
 
 ## Alur MVP
 

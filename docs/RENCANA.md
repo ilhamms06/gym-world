@@ -1,0 +1,61 @@
+# Rencana kerja
+
+Ukuran: S = hitungan hari, M = sekitar seminggu, L = lebih dari seminggu.
+Status: `[ ]` belum, `[~]` berjalan, `[x]` selesai. Perbarui saat fase selesai.
+
+## Kondisi awal (sudah ada)
+
+Alur daftar (stub lokal) → karakter → pilih club → main. Model tubuh `lemak` dan `otot`. Tiga club (`ftl-mampang`, `ftl-gym`, `taman`) di dunia luar ruang. FTL Mampang dua lantai dengan gate Face ID, NPC FO, dan 21 alat di lantai 2. Simpanan v2 berversi. Uji: 13 lulus.
+
+## Garis MVP
+
+Fase 0 sampai 6, Fase A, Fase 8, dan Fase 7 hanya untuk FO dan NPC pengisi. Misi PT, Fase 9, dan Fase 10 masuk beta.
+
+Urutan: 0 → 1. Fase A mulai paralel dengan Fase 1. Fase 2 dan 3 paralel setelah 1. Fase 4 selesai sebelum 5. Fase 8 berjalan sejajar dengan 5 sampai 7.
+
+## Fase
+
+**[ ] Fase 0: Persiapan (S)**
+Monorepo `packages/sim`, `apps/client`, `apps/server`. Token desain (warna, ukuran). Selesai bila `npm test` dan `npm run build` tetap hijau.
+
+**[ ] Fase 1: Dunia interior saja (M)**
+Hapus kota, jalan, pohon, plaza. Satu club satu adegan. Batas gerak di dalam bangunan. Dinding dekat kamera memudar, latar polos, jendela berisi gambar latar. Spawn di lobi. Hapus club `taman`; tunda `ftl-gym`. Ukur performa awal di HP kelas bawah. Selesai bila tidak ada titik tempat pemain bisa melihat atau menembus ke luar.
+
+**[ ] Fase 2: Gaya membulat dan palet (M)**
+Helper `RoundedBox` dengan cache. Ganti di perabot, alat, meja, sofa, loker. Terapkan palet dan pencahayaan baru. Selesai bila tidak ada sudut tajam pada benda yang disentuh pemain dan FPS tidak turun dari ukuran awal.
+
+**[ ] Fase 3: Denah berbasis data (L)**
+Skema JSON + zod + versi. Tabrakan dari data. Ubah Mampang menjadi data. Uji jalur Blender → glTF bila Blender sudah ada. Selesai bila club baru cukup satu berkas data.
+
+**[ ] Fase A: Avatar chibi realistis (L, bergantung seni)**
+Tahap 1 (dari kode): bentuk bukan kapsul, proporsi kepala sekitar 1/3 tinggi, kepala dengan rahang, leher dan bahu, torso berpinggang, lengan dan kaki meruncing, tangan berjempol, sepatu berbentuk, wajah bertekstur dengan ekspresi, rambut berupa gumpalan. Topologi tetap sehingga lemak dan otot jadi morph target. Gerbang keputusan: render kurus, normal, gemuk berdampingan dalam gaya toon dan outline; pemilik menilai sebelum variasi rambut dan baju. Tahap 2 (nanti, setelah Blender ada): ganti isi ke glTF buatan seniman lewat antarmuka yang sama.
+
+**[ ] Fase 4: Backend dasar (M)**
+Proyek Supabase, auth, tabel, RLS. Simpanan lokal dimigrasi ke cloud lewat `migrasi()`. Selesai bila ganti perangkat, login, progres tetap ada. Butuh jawaban keputusan A dan B.
+
+**[ ] Fase 5: Multiplayer inti (L)**
+Ruang Durable Objects (sekitar 20 pemain). Masuk, keluar, sambung ulang. Sinkron posisi dan pose, interpolasi, avatar pemain lain. Klaim alat dan XP di server. Selesai bila dua tab saling melihat dan berebut alat tanpa tabrakan state. Butuh keputusan C.
+
+**[ ] Fase 6: Interaksi sosial (M)**
+Emote, gelembung chat berjarak dekat, nama dan level di atas kepala, antre di alat, spotter di bench. Blokir, lapor, filter, pembatas laju. Selesai bila dua pemain nyata bisa menyapa, antre, dan jadi spotter.
+
+**[ ] Fase 7: NPC (M)**
+FO sudah ada. Tambah NPC member pengisi (supaya gym tidak kosong), lalu PT dengan misi harian. MANAGER ditunda. Selesai bila gym berpemain satu tetap terasa ramai.
+
+**[ ] Fase 8: Menu dan UX playful (M, paralel)**
+Desain ulang alur dan komponen sesuai [DESAIN.md](DESAIN.md). Selesai bila seluruh alur dari daftar sampai latihan memakai gaya baru.
+
+**[ ] Fase 9: Alasan balik (M)**
+Misi harian, streak, kosmetik, edit karakter, foto sebelum dan sesudah.
+
+**[ ] Fase 10: Pengerasan dan peluncuran (M)**
+Uji beban dengan bot, perbaikan performa HP, kebijakan privasi, pemantauan, analitik.
+
+## Ide konten per fase
+
+Fase 1: dunia terbuka jadi gym tertutup. Fase 2: sebelum dan sesudah gaya membulat. Fase A: karakter kapsul jadi chibi. Fase 5: dua karakter bertemu. Fase 6: spotter di bench. Fase 7: gym yang hidup dengan NPC.
+
+## Catatan kerja
+
+- Setiap fase: `npm test` dan `npm run build` hijau sebelum dinyatakan selesai, lalu commit.
+- Aturan `src/sim/` (tanpa DOM, tanpa `Math.random()`) tidak boleh pecah di fase mana pun.

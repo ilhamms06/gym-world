@@ -1,0 +1,64 @@
+# Arsitektur dan tech stack
+
+Status: sebagian target, sebagian sudah ada. Bagian yang belum ada ditandai **(rencana)**.
+
+## Klien
+
+Three.js, TypeScript strict, Vite, Vitest. Tidak berpindah mesin: Unity dan Godot terlalu berat untuk HP kelas bawah dan tidak bisa dibuka lewat tautan. PWA dulu; pembungkus Capacitor hanya bila perlu masuk app store.
+
+## Struktur repo **(rencana)**
+
+Monorepo dengan npm workspaces:
+
+    packages/sim    logika murni (sekarang src/sim dan src/data)
+    apps/client     render, UI, masukan
+    apps/server     ruang realtime
+
+`packages/sim` tidak boleh mengimpor DOM, three, atau render, dan tidak boleh memakai `Math.random()`. Itu yang membuatnya bisa jalan di klien, di server, dan di uji headless.
+
+## Backend **(rencana)**
+
+Dua lapis dengan tugas berbeda.
+
+**Supabase**: auth (email, Google, Apple), Postgres, storage. Tabel: profil, progres pemain, log latihan, blokir, laporan. RLS aktif sejak awal. Domain kustom untuk login Supabase berbayar dan tidak perlu di MVP.
+
+**Cloudflare Durable Objects**: satu objek per instance gym, memegang koneksi WebSocket. Library `partyserver` boleh dipakai untuk mempermudah. Subdomain seperti `ws.domainmu.com` diarahkan ke Worker. Klien dihosting di Cloudflare Pages. Cek harga dan batas tier gratis saat mulai, jangan mengandalkan angka lama.
+
+Konsekuensi yang diterima: sinkron state ditulis sendiri (masuk, keluar, posisi, pose, klaim alat), dan ada ketergantungan ke Cloudflare.
+
+## Pembagian wewenang
+
+| Dipegang | Hal |
+|---|---|
+| Server | klaim alat, pemberian XP (dari durasi latihan yang ia saksikan), filter chat, pembatas laju |
+| Klien | posisinya sendiri; server hanya memeriksa kecepatan dan batas area |
+
+## Jaringan **(rencana)**
+
+- Kirim posisi, arah, pose, dan alat yang dipakai sekitar 10 kali per detik.
+- Penampilan avatar (profil, lemak, otot) dikirim sekali saat masuk dan saat berubah.
+- Klien menginterpolasi pemain lain dengan jeda sekitar 100 ms.
+- Satu instance sekitar 20 pemain. Chat berupa gelembung berjarak dekat, lewat server.
+
+## Denah club berbasis data **(rencana)**
+
+Skema JSON dengan zod dan nomor versi: dinding, lantai, ruang, titik alat, titik NPC, zona. Tabrakan dibangun dari data yang sama. Untuk tempat yang harus mirip aslinya, struktur bangunan dimodel di Blender dan diekspor sebagai glTF dengan titik penanda bernama; perabot tetap dari pustaka prosedural yang membulat. Toon material dan outline diterapkan otomatis saat glTF dimuat.
+
+Sekarang (belum berbasis data): Mampang digambar tangan di `src/render/mampang.ts` dengan konstanta di `src/data/mampang.ts`.
+
+## Avatar
+
+Antarmuka tetap: `buatAvatar(profil)`, `terapkanTubuh(avatar, lemak, otot)`, `animasiAvatar(...)` di `src/render/avatar.ts`. Isinya boleh diganti (dari kode ke glTF) tanpa menyentuh bagian lain. Detail bentuk di [DESAIN.md](DESAIN.md).
+
+## Performa
+
+- Target per avatar: sekitar 3 sampai 5 ribu segitiga, tidak lebih dari sekitar 25 tulang.
+- Cache geometri per ukuran, instancing untuk alat kembar, gabungkan geometri statis, kurangi lampu titik.
+- Outline cangkang terbalik menggandakan draw call; untuk model bertulang pertimbangkan outline di shader.
+- Avatar pemain jauh boleh memakai detail dan outline lebih rendah.
+- Uji beban dengan klien bot headless. Bot yang sama bisa jadi NPC pengisi.
+- Ukur dulu sebelum mengoptimasi; patokan awal diambil di akhir Fase 1.
+
+## Keamanan dan moderasi **(rencana)**
+
+Pengguna adalah member sungguhan. Perlu blokir, lapor, filter chat, pembatas laju, aturan nama tampilan, dan kebijakan privasi sebelum peluncuran. XP tidak boleh dihitung di klien.
