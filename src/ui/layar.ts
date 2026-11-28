@@ -1,9 +1,10 @@
 /** Layar menu di atas dunia 3D: daftar, buat karakter, pilih club. Teks pemain selalu lewat textContent. */
 import { CLUB } from '../data/club';
-import { BAJU, BENTUK, CELANA, GAYA_RAMBUT, KULIT, RAMBUT, SEPATU } from '../data/kustom';
+import { BAJU, BENTUK, CELANA, GAYA_BAJU, GAYA_CELANA, GAYA_RAMBUT, GAYA_SEPATU, KULIT, RAMBUT, SEPATU } from '../data/kustom';
 import type { Akun, Profil } from '../sim/profil';
 import { NAMA_VALID } from '../sim/sinkron';
 import { ikon, type NamaIkon } from './ikon';
+import type { Fokus } from '../render/potret3d';
 import { gambarPotret } from './potret';
 
 const akar = () => document.getElementById('layar') as HTMLElement;
@@ -145,19 +146,22 @@ export function layarKarakter(awal: Profil, opsi: {
 
     isiEl.replaceChildren();
     if (langkah === 1) {
-      if (tab === 'rambut') {
-        const kisi = h('div', 'kisi');
-        for (const g of GAYA_RAMBUT) {
-          const b = h('button', 'sel' + (pr.gayaRambut === g.id ? ' on' : '')); b.setAttribute('aria-label', g.label);
+      // Kisi gaya berthumbnail (dirender dari model 3D dengan warna sekarang) lalu baris warna.
+      const kisi = <T extends string>(daftar: { id: T; label: string }[], pilih: T, fokus: Fokus, saat: (id: T) => void): HTMLElement => {
+        const k = h('div', 'kisi');
+        for (const g of daftar) {
+          const b = h('button', 'sel' + (pilih === g.id ? ' on' : '')); b.setAttribute('aria-label', g.label); b.title = g.label;
           const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-          gambarPotret(cv, { ...pr, gayaRambut: g.id });
-          b.append(cv); b.onclick = () => ubah({ gayaRambut: g.id });
-          kisi.append(b);
+          gambarPotret(cv, { ...pr, ...(fokus === 'kepala' ? { gayaRambut: g.id } : fokus === 'baju' ? { gayaBaju: g.id } : fokus === 'celana' ? { gayaCelana: g.id } : { gayaSepatu: g.id }) } as Profil, fokus);
+          b.append(cv); b.onclick = () => saat(g.id);
+          k.append(b);
         }
-        isiEl.append(kisi, baris('Warna rambut', swatch(RAMBUT, pr.rambut, (rambut) => ubah({ rambut }))));
-      } else if (tab === 'baju') isiEl.append(baris('Warna baju', swatch(BAJU, pr.baju, (baju) => ubah({ baju }))));
-      else if (tab === 'celana') isiEl.append(baris('Warna celana', swatch(CELANA, pr.celana, (celana) => ubah({ celana }))));
-      else isiEl.append(baris('Warna sepatu', swatch(SEPATU, pr.sepatu, (sepatu) => ubah({ sepatu }))));
+        return k;
+      };
+      if (tab === 'rambut') isiEl.append(kisi(GAYA_RAMBUT, pr.gayaRambut, 'kepala', (gayaRambut) => ubah({ gayaRambut })), baris('Warna rambut', swatch(RAMBUT, pr.rambut, (rambut) => ubah({ rambut }))));
+      else if (tab === 'baju') isiEl.append(kisi(GAYA_BAJU, pr.gayaBaju, 'baju', (gayaBaju) => ubah({ gayaBaju })), baris('Warna baju', swatch(BAJU, pr.baju, (baju) => ubah({ baju }))));
+      else if (tab === 'celana') isiEl.append(kisi(GAYA_CELANA, pr.gayaCelana, 'celana', (gayaCelana) => ubah({ gayaCelana })), baris('Warna celana', swatch(CELANA, pr.celana, (celana) => ubah({ celana }))));
+      else isiEl.append(kisi(GAYA_SEPATU, pr.gayaSepatu, 'sepatu', (gayaSepatu) => ubah({ gayaSepatu })), baris('Warna sepatu', swatch(SEPATU, pr.sepatu, (sepatu) => ubah({ sepatu }))));
     } else if (langkah === 2) {
       const r = h('div', 'kotak');
       for (const o of BENTUK) {

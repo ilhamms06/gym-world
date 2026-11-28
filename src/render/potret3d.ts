@@ -16,8 +16,14 @@ sinar.position.set(2, 4, 5);
 scene.add(sinar);
 const kamera = new THREE.PerspectiveCamera(26, 1, 0.1, 30);
 
-/** Gambar kepala `pr` ke kanvas 2D `cv` (persegi). Latar transparan; beri warna lewat CSS. */
-export function potretKepala(cv: HTMLCanvasElement, pr: Profil): void {
+export type Fokus = 'kepala' | 'baju' | 'celana' | 'sepatu';
+/** Titik yang dilihat (tinggi di dunia) dan jarak kamera tiap fokus. */
+const BINGKAI: Record<Fokus, { y: number; jarak: number }> = {
+  kepala: { y: 1.86 * 0.85 - 0.02, jarak: 2.7 }, baju: { y: 1.12 * 0.85, jarak: 3.3 }, celana: { y: 0.46 * 0.85, jarak: 3.4 }, sepatu: { y: 0.1 * 0.85, jarak: 1.8 },
+};
+
+/** Gambar bagian tubuh `pr` (kepala, baju, celana, atau sepatu) ke kanvas 2D `cv` (persegi). Latar transparan; beri warna lewat CSS. */
+export function potretKepala(cv: HTMLCanvasElement, pr: Profil, fokus: Fokus = 'kepala'): void {
   if (!renderer) {
     renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.toneMapping = THREE.NoToneMapping;
@@ -32,8 +38,8 @@ export function potretKepala(cv: HTMLCanvasElement, pr: Profil): void {
   a.grup.scale.setScalar(0.85);
   garis(a.grup);
   scene.add(a.grup);
-  const y = 1.86 * 0.85 - 0.02;
-  kamera.position.set(0, y + 0.04, 2.7);
+  const { y, jarak } = BINGKAI[fokus];
+  kamera.position.set(0, y + 0.04, jarak);
   kamera.lookAt(0, y, 0);
   renderer.render(scene, kamera);
   const x = cv.getContext('2d') as CanvasRenderingContext2D;

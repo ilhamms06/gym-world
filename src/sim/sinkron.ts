@@ -12,7 +12,11 @@ export const NAMA_VALID = /^[\p{L}\p{N} ._-]{2,20}$/u;
 
 const Warna = z.number().int().min(0).max(0xffffff);
 export const SkemaPenampilan = z.object({
-  kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak']), baju: Warna, celana: Warna, sepatu: Warna.default(0xf5f1e8), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
+  kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir']), baju: Warna, celana: Warna, sepatu: Warna.default(0xf5f1e8), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
+  // Bidang gaya baru berisi bawaan: baris lama di cloud (sebelum ada pilihan baju, celana, sepatu) tetap terbaca.
+  gayaBaju: z.enum(['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang']).default('kaos'),
+  gayaCelana: z.enum(['pendek', 'pendekGaris', 'capri', 'panjang']).default('pendek'),
+  gayaSepatu: z.enum(['sneaker', 'hightop']).default('sneaker'),
 });
 export const SkemaPemain = z.object({
   lv: z.number().int().min(1).max(999), xp: z.number().min(0), energi: z.number().min(0).max(ENERGI_MAKS),

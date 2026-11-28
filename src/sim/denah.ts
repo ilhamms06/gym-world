@@ -19,8 +19,11 @@ const Warna = z.string().refine(warnaValid, 'warna harus nama palet atau #RRGGBB
 const Titik = z.object({ x: Angka, z: Angka });
 
 const Profil = z.object({
-  nama: z.string(), kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak']),
+  nama: z.string(), kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir']),
   baju: Warna, celana: Warna, sepatu: Warna.prefault('#F5F1E8'), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
+  gayaBaju: z.enum(['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang']).default('kaos'),
+  gayaCelana: z.enum(['pendek', 'pendekGaris', 'capri', 'panjang']).default('pendek'),
+  gayaSepatu: z.enum(['sneaker', 'hightop']).default('sneaker'),
 });
 
 const Tangga = z.object({ x0: Angka, x1: Angka, z0: Angka, z1: Angka });

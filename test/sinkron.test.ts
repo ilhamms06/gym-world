@@ -19,6 +19,15 @@ describe('sinkron akun', () => {
     expect(profilDariCloud('Budi', null)).toBeNull();
   });
 
+  it('profil lama di cloud (tanpa pilihan baju, celana, sepatu) tetap terbaca dengan gaya bawaan', () => {
+    const lama = { kulit: 1, rambut: 2, gayaRambut: 'jambul', baju: 3, celana: 4, bentuk: 'normal' };
+    const p = profilDariCloud('Budi', lama);
+    expect(p).not.toBeNull();
+    expect(p).toMatchObject({ gayaBaju: 'kaos', gayaCelana: 'pendek', gayaSepatu: 'sneaker', sepatu: 0xf5f1e8 });
+    expect(profilDariCloud('Budi', { ...lama, gayaBaju: 'jubah' })).toBeNull();
+    expect(profilDariCloud('Budi', { ...lama, gayaRambut: 'kuncir' })?.gayaRambut).toBe('kuncir');
+  });
+
   it('progres cloud: valid diterima, di luar batas atau tidak lengkap ditolak, versi asing ditolak', () => {
     const p = pemainBaru('gemuk');
     expect(pemainDariCloud(JSON.parse(JSON.stringify(p)), VERSI_SIMPANAN)).toEqual(p);
