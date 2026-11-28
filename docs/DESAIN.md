@@ -29,9 +29,7 @@ Dipilih agar nyaman dan ceria tanpa neon.
 
 Aturan: teks Tinta di atas semua warna aksen; putih hanya di atas Tinta atau Anggur. Jangan menaruh banyak warna aksen berdekatan dalam jumlah besar.
 
-Interior gym: lantai kayu hangat `#E8C9A0`, ubin mint pucat `#CFEFE6`, dinding krem atau persik, badan alat memakai warna aksen dengan abu gelap, tanpa hitam murni. Latar jendela gradasi `#BFE6FF` ke `#FFE9C7`.
-
-Palet UI ini belum dipasang di kode; menu dan HUD masih memakai palet lama (`--gelap`, `--emas`) di `src/style.css`. Warna merek FTL yang wajib masuk belum diketahui (keputusan E).
+Palet interior dunia 3D ada di bagian berikutnya (bernuansa biru). Palet UI ini belum dipasang di kode; menu dan HUD masih memakai palet lama (`--gelap`, `--emas`) di `src/style.css`. Warna merek FTL yang wajib masuk belum diketahui (keputusan E).
 
 ## Palet interior (dunia 3D)
 
