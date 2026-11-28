@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p server && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:server": "wrangler dev --config server/wrangler.toml --port 8787",
+    "deploy:server": "wrangler deploy --config server/wrangler.toml",
+    "test:server": "node server/test/uji-ruang.mjs && node server/test/uji-rusak.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -15,10 +18,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261128.1",
     "@electric-sql/pglite": "^0.6.1",
     "@types/three": "^0.187.0",
     "typescript": "^5.6.3",
     "vite": "^5.4.10",
-    "vitest": "^2.1.4"
+    "vitest": "^2.1.4",
+    "wrangler": "^4.169.0"
   }
 }

@@ -1,6 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
-import type { DefAlat, JenisAlat } from './data/alat';
+import type { DefAlat } from './data/alat';
 import { CLUB, type Club } from './data/club';
 import { buatAvatar, terapkanTubuh, type Avatar } from './render/avatar';
 import { animasiAvatar, pulihkanBagian, type Pose } from './render/gerakan';
@@ -9,6 +9,7 @@ import type { Interaksi } from './sim/denah';
 import { buatEfek } from './render/efek';
 import { garis } from './render/garis';
 import { lantaiDari, tinggiTanah } from './sim/lantai';
+import { TEMPAT, titikPakai as titikPakaiDi } from './sim/tempat';
 import { PROFIL_BAKU, type Profil } from './sim/profil';
 import { muat, simpan } from './sim/save';
 import { bentukAwal, bisaPakai, metabolisme, pemainBaru, pulih, selesaiPakai } from './sim/state';
@@ -16,9 +17,12 @@ import { pilihProgres } from './sim/sinkron';
 import { keluarCloud, kirimTautan, masukGoogle, padaUbahSesi, sesiSaatIni, type Sesi } from './net/akun';
 import { catatLatihan, muatCloud, simpanProfil, simpanProgres } from './net/cloud';
 import { cloudAktif } from './net/supabase';
+import { sambungRuang, SELANG_POS_MS, type Ruang } from './net/ruang';
+import { tokenSaatIni } from './net/akun';
+import { Kerumunan } from './render/kerumunan';
 import { pasangIkon } from './ui/ikon';
 import { panelInventory, panelSetelan, panelTerbuka } from './ui/panel';
-import { gambarPeta, pasangPeta, pasangPotret, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
+import { gambarPeta, pasangPeta, pasangPotret, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
 import { pasangMasukan } from './ui/input';
 import { layarClub, layarDaftar, layarKarakter, sembunyiLayar } from './ui/layar';
@@ -62,6 +66,7 @@ function gantiAvatar(pr: Profil): void {
   avatar = pasangAvatar(pr);
 }
 const efek = buatEfek(dunia.scene);
+const kerumunan = new Kerumunan(dunia.scene, gedung, klub.alat, dunia.bagianAlat);
 pasangPeta(gedung, klub.alat);
 
 const cincin = new THREE.Mesh(
@@ -100,29 +105,14 @@ const tampilTubuh = { lemak: P.lemak, otot: P.otot };
 interface Pakai { alat: DefAlat; t: number }
 let pakai: Pakai | null = null;
 
-/**
- * Tempat berdiri saat memakai alat (lokal terhadap alat), arah hadap relatif, dan tinggi pijakan. Gerak tubuhnya
- * (tiduran, mengayuh, jongkok) ada di `render/gerakan.ts`; pose dinamai sama dengan jenis alatnya.
- */
-const TEMPAT: Record<JenisAlat, { off: [number, number, number]; hadap: number }> = {
-  treadmill: { off: [0, 0.27, 0], hadap: 0 },
-  sepeda: { off: [0, 0, 0], hadap: 0 },
-  bench: { off: [0, 0, 0], hadap: 0 },
-  rak: { off: [0.75, 0, 0], hadap: -Math.PI / 2 }, // di samping rak, menghadapnya
-  cable: { off: [0, 0, 0.85], hadap: Math.PI },
-  smith: { off: [0, 0, 0], hadap: 0 },
-  elips: { off: [0, 0, 0], hadap: 0 },
-};
-
-const titikPakai = (a: DefAlat) => {
-  const g = TEMPAT[a.jenis], c = Math.cos(a.rot), s = Math.sin(a.rot);
-  const [ox, oy, oz] = g.off;
-  return { x: a.x + ox * c + oz * s, y: oy, z: a.z - ox * s + oz * c, yaw: a.rot + g.hadap };
-};
+const titikPakai = (a: DefAlat) => titikPakaiDi(gedung, a);
 
 /** Akhiri latihan (selesai atau batal): bagian alat dikembalikan ke tempatnya. */
-function akhiriPakai(): void {
-  if (pakai) pulihkanBagian(dunia.bagianAlat.get(pakai.alat.id));
+function akhiriPakai(kabari = true): void {
+  if (pakai) {
+    pulihkanBagian(dunia.bagianAlat.get(pakai.alat.id));
+    if (kabari) ruang?.selesai(pakai.alat.id);
+  }
   pakai = null;
 }
 
@@ -162,8 +152,9 @@ function terdekat(): Sasaran | null {
     if ((a.lantai ?? 0) !== lv) continue;
     const k = Math.hypot(a.x - pos.x, a.z - pos.z) / JARAK_PAKAI;
     if (k >= skor) continue;
-    const ok = bisaPakai(P, a).ok;
-    skor = k; terbaik = { alat: a, label: ok ? `Pakai ${a.nama}` : 'Energi kurang', ok };
+    const pemakai = ruang?.klaim.get(a.id), lain = pemakai !== undefined && pemakai !== ruang?.id;
+    const ok = !lain && bisaPakai(P, a).ok;
+    skor = k; terbaik = { alat: a, label: lain ? `Dipakai ${kerumunan.nama(pemakai) ?? 'pemain lain'}` : ok ? `Pakai ${a.nama}` : 'Energi kurang', ok };
   }
   if (lv === 0) for (const i of dunia.gedung.interaksi) {
     if (i.jenis === 'gerbang' && masuk) continue;
@@ -186,11 +177,14 @@ masukan.saatAksi = () => {
     return;
   }
   const a = t.alat as DefAlat;
+  const pemakai = ruang?.klaim.get(a.id);
+  if (pemakai && pemakai !== ruang?.id) { toast(`${a.nama} sedang dipakai ${kerumunan.nama(pemakai) ?? 'pemain lain'}.`, 'r'); return; }
   const ok = bisaPakai(P, a);
   if (!ok.ok) { toast(ok.alasan ?? '', 'r'); return; }
   const tp = titikPakai(a);
   efek.debu(pos.x, pos.z, 5, 0.7, pos.y);
-  pos.set(tp.x, a.lantai ? gedung.tinggiLantai : 0, tp.z); yawBadan = tp.yaw;
+  pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;
+  ruang?.minta(a.id); // server memutuskan; kalau ditolak, latihan dibatalkan lewat saatDitolak
   pakai = { alat: a, t: 0 };
 };
 
@@ -207,6 +201,50 @@ function selesaiLatihan(a: DefAlat): void {
   simpan(S);
   void dorongCloud();
   if (S.akun?.id) catatLatihan(S.akun.id, klub.id, a, h);
+}
+
+/* ---------- multiplayer ---------- */
+const WS_URL = import.meta.env.VITE_WS_URL;
+let ruang: Ruang | null = null;
+let tPosKirim = 0, posTerkirim = { x: 0, y: 0, z: 0, yaw: 0, pose: 'diam' };
+const ALASAN: Record<string, string> = { 'sedang dipakai': 'Alat sedang dipakai pemain lain.', 'terlalu jauh': 'Terlalu jauh dari alat.', 'beda lantai': 'Alat ada di lantai lain.', 'alat tidak ada': 'Alat tidak ditemukan.' };
+
+function mulaiRuang(): void {
+  if (!WS_URL || ruang) return;
+  tampilkanOnline(1, true);
+  ruang = sambungRuang({
+    wsUrl: WS_URL, club: klub.id,
+    ambilHello: async () => {
+      const { nama, ...penampilan } = profilAktif;
+      return { token: await tokenSaatIni(), nama, profil: penampilan, lv: P.lv, lemak: P.lemak, otot: P.otot };
+    },
+    saatStatus(st, pesan) {
+      if (st === 'online') tampilkanOnline(kerumunan.jumlah() + 1);
+      else if (st === 'ditolak') { tampilkanOnline(null); if (pesan) toast(pesan, 'r'); }
+      else if (st === 'putus') { tampilkanOnline(1, true); kerumunan.bersihkan(); if (pesan) toast(pesan, 'r'); }
+    },
+    saatMasuk(_id, daftar) { kerumunan.atur(daftar); tampilkanOnline(kerumunan.jumlah() + 1); },
+    saatDatang(p) { kerumunan.tambah(p); tampilkanOnline(kerumunan.jumlah() + 1); toast(`${p.nama} masuk gym`, 'b'); },
+    saatPergi(id) { kerumunan.hapus(id); tampilkanOnline(kerumunan.jumlah() + 1); },
+    saatSnap(p) { kerumunan.siaran(p); },
+    saatKlaim(m) { if (m.id !== ruang?.id) kerumunan.klaim(m.id, m.alat, m.x, m.y, m.z, m.yaw); },
+    saatLepas(alat) { kerumunan.lepas(alat); },
+    saatDitolak(alat, alasan) {
+      if (pakai?.alat.id === alat) { akhiriPakai(false); toast(ALASAN[alasan] ?? 'Alat tidak bisa dipakai sekarang.', 'r'); }
+    },
+    saatKoreksi(x, y, z) { pos.set(x, y, z); },
+  });
+}
+function akhiriRuang(): void { ruang?.tutup(); ruang = null; kerumunan.bersihkan(); tampilkanOnline(null); }
+
+/** Kirim posisi sendiri ke server: saat bergerak atau ganti pose, dan sesekali sebagai tanda masih hidup. */
+function kirimPosisi(now: number, pose: string): void {
+  if (!ruang || pakai || now - tPosKirim < SELANG_POS_MS) return;
+  const yaw = Math.atan2(Math.sin(yawBadan), Math.cos(yawBadan));
+  const berubah = Math.hypot(pos.x - posTerkirim.x, pos.z - posTerkirim.z) > 0.01 || Math.abs(pos.y - posTerkirim.y) > 0.01 || Math.abs(yaw - posTerkirim.yaw) > 0.02 || pose !== posTerkirim.pose;
+  if (!berubah && now - tPosKirim < 1000) return;
+  tPosKirim = now; posTerkirim = { x: pos.x, y: pos.y, z: pos.z, yaw, pose };
+  ruang.kirimPos({ x: pos.x, y: pos.y, z: pos.z, yaw, pose: pose as 'diam' | 'jalan' | 'lari', lv: P.lv, lemak: P.lemak, otot: P.otot });
 }
 
 /* ---------- akun online ---------- */
@@ -304,6 +342,7 @@ function setMode(m: Mode): void {
   document.body.dataset.mode = m;
   avatar.grup.visible = m !== 'daftar';
   dunia.latarGanti.visible = m === 'karakter';
+  if (m === 'main') mulaiRuang(); else akhiriRuang();
   geserPandang();
   if (m === 'daftar') {
     taruh(klubTerpilih()); kam.yaw = 0.4; kam.pitch = 0.35;
@@ -449,7 +488,9 @@ function loop(now: number): void {
   if (dekat) tampilkanPrompt(dekat.label, dekat.ok); else tampilkanPrompt(null);
   tampilkanProgres(pakai ? pakai.t / pakai.alat.durasi : null, pakai?.alat.nama);
 
+  kirimPosisi(now, pose === 'lari' ? 'lari' : pose === 'jalan' ? 'jalan' : 'diam');
   dunia.perbarui(waktu, pos, masuk, kamera.position);
+  kerumunan.perbarui(dt, waktu, dunia.gedung.lantai2Terlihat);
   renderer.render(dunia.scene, kamera);
 
   if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(gedung, pos.y)); }
@@ -465,7 +506,7 @@ window.addEventListener('beforeunload', () => simpan(S));
 setTimeout(() => { const p = document.getElementById('petunjuk'); if (p) p.style.opacity = '0'; }, 9000);
 
 // Di pengembangan, pakaiAlat(id) memulai latihan tanpa batas waktu supaya gerakan bisa diamati lama.
-if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, pakaiAlat: (id: string) => { const a = klub.alat.find((x) => x.id === id); if (!a) return; const tp = titikPakai(a); pos.set(tp.x, a.lantai ? gedung.tinggiLantai : 0, tp.z); yawBadan = tp.yaw;  pakai = { alat: { ...a, durasi: 1e9 }, t: 0 }; }, lantai: () => lantaiDari(gedung, pos.y) };
+if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, kerumunan, ruang: () => ruang, pakaiAlat: (id: string) => { const a = klub.alat.find((x) => x.id === id); if (!a) return; const tp = titikPakai(a); pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;  pakai = { alat: { ...a, durasi: 1e9 }, t: 0 }; }, lantai: () => lantaiDari(gedung, pos.y) };
 if (cloudAktif) {
   // Sesi dipulihkan (atau dibuat dari tautan email) sebelum layar pertama dipilih.
   const sesi = await sesiSaatIni();

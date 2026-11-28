@@ -1,0 +1,24 @@
+# Server ruang multiplayer Gym World: Cloudflare Worker + Durable Objects (satu objek per ruang, satu direktori).
+name = "gym-world-ruang"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "RUANG"
+class_name = "Ruang"
+
+[[durable_objects.bindings]]
+name = "DIREKTORI"
+class_name = "Direktori"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ruang", "Direktori"]
+
+[vars]
+# Nilai publik. SUPABASE_ANON_KEY diisi lewat .dev.vars (lokal) atau `wrangler secret put` / dashboard (produksi).
+SUPABASE_URL = "https://bpehhgcecrggvoowrmxp.supabase.co"
+# "1" hanya di pengembangan: izinkan pemain tamu tanpa akun. Di produksi biarkan "0".
+IZINKAN_TAMU = "0"
+# Daftar asal yang boleh membuka WebSocket, dipisah koma (misalnya https://gym-world.domainmu.com). Kosong = semua (hanya untuk pengembangan).
+ORIGIN_DIIZINKAN = ""

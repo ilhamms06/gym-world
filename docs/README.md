@@ -7,6 +7,7 @@ Dokumen ini lahir dari diskusi perencanaan MVP. Baca berurutan kalau baru bergab
 | [VISI.md](VISI.md) | Apa yang dibuat, untuk siapa, dan apa yang sengaja tidak dibuat. |
 | [KEPUTUSAN.md](KEPUTUSAN.md) | Keputusan yang sudah diambil beserta alasannya, dan pertanyaan yang masih terbuka. |
 | [ARSITEKTUR.md](ARSITEKTUR.md) | Susunan repo, tech stack, backend, jaringan, denah berbasis data, performa. |
+| [MULTIPLAYER.md](MULTIPLAYER.md) | Ruang bersama: susunan, siapa yang memutuskan apa, cara menjalankan dan memasang, yang belum ada. |
 | [RENCANA.md](RENCANA.md) | Pecahan kerja per fase, garis MVP, status. Perbarui tiap fase selesai. |
 | [DESAIN.md](DESAIN.md) | Palet warna, huruf, prinsip menu dan interaksi, gaya grafis dan avatar. |
 

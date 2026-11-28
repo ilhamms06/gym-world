@@ -33,6 +33,7 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 
 ## Riwayat
 
+- 2026-11-28: Fase 5. Server ruang ditaruh di `server/` (mengimpor `../src` langsung) dan struktur monorepo penuh ditunda: belum ada alasan memisahkan paket selama satu klien dan satu server. Tamu hanya boleh masuk ruang di pengembangan (`IZINKAN_TAMU`). XP berotoritas server dijadikan tahap berikutnya, bukan bagian pertama.
 - 2026-11-28: nama game ditetapkan Gym World (dari pemilik). "FTL" tetap menjadi merek club (FTL Mampang, mural FTL GYM, logo di kaos), bukan nama game. Folder repo masih `ftl-world`.
 - 2026-11-28: Fase 4. Pertanyaan A dijawab sementara dengan nama samaran (pilihan paling ramah privasi dan mudah dilonggarkan); B ditunda karena tidak menghalangi. Login: tautan email tanpa kata sandi plus Google. Supabase dimuat malas.
 - 2026-11-28: keputusan 9 terpenuhi (Fase 3). Dipilih: satu club aktif per muatan halaman, ganti club = muat ulang; mesh statis digabung per bahan.

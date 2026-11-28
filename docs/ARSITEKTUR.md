@@ -33,7 +33,7 @@ Konsekuensi yang diterima: sinkron state ditulis sendiri (masuk, keluar, posisi,
 | Server | klaim alat, pemberian XP (dari durasi latihan yang ia saksikan), filter chat, pembatas laju |
 | Klien | posisinya sendiri; server hanya memeriksa kecepatan dan batas area |
 
-## Jaringan **(rencana)**
+## Jaringan (tahap 1 berjalan lokal; lihat [MULTIPLAYER.md](MULTIPLAYER.md))
 
 - Kirim posisi, arah, pose, dan alat yang dipakai sekitar 10 kali per detik.
 - Penampilan avatar (profil, lemak, otot) dikirim sekali saat masuk dan saat berubah.

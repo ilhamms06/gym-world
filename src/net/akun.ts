@@ -29,6 +29,14 @@ export async function masukGoogle(): Promise<string | null> {
   return error ? 'Gagal membuka Google.' : null;
 }
 
+/** Token akses Supabase sesi sekarang (untuk membuktikan siapa kita ke server ruang), atau undefined kalau tidak masuk. */
+export async function tokenSaatIni(): Promise<string | undefined> {
+  const sb = await klien();
+  if (!sb) return undefined;
+  const { data } = await sb.auth.getSession();
+  return data.session?.access_token;
+}
+
 export async function keluarCloud(): Promise<void> {
   const sb = await klien();
   if (sb) await sb.auth.signOut();

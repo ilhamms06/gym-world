@@ -1,4 +1,5 @@
-import { BENTUK_AWAL } from '../data/tubuh';
+import type { Bungkus } from './migrasi';
+import { migrasi } from './migrasi';
 import { PROFIL_BAKU, type Akun, type Profil } from './profil';
 import { pemainBaru, VERSI_SIMPANAN, type Pemain } from './state';
 
@@ -6,15 +7,8 @@ import { pemainBaru, VERSI_SIMPANAN, type Pemain } from './state';
 const KUNCI = 'ftlworld';
 
 export interface Simpanan { p: Pemain; profil: Profil | null; akun: Akun | null; club: string | null }
-export interface Bungkus extends Partial<Simpanan> { versi: number }
-
-/** Tambahkan cabang di sini tiap kali bentuk Pemain berubah, lalu naikkan VERSI_SIMPANAN. */
-export function migrasi(b: Bungkus): Bungkus {
-  if (b.versi === 1) {
-    b = { ...b, versi: 2, p: { ...(b.p as Pemain), ...BENTUK_AWAL.normal } };
-  }
-  return b;
-}
+export type { Bungkus } from './migrasi';
+export { migrasi } from './migrasi';
 
 export function simpan(s: Simpanan): void {
   try { localStorage.setItem(KUNCI, JSON.stringify({ versi: VERSI_SIMPANAN, ...s })); } catch { /* penyimpanan penuh atau diblokir */ }

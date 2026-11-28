@@ -19,6 +19,14 @@ export function perbaruiHud(p: Pemain): void {
   $('stO').textContent = `${Math.round(p.otot * 100)}%`;
 }
 
+/** Penunjuk jumlah pemain di ruang. `null` = tanpa multiplayer (disembunyikan); `putus` = sedang menyambung ulang. */
+export function tampilkanOnline(jumlah: number | null, putus = false): void {
+  const el = $('online');
+  el.hidden = jumlah === null;
+  el.classList.toggle('putus', putus);
+  if (jumlah !== null) el.textContent = putus ? 'Menyambung...' : `${jumlah} online`;
+}
+
 let ttdPrompt = '';
 export function tampilkanPrompt(teks: string | null, aktif = true): void {
   const el = $('prompt'), ttd = `${teks}|${aktif}`;

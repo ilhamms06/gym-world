@@ -1,0 +1,98 @@
+/**
+ * Pesan dan aturan ruang multiplayer. Murni: dipakai klien, server, dan uji. Server tidak percaya klien:
+ * semua pesan masuk lewat skema, posisi diperiksa (batas gedung, laju, tinggi), dan alat hanya bisa diklaim satu orang.
+ */
+import { z } from 'zod';
+import { JENIS_ALAT, type DefAlat } from '../data/alat';
+import type { Gedung } from './denah';
+import { dalamGedung, lantaiDari, tinggiTanah } from './lantai';
+import type { Profil } from './profil';
+import { NAMA_VALID, SkemaPenampilan } from './sinkron';
+
+export const KAPASITAS_RUANG = 20;
+/** Frekuensi kirim posisi klien dan siaran server (Hz). */
+export const HZ_SIARAN = 10;
+/** Urutan tetap: indeks dipakai di siaran posisi supaya pesan kecil. Jangan diubah urutannya. */
+export const POSE_KODE = ['diam', 'jalan', 'lari', ...JENIS_ALAT] as const;
+export type PoseKode = (typeof POSE_KODE)[number];
+
+const Angka = z.number().finite().min(-500).max(500);
+const Pecahan = z.number().finite().min(0).max(1);
+
+/* ---------- klien ke server ---------- */
+export const SkemaHello = z.object({
+  t: z.literal('hello'), club: z.string().min(1).max(40),
+  /** token akses Supabase; kosong = tamu (hanya diizinkan di pengembangan) */
+  token: z.string().max(4000).optional(),
+  /** untuk tamu: penampilan dari klien. Pemain akun memakai profil dari database. */
+  nama: z.string().regex(NAMA_VALID).optional(), profil: SkemaPenampilan.optional(),
+  lv: z.number().int().min(1).max(999).default(1), lemak: Pecahan.default(0.4), otot: Pecahan.default(0.15),
+});
+export const SkemaPos = z.object({
+  t: z.literal('pos'), x: Angka, y: Angka, z: Angka, yaw: z.number().finite().min(-20).max(20),
+  pose: z.enum(['diam', 'jalan', 'lari']),
+  lv: z.number().int().min(1).max(999).optional(), lemak: Pecahan.optional(), otot: Pecahan.optional(),
+});
+export const SkemaPakai = z.object({ t: z.literal('pakai'), alat: z.string().min(1).max(40) });
+export const SkemaSelesai = z.object({ t: z.literal('selesai'), alat: z.string().min(1).max(40) });
+export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai]);
+export type PesanKlien = z.infer<typeof SkemaPesanKlien>;
+export type Hello = z.infer<typeof SkemaHello>;
+
+/* ---------- server ke klien ---------- */
+export interface InfoPemain {
+  id: string; nama: string; lv: number; profil: Profil; lemak: number; otot: number;
+  x: number; y: number; z: number; yaw: number; pose: PoseKode; alat: string | null;
+}
+export type Siaran = [id: string, x: number, y: number, z: number, yaw: number, pose: number];
+export type PesanServer =
+  | { t: 'masuk'; id: string; instance: string; pemain: InfoPemain[]; klaim: Record<string, string> }
+  | { t: 'datang'; pemain: InfoPemain }
+  | { t: 'pergi'; id: string }
+  | { t: 'snap'; p: Siaran[] }
+  | { t: 'klaim'; alat: string; id: string; x: number; y: number; z: number; yaw: number }
+  | { t: 'lepas'; alat: string }
+  | { t: 'ditolak'; alat: string; alasan: string }
+  | { t: 'selesaiOk'; alat: string; sah: boolean }
+  | { t: 'koreksi'; x: number; y: number; z: number }
+  | { t: 'galat'; kode: 'penuh' | 'butuh-akun' | 'token' | 'profil' | 'club' | 'format' | 'laju'; pesan: string };
+
+/* ---------- aturan ---------- */
+export interface Posisi { x: number; y: number; z: number }
+/** Lari tercepat 6,8 m/s; sisanya toleransi jaringan. */
+export const MAKS_LAJU = 9;
+const TOLERANSI_JARAK = 0.8;
+/** Di tangga: tinggi lantai 3,8 m dinaiki sepanjang 10 m pada laju lari, sekitar 2,6 m/s; sisanya toleransi. */
+const MAKS_LAJU_VERTIKAL = 4;
+
+/** Apakah perpindahan dari `lama` ke `baru` dalam `selangMs` masuk akal dan di dalam gedung? */
+export function periksaGerak(g: Gedung, lama: Posisi, baru: Posisi, selangMs: number): { ok: true } | { ok: false; alasan: string } {
+  if (!dalamGedung(g, baru.x, baru.z)) return { ok: false, alasan: 'di luar gedung' };
+  if (Math.abs(baru.y - tinggiTanah(g, baru.x, baru.z, baru.y)) > 0.7) return { ok: false, alasan: 'tinggi tidak cocok dengan lantai' };
+  // Naik atau turun hanya lewat tangga: laju vertikalnya terbatas, jadi tidak bisa melompat dari lantai 1 ke lantai 2.
+  if (Math.abs(baru.y - lama.y) > (MAKS_LAJU_VERTIKAL * Math.max(selangMs, 100)) / 1000 + 0.6) return { ok: false, alasan: 'naik terlalu cepat' };
+  const jarak = Math.hypot(baru.x - lama.x, baru.z - lama.z);
+  if (jarak > (MAKS_LAJU * Math.max(selangMs, 100)) / 1000 + TOLERANSI_JARAK) return { ok: false, alasan: 'terlalu cepat' };
+  return { ok: true };
+}
+
+/** Jarak terjauh dari alat untuk memulai memakainya (jarak pakai klien 2,1 m + toleransi). */
+export const JARAK_KLAIM = 3.5;
+
+/** Bolehkah pemain di `pos` mulai memakai `alat`? Harus di lantai yang sama dan cukup dekat. */
+export function bolehPakai(g: Gedung, alat: DefAlat, pos: Posisi): { ok: true } | { ok: false; alasan: string } {
+  if (lantaiDari(g, pos.y) !== (alat.lantai ?? 0)) return { ok: false, alasan: 'beda lantai' };
+  if (Math.hypot(alat.x - pos.x, alat.z - pos.z) > JARAK_KLAIM) return { ok: false, alasan: 'terlalu jauh' };
+  return { ok: true };
+}
+
+/** Latihan dianggap sah kalau berlangsung setidaknya 80% dari durasi alat. */
+export const sahLatihan = (alat: DefAlat, lamaMs: number): boolean => lamaMs >= alat.durasi * 1000 * 0.8;
+/** Klaim yang tidak diselesaikan dilepas otomatis setelah durasi alat dikali ini, ditambah 5 detik. */
+export const BATAS_KLAIM = (alat: DefAlat): number => alat.durasi * 1500 + 5000;
+
+export const kodePose = (p: PoseKode): number => POSE_KODE.indexOf(p);
+export const poseDariKode = (k: number): PoseKode => POSE_KODE[k] ?? 'diam';
+
+/** Bersihkan angka sebelum disimpan atau disiarkan. */
+export const jepit01 = (x: number): number => Math.max(0, Math.min(1, x));

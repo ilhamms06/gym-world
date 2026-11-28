@@ -1,0 +1,98 @@
+/**
+ * Sambungan ke server ruang multiplayer: mencari ruang yang masih muat, membuka WebSocket, mengirim hello dan posisi,
+ * dan meneruskan pesan server ke pemanggil. Menyambung ulang sendiri dengan jeda bertambah kalau putus.
+ */
+import { HZ_SIARAN, type Hello, type InfoPemain, type PesanServer, type PoseKode, type Siaran } from '../sim/protokol';
+
+export type StatusRuang = 'menyambung' | 'online' | 'putus' | 'ditolak';
+
+export interface OpsiRuang {
+  /** alamat server tanpa jalur, misalnya ws://localhost:8787 */
+  wsUrl: string;
+  club: string;
+  /** data hello terbaru: token Supabase (akun) atau nama dan penampilan (tamu, hanya di pengembangan) */
+  ambilHello: () => Promise<Omit<Hello, 't' | 'club'>>;
+  saatStatus: (s: StatusRuang, pesan?: string) => void;
+  saatMasuk: (id: string, pemain: InfoPemain[]) => void;
+  saatDatang: (p: InfoPemain) => void;
+  saatPergi: (id: string) => void;
+  saatSnap: (p: Siaran[]) => void;
+  saatKlaim: (m: Extract<PesanServer, { t: 'klaim' }>) => void;
+  saatLepas: (alat: string) => void;
+  saatDitolak: (alat: string, alasan: string) => void;
+  saatKoreksi: (x: number, y: number, z: number) => void;
+}
+
+export interface Ruang {
+  /** id pemain ini di server, setelah masuk */
+  id: string | null;
+  /** alat yang sedang dipakai: idAlat -> idPemain */
+  klaim: Map<string, string>;
+  kirimPos(p: { x: number; y: number; z: number; yaw: number; pose: Extract<PoseKode, 'diam' | 'jalan' | 'lari'>; lv: number; lemak: number; otot: number }): void;
+  minta(alat: string): void;
+  selesai(alat: string): void;
+  tutup(): void;
+}
+
+const KODE_FATAL = new Set(['butuh-akun', 'token', 'profil', 'club', 'format']);
+const jeda = [1000, 2000, 4000, 8000, 15000];
+
+export function sambungRuang(o: OpsiRuang): Ruang {
+  const http = o.wsUrl.replace(/^ws/, 'http');
+  let ws: WebSocket | null = null, sengaja = false, percobaan = 0, timer = 0;
+  const r: Ruang = {
+    id: null, klaim: new Map(),
+    kirimPos(p) { kirim({ t: 'pos', ...p }); },
+    minta(alat) { kirim({ t: 'pakai', alat }); },
+    selesai(alat) { kirim({ t: 'selesai', alat }); },
+    tutup() { sengaja = true; clearTimeout(timer); ws?.close(1000, 'selesai'); ws = null; },
+  };
+  const kirim = (m: object): void => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
+
+  async function sambung(): Promise<void> {
+    if (sengaja) return;
+    o.saatStatus('menyambung');
+    try {
+      const c = await fetch(`${http}/cari?club=${encodeURIComponent(o.club)}`);
+      if (!c.ok) throw new Error(`cari ${c.status}`);
+      const { instance } = (await c.json()) as { instance: string };
+      if (sengaja) return;
+      const sok = new WebSocket(`${o.wsUrl}/ruang/${encodeURIComponent(instance)}`);
+      ws = sok;
+      sok.onopen = async () => { sok.send(JSON.stringify({ t: 'hello', club: o.club, ...(await o.ambilHello()) })); };
+      sok.onmessage = (e) => { try { terima(JSON.parse(String(e.data)) as PesanServer); } catch { /* pesan rusak diabaikan */ } };
+      sok.onclose = () => { if (ws === sok) { ws = null; r.id = null; r.klaim.clear(); putus(); } };
+      sok.onerror = () => { /* onclose menyusul */ };
+    } catch { putus(); }
+  }
+
+  let fatal = false;
+  function putus(): void {
+    if (sengaja || fatal) return;
+    o.saatStatus('putus');
+    timer = window.setTimeout(() => void sambung(), jeda[Math.min(percobaan++, jeda.length - 1)]);
+  }
+
+  function terima(m: PesanServer): void {
+    switch (m.t) {
+      case 'masuk': percobaan = 0; r.id = m.id; r.klaim = new Map(Object.entries(m.klaim)); o.saatStatus('online'); o.saatMasuk(m.id, m.pemain); break;
+      case 'datang': o.saatDatang(m.pemain); break;
+      case 'pergi': o.saatPergi(m.id); break;
+      case 'snap': o.saatSnap(m.p); break;
+      case 'klaim': r.klaim.set(m.alat, m.id); o.saatKlaim(m); break;
+      case 'lepas': r.klaim.delete(m.alat); o.saatLepas(m.alat); break;
+      case 'ditolak': o.saatDitolak(m.alat, m.alasan); break;
+      case 'koreksi': o.saatKoreksi(m.x, m.y, m.z); break;
+      case 'selesaiOk': break; // XP dihitung server di tahap berikutnya
+      case 'galat':
+        if (KODE_FATAL.has(m.kode)) { fatal = true; o.saatStatus('ditolak', m.pesan); } else o.saatStatus('putus', m.pesan);
+        break;
+    }
+  }
+
+  void sambung();
+  return r;
+}
+
+/** Kirim posisi paling sering HZ_SIARAN kali per detik. */
+export const SELANG_POS_MS = 1000 / HZ_SIARAN;

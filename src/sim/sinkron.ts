@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import type { Profil } from './profil';
-import { migrasi } from './save';
+import { migrasi } from './migrasi';
 import { ENERGI_MAKS, VERSI_SIMPANAN, type Pemain } from './state';
 
 /** Sama dengan batasan `nama_valid` di migrasi SQL: huruf, angka, spasi, titik, garis bawah, strip; 2 sampai 20. */

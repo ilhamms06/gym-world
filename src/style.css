@@ -38,6 +38,14 @@ button{font-family:inherit;cursor:pointer}
 .ikonTombol>b{font:italic 800 12px var(--judul);letter-spacing:.05em;color:#fff;background:var(--tinta);border-radius:9px;padding:0 8px;margin-top:4px}
 .ikonTombol:active>span{transform:translateY(3px)}
 
+/* penunjuk jumlah pemain di ruang */
+.onlinePil{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:6px;pointer-events:none;
+  font:italic 800 13px var(--judul);letter-spacing:.05em;color:#fff;background:var(--pil);border:2.5px solid var(--tinta);border-radius:14px;padding:1px 11px 1px 8px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.onlinePil::before{content:'';width:9px;height:9px;border-radius:50%;background:#7dff9a;box-shadow:0 0 6px #7dff9a}
+.onlinePil.putus::before{background:#ffb02e;box-shadow:0 0 6px #ffb02e}
+.onlinePil[hidden]{display:none}
+body:not([data-mode=main]) .onlinePil{display:none!important}
+
 /* teks komik: "+12 XP!" */
 .komikWrap{position:fixed;left:50%;top:30%;transform:translateX(-50%);pointer-events:none;display:grid;justify-items:center;gap:4px}
 .komik{font:400 54px 'Bangers',Impact,sans-serif;letter-spacing:.04em;color:var(--kuning);transform:rotate(-5deg);
