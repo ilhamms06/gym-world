@@ -6,7 +6,7 @@ Gym virtual 3D bergaya dunia terbuka, multiplayer, di dalam gedung club yang men
 
 Baca `docs/README.md` dulu. Ringkasnya:
 
-- Dunia hanya interior gym: pemain tidak bisa keluar dan tidak bisa melihat keluar. Kode dunia luar ruang (kota, jalan, pohon, club `taman`) akan dihapus di Fase 1; jangan menambah fitur baru di atasnya.
+- Dunia hanya interior gym: pemain tidak bisa keluar dan tidak bisa melihat keluar. Kota, jalan, pohon, taman, dan club `taman` dan `ftl-gym` sudah dihapus (Fase 1); di luar gedung hanya panggung dan langit polos. Jangan menambahkan elemen luar ruang kembali.
 - Gaya membulat, bukan kotak. Avatar chibi realistis, bukan kapsul.
 - Multiplayer: Cloudflare Durable Objects (ruang) + Supabase (auth dan data). Server memutuskan klaim alat dan XP.
 - Rencana fase dan statusnya ada di `docs/RENCANA.md`; keputusan dan pertanyaan terbuka di `docs/KEPUTUSAN.md`. Perbarui keduanya saat fase selesai atau keputusan berubah.
@@ -57,5 +57,6 @@ Simpanan v2: `{p, profil, akun, club}`; v1 dimigrasi di `migrasi()`.
 Denah dan konstanta di `data/mampang.ts` (koordinat lokal, asal di tengah gedung); tinggi lantai dan tangga di `sim/lantai.ts` (murni, ada ujinya).
 `Tabrak.lantai` memisahkan tabrakan lantai 1 dan 2; `Tabrak.mati` dipakai gate. Alat dengan `lantai: 1` berdiri di y = `MAMPANG.H`.
 Saat pemain di dalam: atap disembunyikan, dan pelat lantai 2 juga disembunyikan kalau pemain di lantai 1 (potongan penampang).
-Tembok luar yang membelakangi kamera ikut disembunyikan. Gate terkunci sampai Face ID, dan terkunci lagi saat pemain keluar gedung.
+Tembok luar yang membelakangi kamera turun ke lantai (skala Y, berporos di kaki) saat pemain di dalam; kaca jendela bercat dan tidak tembus pandang. Pintu depan tertutup dan bertabrakan. Gate terkunci sampai Face ID; `masuk` direset tiap masuk mode main.
+Gedung berdiri di pusat dunia (`MAMPANG.x=0, z=0`) di atas panggung (`render/mampang.ts`); latar adegan gradasi langit dari `langit()` di `render/bahan.ts`.
 NPC ada di `data/mampang.ts` (`NPC`); dialog di `ui/dialog.ts`.

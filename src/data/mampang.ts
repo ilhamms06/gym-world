@@ -1,7 +1,8 @@
 /** Denah FTL Mampang. Koordinat lokal: asal di tengah gedung, depan (pintu) = +Z. Satuan meter. */
 import type { Profil } from '../sim/profil';
 
-export const MAMPANG = { x: -62, z: -2, hx: 15, hz: 12, H: 3.8, pintu: 2.5 };
+/** Gedung berdiri di pusat dunia: tidak ada apa pun di luarnya selain panggung dan langit. */
+export const MAMPANG = { x: 0, z: 0, hx: 15, hz: 12, H: 3.8, pintu: 2.5 };
 
 /** Tangga naik ke arah +X sepanjang dinding utara; ujung atasnya menyambung ke lantai 2. */
 export const TANGGA = { x0: -4, x1: 6, z0: -12, z1: -9 };

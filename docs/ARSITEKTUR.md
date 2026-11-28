@@ -44,7 +44,7 @@ Konsekuensi yang diterima: sinkron state ditulis sendiri (masuk, keluar, posisi,
 
 Skema JSON dengan zod dan nomor versi: dinding, lantai, ruang, titik alat, titik NPC, zona. Tabrakan dibangun dari data yang sama. Untuk tempat yang harus mirip aslinya, struktur bangunan dimodel di Blender dan diekspor sebagai glTF dengan titik penanda bernama; perabot tetap dari pustaka prosedural yang membulat. Toon material dan outline diterapkan otomatis saat glTF dimuat.
 
-Sekarang (belum berbasis data): Mampang digambar tangan di `src/render/mampang.ts` dengan konstanta di `src/data/mampang.ts`.
+Sekarang (belum berbasis data): Mampang digambar tangan di `src/render/mampang.ts` dengan konstanta di `src/data/mampang.ts`. Hanya satu club (Mampang) yang ada; club lain menunggu denah asli.
 
 ## Avatar
 

@@ -65,7 +65,26 @@ export function buatMampang(scene: THREE.Scene): Mampang {
   const krem = bahan(0xf5eedd), teal = bahan(0x2fb5a8), emas = bahan(0xf3d27a), plester = bahan(0xe9e2d0), gelap = bahan(0x242a4d), logam = bahan(0xc7d0ea);
 
   /* ---------- tanah dan lantai ---------- */
-  scene.add(datar(HX * 2 + 8, HZ * 2 + 8, bahan(0x8190c4), CX, 0.03, CZ + 2));
+  // Panggung: gedung berdiri di atas lempengan; di luarnya hanya langit. Lebih lebar di depan, tempat pemain berdiri saat membuat karakter.
+  kotak(scene, HX * 2 + 16, 1.0, HZ * 2 + 24, bahan(0xdcd2f2), CX, -1.0, CZ + 6);
+  kotak(scene, HX * 2 + 16.3, 0.18, HZ * 2 + 24.3, teal, CX, -0.2, CZ + 6);
+  // Kaca jendela bercat: tidak tembus pandang, jadi dari dalam tidak ada yang terlihat di luar gedung.
+  const texKaca = tekstur(64, 128, (x) => {
+    const g = x.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#8FCBF0'); g.addColorStop(1, '#DDF3F5');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 128);
+    x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.moveTo(14, 128); x.lineTo(30, 0); x.lineTo(40, 0); x.lineTo(24, 128); x.closePath(); x.fill();
+    x.fillStyle = '#2fb5a8'; x.fillRect(0, 0, 4, 128); x.fillRect(60, 0, 4, 128);
+  });
+  texKaca.wrapS = THREE.RepeatWrapping;
+  const jendela = new THREE.MeshBasicMaterial({ map: texKaca });
+  /** Kotak kaca dengan pola bingkai yang berulang tiap ±3 m, supaya terbaca sebagai deretan jendela. */
+  const kaleng = (w: number, h: number, d: number): THREE.BoxGeometry => {
+    const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv as THREE.BufferAttribute;
+    const n = Math.max(1, Math.round(Math.max(w, d) / 3));
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n);
+    return g;
+  };
   akar.add(datar(30, 8, toon({ map: ubin(30, 8, '#f3ead6', '#bfe9df', '#9ac9bf', 1.5) }), 0, 0.06, 8));
   akar.add(datar(22, 16, toon({ map: papanKayu(22, 16) }), 4, 0.06, -4));
   akar.add(datar(8, 9, toon({ map: ubin(8, 9, '#6fa8e8', '#8fc0f2', '#4a7fc0', 1) }), -11, 0.06, -7.5));
@@ -73,19 +92,20 @@ export function buatMampang(scene: THREE.Scene): Mampang {
 
   /* ---------- dinding luar, dua lantai ---------- */
   // Tembok yang membelakangi kamera saat pemain di dalam gedung disembunyikan, supaya tampilan tidak terhalang.
-  const tembok: { gs: THREE.Group[]; sumbu: 'x' | 'z'; nilai: number; tanda: 1 | -1 }[] = [];
+  const tembok: { gs: THREE.Group[]; sumbu: 'x' | 'z'; nilai: number; tanda: 1 | -1; k: number }[] = [];
   const luar = (x0: number, z0: number, x1: number, z1: number, sumbu: 'x' | 'z', tanda: 1 | -1) => {
     const w = Math.abs(x1 - x0) || 0.4, d = Math.abs(z1 - z0) || 0.4, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    // Tiap tembok berporos di kakinya, jadi bisa turun ke lantai (skala Y) saat membelakangi kamera.
     const ga = new THREE.Group(), gb = new THREE.Group();
-    akar.add(ga); g2.add(gb);
-    for (const [g, y0] of [[ga, 0], [gb, H]] as const) {
-      kotak(g, w, 1.0, d, teal, cx, y0, cz);
-      kotak(g, w + 0.04, 0.2, d + 0.04, emas, cx, y0 + 1.0, cz);
-      const k = new THREE.Mesh(new THREE.BoxGeometry(w, H - 1.5, d), kaca);
-      k.position.set(cx, y0 + 1.2 + (H - 1.5) / 2, cz); g.add(k);
-      kotak(g, w + 0.1, 0.3, d + 0.1, krem, cx, y0 + H - 0.3, cz);
+    akar.add(ga); g2.add(gb); gb.position.y = H;
+    for (const g of [ga, gb]) {
+      kotak(g, w, 1.0, d, teal, cx, 0, cz);
+      kotak(g, w + 0.04, 0.2, d + 0.04, emas, cx, 1.0, cz);
+      const k = new THREE.Mesh(kaleng(w, H - 1.5, d), jendela);
+      k.position.set(cx, 1.2 + (H - 1.5) / 2, cz); k.userData.tanpaGaris = true; g.add(k);
+      kotak(g, w + 0.1, 0.3, d + 0.1, krem, cx, H - 0.3, cz);
     }
-    tembok.push({ gs: [ga, gb], sumbu, nilai: (sumbu === 'z' ? CZ + z0 : CX + x0), tanda });
+    tembok.push({ gs: [ga, gb], sumbu, nilai: (sumbu === 'z' ? CZ + z0 : CX + x0), tanda, k: 1 });
     tb(x0, z0, x1, z1);
   };
   luar(-HX, -HZ, HX, -HZ, 'z', -1); luar(-HX, -HZ, -HX, HZ, 'x', -1); luar(HX, -HZ, HX, HZ, 'x', 1);
@@ -95,7 +115,13 @@ export function buatMampang(scene: THREE.Scene): Mampang {
   const gPintu = new THREE.Group(); akar.add(gPintu);
   kotak(gPintu, MAMPANG.pintu * 2, H - 2.8, 0.4, krem, 0, 2.8, HZ);
   kotak(gPintu, MAMPANG.pintu * 2 + 1.2, 0.2, 1.8, emas, 0, 3.0, HZ + 0.9);
-  tembok.push({ gs: [gPintu], sumbu: 'z', nilai: CZ + HZ, tanda: 1 });
+  // Pintu depan tertutup: pemain tidak bisa keluar.
+  const daun = new THREE.Mesh(kaleng(MAMPANG.pintu * 2, 2.6, 0.15), jendela);
+  daun.position.set(0, 1.3, HZ); daun.userData.tanpaGaris = true; gPintu.add(daun);
+  kotak(gPintu, 0.14, 2.7, 0.22, teal, 0, 0, HZ);
+  kotak(gPintu, MAMPANG.pintu * 2, 0.25, 0.22, teal, 0, 0, HZ);
+  tb(-MAMPANG.pintu, HZ - 0.2, MAMPANG.pintu, HZ + 0.1);
+  tembok.push({ gs: [gPintu], sumbu: 'z', nilai: CZ + HZ, tanda: 1, k: 1 });
   const neon = papan('FTL MAMPANG', 4, 0.9, '#10153a', '#ffe9a8', 52);
   const kotakNeon = new THREE.Mesh(new THREE.BoxGeometry(8, 1.5, 0.3), [gelap, gelap, gelap, gelap, new THREE.MeshBasicMaterial({ map: neon }), gelap]);
   kotakNeon.position.set(0, 2 * H + 0.95, HZ + 0.1); kotakNeon.castShadow = true; atap.add(kotakNeon);
@@ -272,13 +298,16 @@ export function buatMampang(scene: THREE.Scene): Mampang {
     { id: 'gerbang', jenis: 'gerbang', x: CX + KIOSK.x, z: CZ + KIOSK.z, radius: KIOSK.radius, label: 'Check-in Face ID' },
   ];
 
+  let tLalu = 0;
   const hasil: Mampang = {
     tabrak, interaksi, lantai2Terlihat: true,
     perbarui(t, pos, masuk, kamera) {
+      const dt = Math.min(0.1, Math.max(0, t - tLalu)); tLalu = t;
       const dalam = dalamMampang(pos.x, pos.z), lv = lantaiDari(pos.y);
       for (const w of tembok) {
         const sembunyi = dalam && ((w.sumbu === 'z' ? kamera.z : kamera.x) - w.nilai) * w.tanda > 0.2;
-        for (const g of w.gs) g.visible = !sembunyi;
+        w.k += ((sembunyi ? 0.08 : 1) - w.k) * (1 - Math.exp(-dt * 14));
+        for (const g of w.gs) g.scale.y = w.k;
       }
       hasil.lantai2Terlihat = !(dalam && lv === 0);
       g2.visible = hasil.lantai2Terlihat;

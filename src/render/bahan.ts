@@ -69,3 +69,12 @@ export function datar(w: number, d: number, m: THREE.Material, x: number, y: num
   mesh.receiveShadow = true;
   return mesh;
 }
+
+/** Gradasi langit polos: latar adegan dan latar di balik jendela, supaya keduanya sambung. */
+export function langit(): THREE.CanvasTexture {
+  return tekstur(8, 256, (x) => {
+    const g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#BFE6FF'); g.addColorStop(1, '#FFE9C7');
+    x.fillStyle = g; x.fillRect(0, 0, 8, 256);
+  });
+}

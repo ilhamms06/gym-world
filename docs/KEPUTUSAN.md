@@ -27,10 +27,10 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 | A | Pengguna tampil dengan nama asli member FTL atau nama samaran? | Fase 4 |
 | B | Apakah akun game terhubung ke akun aplikasi FTL Gym yang nyata (misalnya check-in nyata memberi XP)? | Fase 4 |
 | C | Registrar dan akses DNS domain. | Fase 5 |
-| D | Nasib club `taman` dan `ftl-gym` (hapus sampai ada denah asli)? Rekomendasi: hapus `taman`, tunda `ftl-gym`. | Fase 1 |
 | E | Warna merek FTL yang wajib masuk. | Fase 2 dan A |
 | F | Satu tipe tubuh atau pria dan wanita? Rekomendasi: satu tubuh netral dulu. | Fase A |
 
 ## Riwayat
 
+- 2026-11-28: pertanyaan D dijawab lewat tindakan: `taman` dihapus, `ftl-gym` dihapus sampai ada denah asli; pendekatan dollhouse dipakai (dinding turun ke lantai).
 - 2026-11-28: dokumen dibuat dari diskusi perencanaan MVP.

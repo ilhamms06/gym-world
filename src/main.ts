@@ -4,11 +4,11 @@ import { ALAT, type DefAlat, type JenisAlat } from './data/alat';
 import { CLUB, type Club } from './data/club';
 import { MAMPANG } from './data/mampang';
 import { animasiAvatar, buatAvatar, terapkanTubuh, type Avatar, type Pose } from './render/avatar';
-import { BATAS, buatDunia, type Tabrak } from './render/dunia';
+import { buatDunia, type Tabrak } from './render/dunia';
 import type { Interaksi } from './render/mampang';
 import { buatEfek } from './render/efek';
 import { garis } from './render/garis';
-import { dalamMampang, lantaiDari, tinggiTanah } from './sim/lantai';
+import { lantaiDari, tinggiTanah } from './sim/lantai';
 import { PROFIL_BAKU, type Profil } from './sim/profil';
 import { muat, simpan } from './sim/save';
 import { bentukAwal, bisaPakai, metabolisme, pulih, selesaiPakai } from './sim/state';
@@ -195,7 +195,7 @@ function setMode(m: Mode): void {
   avatar.grup.visible = m !== 'daftar';
   geserPandang();
   if (m === 'daftar') {
-    kam.yaw = 0.4; kam.pitch = 0.35;
+    taruh(klubTerpilih()); kam.yaw = 0.4; kam.pitch = 0.35;
     layarDaftar({
       onLanjut(akun) { S.akun = akun; simpan(S); setMode(S.profil ? 'club' : 'karakter'); },
     });
@@ -275,9 +275,10 @@ function loop(now: number): void {
         pose = masukan.lari ? 'lari' : 'jalan'; kec = Math.min(1, n);
       }
       dorong(pos, dunia.tabrak, lantaiDari(pos.y));
-      pos.x = Math.max(-BATAS, Math.min(BATAS, pos.x)); pos.z = Math.max(-BATAS, Math.min(BATAS, pos.z));
+      // Pengaman terakhir; tembok sudah menahan pemain di dalam gedung.
+      pos.x = Math.max(MAMPANG.x - MAMPANG.hx + RADIUS, Math.min(MAMPANG.x + MAMPANG.hx - RADIUS, pos.x));
+      pos.z = Math.max(MAMPANG.z - MAMPANG.hz + RADIUS, Math.min(MAMPANG.z + MAMPANG.hz - RADIUS, pos.z));
       pos.y = tinggiTanah(pos.x, pos.z, pos.y);
-      if (masuk && !dalamMampang(pos.x, pos.z)) { masuk = false; toast('Gate terkunci lagi.'); }
     }
     pulih(P, dt, mag < 0.05);
     metabolisme(P, dt);
@@ -321,7 +322,7 @@ function loop(now: number): void {
   dunia.perbarui(waktu, pos, masuk, kamera.position);
   renderer.render(dunia.scene, kamera);
 
-  if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan); }
+  if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(pos.y)); }
   tSimpan += dt;
   if (tSimpan > 8) { tSimpan = 0; simpan(S); }
   requestAnimationFrame(loop);
@@ -330,6 +331,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) simpa
 window.addEventListener('beforeunload', () => simpan(S));
 setTimeout(() => { const p = document.getElementById('petunjuk'); if (p) p.style.opacity = '0'; }, 9000);
 
-if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { pos, kam, P, S, ALAT, setMode, dunia, lantai: () => lantaiDari(pos.y) };
+if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT, setMode, dunia, lantai: () => lantaiDari(pos.y) };
 setMode(S.akun ? (S.profil ? 'club' : 'karakter') : 'daftar');
 requestAnimationFrame(loop);

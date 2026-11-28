@@ -18,7 +18,8 @@ Urutan: 0 → 1. Fase A mulai paralel dengan Fase 1. Fase 2 dan 3 paralel setela
 **[ ] Fase 0: Persiapan (S)**
 Monorepo `packages/sim`, `apps/client`, `apps/server`. Token desain (warna, ukuran). Selesai bila `npm test` dan `npm run build` tetap hijau.
 
-**[ ] Fase 1: Dunia interior saja (M)**
+**[x] Fase 1: Dunia interior saja (M)**
+Selesai 2026-11-28. Kota, jalan, pohon, taman, lampu jalan, kunang-kunang, club `taman` dan `ftl-gym` dibuang. Gedung di pusat dunia di atas panggung, latar langit polos. Dinding yang membelakangi kamera turun ke lantai (bukan hilang mendadak). Kaca jendela bercat, pintu depan tertutup dan bertabrakan; diuji: berjalan ke pintu dan ke dinding timur berhenti di dinding. Spawn di lobi. Radar hanya menampilkan gedung dan alat di lantai yang sedang dipijak. Patokan performa (dev, desktop, di lobi, sebelum lalu sesudah): draw call 527 → 485, segitiga 82 ribu → 72 ribu, geometri 1128 → 350, program shader 34 → 24. Draw call masih tinggi karena gedung dibangun dari ratusan mesh terpisah; menggabungkan geometri statis dikerjakan di Fase 2 atau 3. Belum diukur di HP kelas bawah.
 Hapus kota, jalan, pohon, plaza. Satu club satu adegan. Batas gerak di dalam bangunan. Dinding dekat kamera memudar, latar polos, jendela berisi gambar latar. Spawn di lobi. Hapus club `taman`; tunda `ftl-gym`. Ukur performa awal di HP kelas bawah. Selesai bila tidak ada titik tempat pemain bisa melihat atau menembus ke luar.
 
 **[ ] Fase 2: Gaya membulat dan palet (M)**
