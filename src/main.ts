@@ -291,6 +291,8 @@ function ambilPratinjau(): Record<string, string> {
 }
 
 let yawPutar = 0;
+/** true saat layar karakter dibuka dari Pengaturan: yang diubah hanya penampilan, tubuh dan progres tetap. */
+let sedangUbah = false;
 
 /* ---------- layar dan mode ---------- */
 let terpilih = klub.id;
@@ -316,6 +318,7 @@ function setMode(m: Mode): void {
     layarKarakter(profilAktif, {
       onUbah: gantiAvatar,
       onPutar(arah) { yawPutar += arah * Math.PI / 4; },
+      ubah: sedangUbah ? { onBatal() { gantiAvatar(S.profil ?? profilAktif); sedangUbah = false; setMode('club'); } } : undefined,
       async onSelesai(pr) {
         if (S.akun?.id) {
           const g = await simpanProfil(S.akun.id, pr);
@@ -324,7 +327,8 @@ function setMode(m: Mode): void {
         }
         gantiAvatar(pr);
         S.profil = pr;
-        Object.assign(P, bentukAwal(pr.bentuk));
+        if (!sedangUbah) Object.assign(P, bentukAwal(pr.bentuk)); // karakter baru mulai dari bentuk pilihannya; mengubah penampilan tidak mereset tubuh
+        sedangUbah = false;
         simpan(S); setMode('club');
         void dorongCloud();
       },
@@ -351,7 +355,7 @@ function setMode(m: Mode): void {
 (document.getElementById('dialog') as HTMLElement).addEventListener('pointerdown', (e) => { e.preventDefault(); lanjutDialog(); });
 (document.getElementById('tombolInventory') as HTMLElement).addEventListener('click', () => { if (mode === 'main') panelInventory(); });
 (document.getElementById('tombolSetelan') as HTMLElement).addEventListener('click', () => {
-  if (mode === 'main') panelSetelan({ masuk: !!S.akun?.id, onMenuClub: () => setMode('club'), onKeluar: () => void keluarAkun() });
+  if (mode === 'main') panelSetelan({ masuk: !!S.akun?.id, onUbahKarakter: () => { sedangUbah = true; setMode('karakter'); }, onMenuClub: () => setMode('club'), onKeluar: () => void keluarAkun() });
 });
 pasangIkon();
 

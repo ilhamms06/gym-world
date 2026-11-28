@@ -27,11 +27,13 @@ export function panelInventory(): void {
   buka('Inventory', [el('p', 'catatan', 'Belum ada barang. Kosmetik dan hadiah misi akan muncul di sini.')]);
 }
 
-export function panelSetelan(opsi: { masuk: boolean; onMenuClub: () => void; onKeluar: () => void }): void {
-  const menu = el('button', 'tombol', 'Menu club');
+export function panelSetelan(opsi: { masuk: boolean; onUbahKarakter: () => void; onMenuClub: () => void; onKeluar: () => void }): void {
+  const ubah = el('button', 'tombol', 'Ubah penampilan');
+  ubah.onclick = () => { tutupPanel(); opsi.onUbahKarakter(); };
+  const menu = el('button', 'tombol sekunder', 'Menu club');
   menu.onclick = () => { tutupPanel(); opsi.onMenuClub(); };
   const keluar = el('button', 'tombol sekunder', opsi.masuk ? 'Keluar akun' : 'Kembali ke layar masuk');
   keluar.onclick = () => { tutupPanel(); opsi.onKeluar(); };
-  buka('Pengaturan', [menu, keluar]);
+  buka('Pengaturan', [ubah, menu, keluar]);
   pasangIkon(modal());
 }

@@ -87,6 +87,8 @@ export function layarKarakter(awal: Profil, opsi: {
   onUbah: (p: Profil) => void;
   onSelesai: (p: Profil) => void | string | Promise<void | string>;
   onPutar: (arah: -1 | 1) => void;
+  /** mengubah karakter yang sudah ada: bentuk awal tubuh tidak bisa diganti (tubuh mengikuti latihan) dan ada tombol Batal */
+  ubah?: { onBatal: () => void };
 }): void {
   const pr: Profil = { ...awal };
   let langkah = 1, tab: Tab = 'rambut';
@@ -131,7 +133,8 @@ export function layarKarakter(awal: Profil, opsi: {
       stepEl.append(h('b', n === langkah ? 'on' : '', String(n)));
     }
     saran.textContent = SARAN[langkah - 1] ?? '';
-    balik.style.display = langkah > 1 ? '' : 'none';
+    balik.style.display = langkah > 1 || opsi.ubah ? '' : 'none';
+    balik.textContent = langkah === 1 ? 'Batal' : 'Kembali';
     lanjut.replaceChildren(langkah === 3 ? 'Mulai' : 'Lanjut'); setIkon(lanjut, 'panah', 22, true);
 
     // tab
@@ -164,7 +167,7 @@ export function layarKarakter(awal: Profil, opsi: {
       else isiEl.append(kisi(GAYA_SEPATU, pr.gayaSepatu, 'sepatu', (gayaSepatu) => ubah({ gayaSepatu })), baris('Warna sepatu', swatch(SEPATU, pr.sepatu, (sepatu) => ubah({ sepatu }))));
     } else if (langkah === 2) {
       const r = h('div', 'kotak');
-      for (const o of BENTUK) {
+      for (const o of opsi.ubah ? [] : BENTUK) {
         const b = h('button', 'pilBentuk' + (pr.bentuk === o.id ? ' on' : ''));
         setIkon(b, 'tubuh', 34); b.append(o.label);
         const ikonEl = b.querySelector('svg') as SVGElement;
@@ -172,7 +175,8 @@ export function layarKarakter(awal: Profil, opsi: {
         b.onclick = () => ubah({ bentuk: o.id });
         r.append(b);
       }
-      isiEl.append(baris('Bentuk awal', r), baris('Warna kulit', swatch(KULIT, pr.kulit, (kulit) => ubah({ kulit }))));
+      if (!opsi.ubah) isiEl.append(baris('Bentuk awal', r));
+      isiEl.append(baris('Warna kulit', swatch(KULIT, pr.kulit, (kulit) => ubah({ kulit }))));
     } else {
       const nama = h('input'); nama.maxLength = 20; nama.placeholder = 'Nama karakter'; nama.value = pr.nama; nama.autocomplete = 'off';
       nama.oninput = () => { pr.nama = nama.value; };
@@ -180,7 +184,7 @@ export function layarKarakter(awal: Profil, opsi: {
     }
   }
 
-  balik.onclick = () => { langkah -= 1; galat.textContent = ''; isi(); };
+  balik.onclick = () => { if (langkah === 1) { opsi.ubah?.onBatal(); return; } langkah -= 1; galat.textContent = ''; isi(); };
   lanjut.onclick = async () => {
     if (langkah < 3) { langkah += 1; isi(); return; }
     const n = pr.nama.trim();
