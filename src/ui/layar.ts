@@ -1,5 +1,5 @@
 /** Layar menu di atas dunia 3D: daftar, buat karakter, pilih club. Teks pemain selalu lewat textContent. */
-import { alatClub, CLUB } from '../data/club';
+import { CLUB } from '../data/club';
 import { BAJU, BENTUK, CELANA, GAYA_RAMBUT, KULIT, RAMBUT } from '../data/kustom';
 import type { Akun, Profil } from '../sim/profil';
 
@@ -107,7 +107,7 @@ export function layarClub(opsi: {
   for (const c of CLUB) {
     const k = h('button', 'kartu'); k.style.setProperty('--w', c.warna);
     const judul = h('div', 'judul'); judul.append(h('b', '', c.nama), h('span', 'chip', c.tag));
-    k.append(judul, h('p', '', c.deskripsi), h('small', '', `${alatClub(c).length} alat`));
+    k.append(judul, h('p', '', c.deskripsi), h('small', '', `${c.alat.length} alat`));
     if (c.id === id) k.classList.add('on');
     k.onclick = () => {
       kartu.get(id)?.classList.remove('on'); id = c.id; k.classList.add('on'); segar(); opsi.onPilih(c.id);

@@ -40,11 +40,11 @@ Konsekuensi yang diterima: sinkron state ditulis sendiri (masuk, keluar, posisi,
 - Klien menginterpolasi pemain lain dengan jeda sekitar 100 ms.
 - Satu instance sekitar 20 pemain. Chat berupa gelembung berjarak dekat, lewat server.
 
-## Denah club berbasis data **(rencana)**
+## Denah club berbasis data
 
-Skema JSON dengan zod dan nomor versi: dinding, lantai, ruang, titik alat, titik NPC, zona. Tabrakan dibangun dari data yang sama. Untuk tempat yang harus mirip aslinya, struktur bangunan dimodel di Blender dan diekspor sebagai glTF dengan titik penanda bernama; perabot tetap dari pustaka prosedural yang membulat. Toon material dan outline diterapkan otomatis saat glTF dimuat.
+Sudah ada (Fase 3). Satu club = satu berkas JSON di `src/data/club/`, divalidasi skema zod (`src/sim/denah.ts`, versi 1) dan pemeriksaan logis; tabrakan, alat, dan interaksi diturunkan dari data yang sama oleh fungsi murni di sim. `render/denah.ts` membangun gedung dari data (`render/perabot.ts` untuk perabot, `render/alat.ts` untuk alat). Menambah club tidak menyentuh kode render. Aturan lengkap ada di `CLAUDE.md`.
 
-Sekarang (belum berbasis data): Mampang digambar tangan di `src/render/mampang.ts` dengan konstanta di `src/data/mampang.ts`. Hanya satu club (Mampang) yang ada; club lain menunggu denah asli.
+Belum ada: jalur Blender → glTF untuk struktur yang harus mirip aslinya (Blender belum tersedia), editor denah, dan pergantian club tanpa memuat ulang halaman.
 
 ## Avatar
 

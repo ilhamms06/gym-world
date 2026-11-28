@@ -1,0 +1,624 @@
+{
+ "versi": 1,
+ "id": "ftl-mampang",
+ "nama": "FTL Mampang",
+ "tag": "2 lantai",
+ "warna": "#2fb5a8",
+ "deskripsi": "Lobi dengan resepsionis dan gate Face ID, lounge, loker, dan kamar mandi. Lantai 2 berisi alat gym lengkap.",
+ "gedung": {
+  "hx": 15,
+  "hz": 12,
+  "tinggiLantai": 3.8,
+  "pintu": 2.5,
+  "tangga": {
+   "x0": -4,
+   "x1": 6,
+   "z0": -12,
+   "z1": -9
+  }
+ },
+ "spawn": {
+  "x": 0,
+  "z": 9.5,
+  "yaw": 3.141592653589793
+ },
+ "lantaiAtas": {
+  "a": "karet",
+  "b": "karetTerang",
+  "garis": "karetGelap",
+  "petak": 1.5
+ },
+ "permukaan": [
+  {
+   "jenis": "ubin",
+   "lantai": 0,
+   "x": 0,
+   "z": 8,
+   "w": 30,
+   "d": 8,
+   "a": "#C9D8F8",
+   "b": "#B3C6F0",
+   "garis": "#8FA8DC",
+   "petak": 1.5
+  },
+  {
+   "jenis": "ubin",
+   "lantai": 0,
+   "x": 4,
+   "z": -4,
+   "w": 22,
+   "d": 16,
+   "a": "#3C5BC0",
+   "b": "#4A6AD0",
+   "garis": "#2A44A0",
+   "petak": 1.5
+  },
+  {
+   "jenis": "polos",
+   "lantai": 0,
+   "x": 3.2,
+   "z": -4.2,
+   "w": 8,
+   "d": 5.4,
+   "warna": "biruMuda"
+  },
+  {
+   "jenis": "ubin",
+   "lantai": 0,
+   "x": -11,
+   "z": -7.5,
+   "w": 8,
+   "d": 9,
+   "a": "#6FA8E8",
+   "b": "#8FC0F2",
+   "garis": "#4A7FC0",
+   "petak": 1
+  },
+  {
+   "jenis": "ubin",
+   "lantai": 0,
+   "x": -11,
+   "z": 0.5,
+   "w": 8,
+   "d": 7,
+   "a": "#BFD4FF",
+   "b": "#D8E4FF",
+   "garis": "#8FB0EE",
+   "petak": 1
+  },
+  {
+   "jenis": "polos",
+   "lantai": 1,
+   "x": -9.5,
+   "z": -10.4,
+   "w": 7,
+   "d": 3,
+   "warna": "biru"
+  },
+  {
+   "jenis": "lintasan",
+   "lantai": 1,
+   "x": 7.5,
+   "z": 2.5,
+   "w": 3.2,
+   "d": 9
+  }
+ ],
+ "dinding": [
+  {
+   "jenis": "sekat",
+   "x0": -7,
+   "z0": -12,
+   "x1": -7,
+   "z1": -8,
+   "tinggi": 2.4
+  },
+  {
+   "jenis": "sekat",
+   "x0": -7,
+   "z0": -6,
+   "x1": -7,
+   "z1": -3,
+   "tinggi": 2.4
+  },
+  {
+   "jenis": "sekat",
+   "x0": -15,
+   "z0": -3,
+   "x1": -7,
+   "z1": -3,
+   "tinggi": 2.4
+  },
+  {
+   "jenis": "sekat",
+   "x0": -7,
+   "z0": -3,
+   "x1": -7,
+   "z1": 0,
+   "tinggi": 2.4
+  },
+  {
+   "jenis": "sekat",
+   "x0": -7,
+   "z0": 2,
+   "x1": -7,
+   "z1": 4,
+   "tinggi": 2.4
+  }
+ ],
+ "gerbang": {
+  "z": 4,
+  "setengah": 0.8,
+  "sekatKiri": -1.2,
+  "sekatKanan": 1.2,
+  "kios": {
+   "x": 1.8,
+   "z": 5.0,
+   "radius": 2.6
+  }
+ },
+ "perabot": [
+  {
+   "jenis": "tanaman",
+   "x": -13.5,
+   "z": 10.6
+  },
+  {
+   "jenis": "tanaman",
+   "x": 13.5,
+   "z": 10.6
+  },
+  {
+   "jenis": "tanaman",
+   "x": 13.5,
+   "z": 5.6
+  },
+  {
+   "jenis": "tanaman",
+   "x": -5.8,
+   "z": 2.8
+  },
+  {
+   "jenis": "tanaman",
+   "x": 13.8,
+   "z": 2.8
+  },
+  {
+   "jenis": "tanaman",
+   "x": -5.8,
+   "z": -10.6
+  },
+  {
+   "jenis": "bangkuLobi",
+   "x": 8,
+   "z": 9.8
+  },
+  {
+   "jenis": "bangkuLobi",
+   "x": 11.6,
+   "z": 9.8
+  },
+  {
+   "jenis": "mejaFo",
+   "x": -8,
+   "z": 7.6
+  },
+  {
+   "jenis": "sofa",
+   "x": -0.2,
+   "z": -6.8,
+   "rot": 0,
+   "warna": "#3A9BE8"
+  },
+  {
+   "jenis": "sofa",
+   "x": -0.2,
+   "z": -2.4,
+   "rot": 3.141592653589793,
+   "warna": "#FF6A3D"
+  },
+  {
+   "jenis": "sofa",
+   "x": 6.4,
+   "z": -6.8,
+   "rot": 0,
+   "warna": "#3A9BE8"
+  },
+  {
+   "jenis": "sofa",
+   "x": 6.4,
+   "z": -2.4,
+   "rot": 3.141592653589793,
+   "warna": "#FF6A3D"
+  },
+  {
+   "jenis": "mejaKopi",
+   "x": -0.2,
+   "z": -4.6
+  },
+  {
+   "jenis": "mejaKopi",
+   "x": 6.4,
+   "z": -4.6
+  },
+  {
+   "jenis": "barJus",
+   "x": 13.5,
+   "z": -3.5
+  },
+  {
+   "jenis": "tv",
+   "x": 7.5,
+   "z": 3.75,
+   "w": 2.6,
+   "h": 1.4,
+   "y": 1.8
+  },
+  {
+   "jenis": "lokerBaris",
+   "x": -14.4,
+   "z": -11.3,
+   "n": 7,
+   "sumbu": "z"
+  },
+  {
+   "jenis": "lokerBaris",
+   "x": -13.5,
+   "z": -11.55,
+   "n": 5,
+   "sumbu": "x"
+  },
+  {
+   "jenis": "bangkuLoker",
+   "x": -10.5,
+   "z": -7.5
+  },
+  {
+   "jenis": "bilik",
+   "x": -13.45,
+   "z": -1.5
+  },
+  {
+   "jenis": "bilik",
+   "x": -13.45,
+   "z": 0.30000000000000004
+  },
+  {
+   "jenis": "bilik",
+   "x": -13.45,
+   "z": 2.1
+  },
+  {
+   "jenis": "wastafel",
+   "x": -11.5,
+   "z": 3.4
+  },
+  {
+   "jenis": "wastafel",
+   "x": -9.7,
+   "z": 3.4
+  },
+  {
+   "jenis": "cermin",
+   "lantai": 1,
+   "x": 0,
+   "z": -11.75,
+   "w": 12,
+   "h": 2.2,
+   "y": 1.6
+  }
+ ],
+ "alat": [
+  {
+   "jenis": "treadmill",
+   "x": -12,
+   "z": 7,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "treadmill",
+   "x": -9.5,
+   "z": 7,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "treadmill",
+   "x": -7,
+   "z": 7,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "treadmill",
+   "x": -4.5,
+   "z": 7,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "elips",
+   "x": -1.5,
+   "z": 7,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "elips",
+   "x": 0.8,
+   "z": 7,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "elips",
+   "x": 3.1,
+   "z": 7,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "sepeda",
+   "x": 5.4,
+   "z": 7.2,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "sepeda",
+   "x": 7.7,
+   "z": 7.2,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "sepeda",
+   "x": 10,
+   "z": 7.2,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "sepeda",
+   "x": 12.3,
+   "z": 7.2,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "bench",
+   "x": -10,
+   "z": 0,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "bench",
+   "x": -6,
+   "z": 0,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "bench",
+   "x": -2,
+   "z": 0,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "rak",
+   "x": -14.2,
+   "z": -7,
+   "rot": 1.5707963267948966,
+   "lantai": 1
+  },
+  {
+   "jenis": "rak",
+   "x": -14.2,
+   "z": -4.6,
+   "rot": 1.5707963267948966,
+   "lantai": 1
+  },
+  {
+   "jenis": "cable",
+   "x": 13.9,
+   "z": -6,
+   "rot": -1.5707963267948966,
+   "lantai": 1
+  },
+  {
+   "jenis": "cable",
+   "x": 13.9,
+   "z": -2.5,
+   "rot": -1.5707963267948966,
+   "lantai": 1
+  },
+  {
+   "jenis": "cable",
+   "x": 13.9,
+   "z": 1,
+   "rot": -1.5707963267948966,
+   "lantai": 1
+  },
+  {
+   "jenis": "smith",
+   "x": 2,
+   "z": -5,
+   "rot": 0,
+   "lantai": 1
+  },
+  {
+   "jenis": "smith",
+   "x": 6,
+   "z": -5,
+   "rot": 0,
+   "lantai": 1
+  }
+ ],
+ "papan": [
+  {
+   "teks": "RESEPSIONIS",
+   "gaya": "spanduk",
+   "x": -8,
+   "y": 2.0,
+   "z": 4.2,
+   "w": 6,
+   "h": 1.1,
+   "latar": "biru",
+   "tulis": "#FFFFFF",
+   "px": 56
+  },
+  {
+   "teks": "LOUNGE",
+   "gaya": "tanda",
+   "x": 2.5,
+   "y": 2.2,
+   "z": 3.8,
+   "rotY": 3.141592653589793,
+   "w": 2.6,
+   "h": 0.55,
+   "latar": "#10153A",
+   "tulis": "#FFC83D",
+   "px": 44
+  },
+  {
+   "teks": "LOKER",
+   "gaya": "tanda",
+   "x": -6.82,
+   "y": 2.0,
+   "z": -7,
+   "rotY": 1.5707963267948966,
+   "w": 1.6,
+   "h": 0.5,
+   "latar": "#10153A",
+   "tulis": "#66FFCC",
+   "px": 40
+  },
+  {
+   "teks": "KAMAR MANDI",
+   "gaya": "tanda",
+   "x": -6.82,
+   "y": 2.0,
+   "z": 1,
+   "rotY": 1.5707963267948966,
+   "w": 1.6,
+   "h": 0.5,
+   "latar": "#10153A",
+   "tulis": "#66FFCC",
+   "px": 28
+  },
+  {
+   "teks": "RUN THE DAY BEFORE IT RUNS YOU",
+   "gaya": "led",
+   "lantai": 1,
+   "x": 2,
+   "y": 2.95,
+   "z": -11.75,
+   "w": 16,
+   "h": 0.62
+  },
+  {
+   "teks": "NO PAIN NO GAIN",
+   "gaya": "led",
+   "lantai": 1,
+   "x": -14.75,
+   "y": 2.95,
+   "z": 0,
+   "rotY": 1.5707963267948966,
+   "w": 11,
+   "h": 0.62
+  }
+ ],
+ "lampu": [
+  {
+   "x": 0,
+   "z": 8,
+   "y": 3.0,
+   "kuat": 22,
+   "warna": "#EAF0FF",
+   "lantai": 0
+  },
+  {
+   "x": 3,
+   "z": -3,
+   "y": 3.0,
+   "kuat": 20,
+   "warna": "#EAF0FF",
+   "lantai": 0
+  },
+  {
+   "x": -5,
+   "z": 3,
+   "y": 3.0,
+   "kuat": 24,
+   "warna": "lavender",
+   "lantai": 1
+  },
+  {
+   "x": 7,
+   "z": -2,
+   "y": 3.0,
+   "kuat": 24,
+   "warna": "lavender",
+   "lantai": 1
+  }
+ ],
+ "npc": [
+  {
+   "id": "fo-rina",
+   "nama": "Rina",
+   "peran": "Front Office",
+   "x": -9.5,
+   "z": 6.0,
+   "yaw": 0,
+   "titik": {
+    "x": -9.5,
+    "z": 8.7
+   },
+   "radius": 2.4,
+   "profil": {
+    "nama": "Rina",
+    "kulit": "#F5C9A0",
+    "rambut": "#4A2C1A",
+    "gayaRambut": "pendek",
+    "baju": "#2FB5A8",
+    "celana": "#1B1233",
+    "bentuk": "normal"
+   },
+   "dialog": [
+    "Halo {nama}! Selamat datang di FTL Mampang.",
+    "Lantai 1 ada lounge, loker, dan kamar mandi. Semua alat gym ada di lantai 2.",
+    "Scan wajahmu di gate Face ID dulu ya. Selamat latihan!"
+   ]
+  },
+  {
+   "id": "fo-doni",
+   "nama": "Doni",
+   "peran": "Front Office",
+   "x": -6.5,
+   "z": 6.0,
+   "yaw": 0,
+   "titik": {
+    "x": -6.5,
+    "z": 8.7
+   },
+   "radius": 2.4,
+   "profil": {
+    "nama": "Doni",
+    "kulit": "#C68642",
+    "rambut": "#1C1626",
+    "gayaRambut": "jambul",
+    "baju": "#2FB5A8",
+    "celana": "#1B1233",
+    "bentuk": "normal"
+   },
+   "dialog": [
+    "Hai {nama}! Belum check-in? Gate Face ID ada di sebelah kananku.",
+    "Habis latihan, istirahat di lounge. Bar jusnya enak.",
+    "Mau ganti baju? Loker ada di sisi kiri, lewat gate."
+   ]
+  }
+ ]
+}

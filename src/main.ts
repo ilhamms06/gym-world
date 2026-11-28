@@ -1,18 +1,17 @@
 import './style.css';
 import * as THREE from 'three';
-import { ALAT, type DefAlat, type JenisAlat } from './data/alat';
+import type { DefAlat, JenisAlat } from './data/alat';
 import { CLUB, type Club } from './data/club';
-import { MAMPANG } from './data/mampang';
 import { animasiAvatar, buatAvatar, terapkanTubuh, type Avatar, type Pose } from './render/avatar';
 import { buatDunia, type Tabrak } from './render/dunia';
-import type { Interaksi } from './render/mampang';
+import type { Interaksi } from './sim/denah';
 import { buatEfek } from './render/efek';
 import { garis } from './render/garis';
 import { lantaiDari, tinggiTanah } from './sim/lantai';
 import { PROFIL_BAKU, type Profil } from './sim/profil';
 import { muat, simpan } from './sim/save';
 import { bentukAwal, bisaPakai, metabolisme, pulih, selesaiPakai } from './sim/state';
-import { gambarPeta, pasangPotret, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
+import { gambarPeta, pasangPeta, pasangPotret, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
 import { pasangMasukan } from './ui/input';
 import { layarClub, layarDaftar, layarKarakter, sembunyiLayar } from './ui/layar';
@@ -25,12 +24,15 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NoToneMapping; // toon butuh warna datar yang jenuh, bukan kurva film
 
 const kamera = new THREE.PerspectiveCamera(50, 1, 0.1, 320);
-const dunia = buatDunia();
 type Mode = 'daftar' | 'karakter' | 'club' | 'main';
 let mode: Mode = 'daftar';
 
 const S = muat();
 const P = S.p;
+/** Satu club aktif per muatan halaman; ganti club = simpan lalu muat ulang. */
+const klub = CLUB.find((c) => c.id === S.club) ?? (CLUB[0] as Club);
+const gedung = klub.denah.gedung;
+const dunia = buatDunia(klub);
 let profilAktif: Profil = S.profil ?? PROFIL_BAKU;
 
 function pasangAvatar(pr: Profil): Avatar {
@@ -48,6 +50,7 @@ function gantiAvatar(pr: Profil): void {
   avatar = pasangAvatar(pr);
 }
 const efek = buatEfek(dunia.scene);
+pasangPeta(gedung, klub.alat);
 
 const cincin = new THREE.Mesh(
   new THREE.RingGeometry(0.85, 1.05, 40),
@@ -92,7 +95,6 @@ const GAYA: Record<JenisAlat, { pose: Pose; off: [number, number, number]; hadap
   bench: { pose: 'angkat', off: [0, 0, -1.15], hadap: 0 },
   rak: { pose: 'angkat', off: [0, 0, 1.0], hadap: Math.PI },
   cable: { pose: 'angkat', off: [0, 0, 0.85], hadap: Math.PI },
-  barPull: { pose: 'tarik', off: [0, 0, 0], hadap: Math.PI },
   smith: { pose: 'angkat', off: [0, 0, 0.75], hadap: Math.PI },
   elips: { pose: 'kayuh', off: [0, 0.25, 0], hadap: 0 },
 };
@@ -133,16 +135,16 @@ let masuk = false;
 
 interface Sasaran { alat?: DefAlat; itu?: Interaksi; label: string; ok: boolean }
 function terdekat(): Sasaran | null {
-  const lv = lantaiDari(pos.y);
+  const lv = lantaiDari(gedung, pos.y);
   let terbaik: Sasaran | null = null, skor = 1;
-  for (const a of ALAT) {
+  for (const a of klub.alat) {
     if ((a.lantai ?? 0) !== lv) continue;
     const k = Math.hypot(a.x - pos.x, a.z - pos.z) / JARAK_PAKAI;
     if (k >= skor) continue;
     const ok = bisaPakai(P, a).ok;
     skor = k; terbaik = { alat: a, label: ok ? `Pakai ${a.nama}` : 'Energi kurang', ok };
   }
-  if (lv === 0) for (const i of dunia.mampang.interaksi) {
+  if (lv === 0) for (const i of dunia.gedung.interaksi) {
     if (i.jenis === 'gerbang' && masuk) continue;
     const k = Math.hypot(i.x - pos.x, i.z - pos.z) / i.radius;
     if (k < skor) { skor = k; terbaik = { itu: i, label: i.label, ok: true }; }
@@ -167,7 +169,7 @@ masukan.saatAksi = () => {
   if (!ok.ok) { toast(ok.alasan ?? '', 'r'); return; }
   const tp = titikPakai(a);
   efek.debu(pos.x, pos.z, 5, 0.7, pos.y);
-  pos.set(tp.x, a.lantai ? MAMPANG.H : 0, tp.z); yawBadan = tp.yaw;
+  pos.set(tp.x, a.lantai ? gedung.tinggiLantai : 0, tp.z); yawBadan = tp.yaw;
   pakai = { alat: a, t: 0 };
 };
 
@@ -185,9 +187,9 @@ function selesaiLatihan(a: DefAlat): void {
 }
 
 /* ---------- layar dan mode ---------- */
-let terpilih = CLUB.some((c) => c.id === S.club) ? (S.club as string) : (CLUB[0] as Club).id;
+let terpilih = klub.id;
 const klubTerpilih = (): Club => CLUB.find((c) => c.id === terpilih) ?? (CLUB[0] as Club);
-const taruh = (c: Club): void => { pos.set(c.spawn.x, 0, c.spawn.z); yawBadan = c.spawn.yaw; masuk = false; };
+const taruh = (c: Club): void => { pos.set(c.denah.spawn.x, 0, c.denah.spawn.z); yawBadan = c.denah.spawn.yaw; masuk = false; };
 
 function setMode(m: Mode): void {
   mode = m; pakai = null; snapKam = true;
@@ -214,7 +216,8 @@ function setMode(m: Mode): void {
     taruh(klubTerpilih()); kam.yaw = 0; kam.pitch = 0.3;
     layarClub({
       profil: profilAktif, lv: P.lv, terpilih,
-      onPilih(id) { terpilih = id; taruh(klubTerpilih()); snapKam = true; }, // potong, bukan terbang: terbang 54 m melintasi langit kosong
+      // Dunia dibangun untuk satu club; club lain berarti simpan pilihan lalu muat ulang.
+      onPilih(id) { terpilih = id; if (id !== klub.id) { S.club = id; simpan(S); location.reload(); } },
       onMain() { setMode('main'); },
       onKeluar() { S.akun = null; simpan(S); setMode('daftar'); },
     });
@@ -274,11 +277,11 @@ function loop(now: number): void {
         yawBadan = sudut(yawBadan, Math.atan2(tujuan.x, tujuan.z), Math.min(1, dt * 12));
         pose = masukan.lari ? 'lari' : 'jalan'; kec = Math.min(1, n);
       }
-      dorong(pos, dunia.tabrak, lantaiDari(pos.y));
+      dorong(pos, dunia.tabrak, lantaiDari(gedung, pos.y));
       // Pengaman terakhir; tembok sudah menahan pemain di dalam gedung.
-      pos.x = Math.max(MAMPANG.x - MAMPANG.hx + RADIUS, Math.min(MAMPANG.x + MAMPANG.hx - RADIUS, pos.x));
-      pos.z = Math.max(MAMPANG.z - MAMPANG.hz + RADIUS, Math.min(MAMPANG.z + MAMPANG.hz - RADIUS, pos.z));
-      pos.y = tinggiTanah(pos.x, pos.z, pos.y);
+      pos.x = Math.max(-gedung.hx + RADIUS, Math.min(gedung.hx - RADIUS, pos.x));
+      pos.z = Math.max(-gedung.hz + RADIUS, Math.min(gedung.hz - RADIUS, pos.z));
+      pos.y = tinggiTanah(gedung, pos.x, pos.z, pos.y);
     }
     pulih(P, dt, mag < 0.05);
     metabolisme(P, dt);
@@ -310,7 +313,7 @@ function loop(now: number): void {
   const dekat = pakai || beku || mode !== 'main' ? null : terdekat();
   if (dekat?.alat) {
     const al = dekat.alat;
-    cincin.visible = true; cincin.position.set(al.x, (al.lantai ? MAMPANG.H : 0) + 0.1, al.z);
+    cincin.visible = true; cincin.position.set(al.x, (al.lantai ? gedung.tinggiLantai : 0) + 0.1, al.z);
     const sk = 1 + Math.sin(waktu * 5) * 0.06;
     cincin.scale.set(sk * Math.max(1, al.w * 0.8), sk * Math.max(1, al.d * 0.6), 1);
     cincin.rotation.z = -al.rot;
@@ -322,7 +325,7 @@ function loop(now: number): void {
   dunia.perbarui(waktu, pos, masuk, kamera.position);
   renderer.render(dunia.scene, kamera);
 
-  if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(pos.y)); }
+  if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(gedung, pos.y)); }
   tSimpan += dt;
   if (tSimpan > 8) { tSimpan = 0; simpan(S); }
   requestAnimationFrame(loop);
@@ -331,6 +334,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) simpa
 window.addEventListener('beforeunload', () => simpan(S));
 setTimeout(() => { const p = document.getElementById('petunjuk'); if (p) p.style.opacity = '0'; }, 9000);
 
-if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT, setMode, dunia, lantai: () => lantaiDari(pos.y) };
+if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, lantai: () => lantaiDari(gedung, pos.y) };
 setMode(S.akun ? (S.profil ? 'club' : 'karakter') : 'daftar');
 requestAnimationFrame(loop);

@@ -24,7 +24,7 @@ Jalankan `npm run build` dan `npm test` sebelum menyatakan pekerjaan selesai.
 ## Aturan
 
 1. `src/sim/` tidak boleh mengimpor three, DOM, atau `src/render/` dan `src/ui/`. Jangan pakai `Math.random()` di sana.
-2. Alat didefinisikan sekali di `src/data/alat.ts`. Menambah alat = tambah baris data, model di `src/render/alat.ts`, dan gaya pakai di `GAYA` (`src/main.ts`).
+2. Jenis alat didefinisikan sekali di `src/data/alat.ts` (`KATALOG_ALAT`); penempatannya ada di denah club. Menambah jenis alat = tambah di `JENIS_ALAT` dan katalog, model di `src/render/alat.ts`, dan gaya pakai di `GAYA` (`src/main.ts`). Menambah alat di club = satu baris di `alat` pada berkas denah.
 3. Konvensi model: depan = +Z, titik asal di lantai. `rot` pada data alat = putaran model dan dipakai menghitung titik berdiri pemain.
 4. Kalau bentuk `Pemain` berubah, tambahkan cabang di `migrasi()` (`src/sim/save.ts`) dan naikkan `VERSI_SIMPANAN`.
 5. Bahasa Indonesia untuk nama variabel dan komentar; komentar hanya menjelaskan kenapa.
@@ -35,9 +35,9 @@ Cel-shaded kartun: semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts`
 
 ## Peta folder
 
-    src/data/    katalog alat dan angka keseimbangan
-    src/sim/     keadaan pemain, aturan latihan, simpanan (murni)
-    src/render/  dunia, model alat, avatar, bahan
+    src/data/    katalog alat dan perabot, palet, denah club (data/club/*.json)
+    src/sim/     keadaan pemain, aturan latihan, simpanan, skema denah dan tabrakan (murni)
+    src/render/  dunia, builder gedung dari denah, model alat dan perabot, avatar, bahan
     src/ui/      HUD, peta mini, masukan (keyboard, joystick, kamera)
 
 ## Belum dikerjakan
@@ -52,11 +52,11 @@ Tubuh: `Pemain.lemak` dan `Pemain.otot` (0..1) bergerak lewat `selesaiPakai` dan
 Otot dibatasi level (`batasOtot`). Avatar membaca keduanya lewat `terapkanTubuh`. Club ada di `data/club.ts`.
 Simpanan v2: `{p, profil, akun, club}`; v1 dimigrasi di `migrasi()`.
 
-## FTL Mampang (gedung 2 lantai)
+## Denah club dan gedung
 
-Denah dan konstanta di `data/mampang.ts` (koordinat lokal, asal di tengah gedung); tinggi lantai dan tangga di `sim/lantai.ts` (murni, ada ujinya).
-`Tabrak.lantai` memisahkan tabrakan lantai 1 dan 2; `Tabrak.mati` dipakai gate. Alat dengan `lantai: 1` berdiri di y = `MAMPANG.H`.
-Saat pemain di dalam: atap disembunyikan, dan pelat lantai 2 juga disembunyikan kalau pemain di lantai 1 (potongan penampang).
-Tembok luar yang membelakangi kamera turun ke lantai (skala Y, berporos di kaki) saat pemain di dalam; kaca jendela bercat dan tidak tembus pandang. Pintu depan tertutup dan bertabrakan. Gate terkunci sampai Face ID; `masuk` direset tiap masuk mode main.
-Gedung berdiri di pusat dunia (`MAMPANG.x=0, z=0`) di atas panggung (`render/mampang.ts`); latar adegan gradasi langit dari `langit()` di `render/bahan.ts`.
-NPC ada di `data/mampang.ts` (`NPC`); dialog di `ui/dialog.ts`.
+Satu club = satu berkas di `src/data/club/` (sekarang `ftl-mampang.json`), didaftarkan di `data/club.ts`. Bentuknya didefinisikan skema zod di `sim/denah.ts` (`SkemaDenah`, versi 1): gedung (setengah lebar, tinggi lantai, pintu, tangga), spawn, permukaan lantai, dinding dalam, gerbang Face ID, perabot, alat, papan, lampu, NPC. Warna ditulis nama palet (`"biru"`) atau `#RRGGBB`. `muatDenah()` memvalidasi skema lalu `periksaDenah()` memeriksa logika (benda di dalam gedung, tidak di lubang tangga, alat tidak bertumpuk, spawn bebas tabrakan, tangga menempel dinding utara) dan melempar galat yang menyebut bagian yang salah.
+Koordinat: meter, asal di tengah gedung (= asal dunia), depan = +Z. Lantai 2 memakai `lantai: 1`; ketinggian di `sim/lantai.ts` (semua fungsinya menerima `Gedung`).
+Tabrakan dibuat dari denah oleh `tabrakDari()` (sim); `Tabrak.lantai` memisahkan lantai, `Tabrak.mati` dipakai gerbang. Pintu depan tertutup dan bertabrakan; pemain tidak bisa keluar.
+Menambah perabot baru: tambah jenis di `data/perabot.ts` (ukuran tabrakan) dan model di `render/perabot.ts`. Menambah club baru: salin berkas denah, ubah, daftarkan di `CLUB`; ganti club saat bermain = simpan pilihan lalu muat ulang halaman (dunia dibangun untuk satu club).
+`render/denah.ts` membangun gedung: lantai 1 di `akar`, lantai 2 di `g2`, atap di `atap`. Tembok luar berporos di kaki dan turun ke lantai (skala Y) saat membelakangi kamera; kaca jendela bercat dan tidak tembus pandang. Setelah dirakit, `gabungStatis()` (`render/gabung.ts`) menggabungkan mesh statis berbahan sama jadi satu draw call; tebal garis tepi tiap bagian disimpan di atribut `tebal` dan dibaca bahan garis gabungan (`render/garis.ts`). Tandai `userData.dinamis` pada mesh yang berubah saat berjalan, atau `mandiri()` pada grup yang digerakkan sendiri, supaya tidak ikut digabung.
+Gate terkunci sampai Face ID; `masuk` direset tiap masuk mode main. NPC ada di denah (`npc`); dialog di `ui/dialog.ts`.

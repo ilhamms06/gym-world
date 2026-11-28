@@ -67,15 +67,6 @@ function sepeda(g: THREE.Group): void {
   kotak(g, 0.1, 0.6, 0.1, LOGAM(), 0, 0.5, 0.52);
 }
 
-function barPull(g: THREE.Group): void {
-  const m = JINGGA();
-  for (const sx of [-1.1, 1.1]) {
-    silinder(g, 0.07, 2.7, m, sx, 1.35, 0, 0, 0, 12);
-    kotak(g, 0.5, 0.1, 0.5, GELAP(), sx, 0, 0);
-  }
-  silinder(g, 0.045, 2.3, LOGAM(), 0, 2.6, 0, 0, Math.PI / 2);
-}
-
 function smith(g: THREE.Group): void {
   kotak(g, 2.2, 0.1, 1.4, GELAP());
   for (const sx of [-1.0, 1.0]) kotak(g, 0.1, 2.4, 0.1, LOGAM(), sx, 0.1, -0.5);
@@ -95,7 +86,7 @@ function elips(g: THREE.Group): void {
   kotak(g, 0.45, 0.25, 0.1, bahan(PALET.biruMuda), 0, 1.3, 0.62).rotation.x = -0.4;
 }
 
-const PEMBUAT: Record<JenisAlat, (g: THREE.Group) => void> = { treadmill, bench, rak, cable, sepeda, barPull, smith, elips };
+const PEMBUAT: Record<JenisAlat, (g: THREE.Group) => void> = { treadmill, bench, rak, cable, sepeda, smith, elips };
 
 export function buatAlat(j: JenisAlat): THREE.Group {
   const g = new THREE.Group();

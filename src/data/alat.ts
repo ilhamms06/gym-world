@@ -1,11 +1,13 @@
-/** Katalog alat dan angka keseimbangannya. Posisi dalam meter; rot = arah hadap pemain saat memakai (radian). */
-import { dunia as dw } from './mampang';
+/** Katalog jenis alat dan angka keseimbangannya. Posisi alat ada di denah club (`data/club/*.json`). */
 
-export type JenisAlat = 'treadmill' | 'bench' | 'rak' | 'cable' | 'sepeda' | 'barPull' | 'smith' | 'elips';
+export const JENIS_ALAT = ['treadmill', 'bench', 'rak', 'cable', 'sepeda', 'smith', 'elips'] as const;
+export type JenisAlat = (typeof JENIS_ALAT)[number];
 export type NamaStat = 'kekuatan' | 'stamina';
 
 export interface DefAlat {
-  id: string; nama: string; jenis: JenisAlat; x: number; z: number; rot: number;
+  id: string; nama: string; jenis: JenisAlat; x: number; z: number;
+  /** arah hadap pemain saat memakai (radian) */
+  rot: number;
   stat: NamaStat; durasi: number; energi: number; xp: number;
   /** ukuran tabrakan (lebar x dalam) sebelum diputar */
   w: number; d: number;
@@ -13,20 +15,12 @@ export interface DefAlat {
   lantai?: 0 | 1;
 }
 
-/* ---------- FTL Mampang, lantai 2 ---------- */
-const L2 = { lantai: 1 as const };
-const mp = (id: string, nama: string, jenis: JenisAlat, lx: number, lz: number, rot: number, d: Omit<DefAlat, 'id' | 'nama' | 'jenis' | 'x' | 'z' | 'rot' | 'lantai'>): DefAlat =>
-  ({ id, nama, jenis, ...dw(lx, lz), rot, ...L2, ...d });
-
-const MAMPANG_ALAT: DefAlat[] = [
-  ...[-12, -9.5, -7, -4.5].map((lx, i) => mp(`mtm${i + 1}`, 'Treadmill', 'treadmill', lx, 7, 0, { stat: 'stamina', durasi: 6, energi: 14, xp: 9, w: 1.0, d: 2.0 })),
-  ...[-1.5, 0.8, 3.1].map((lx, i) => mp(`mel${i + 1}`, 'Elliptical', 'elips', lx, 7, 0, { stat: 'stamina', durasi: 6, energi: 13, xp: 9, w: 0.7, d: 1.6 })),
-  ...[5.4, 7.7, 10, 12.3].map((lx, i) => mp(`msp${i + 1}`, 'Sepeda statis', 'sepeda', lx, 7.2, 0, { stat: 'stamina', durasi: 6, energi: 12, xp: 8, w: 0.7, d: 1.5 })),
-  ...[-10, -6, -2].map((lx, i) => mp(`mbn${i + 1}`, 'Bench press', 'bench', lx, 0, 0, { stat: 'kekuatan', durasi: 7, energi: 18, xp: 12, w: 1.6, d: 1.5 })),
-  ...[-7, -4.6].map((lz, i) => mp(`mrk${i + 1}`, 'Rak dumbbell', 'rak', -14.2, lz, Math.PI / 2, { stat: 'kekuatan', durasi: 5, energi: 10, xp: 8, w: 0.6, d: 2.0 })),
-  ...[-6, -2.5, 1].map((lz, i) => mp(`mcb${i + 1}`, 'Cable machine', 'cable', 13.9, lz, -Math.PI / 2, { stat: 'kekuatan', durasi: 6, energi: 13, xp: 10, w: 1.6, d: 1.0 })),
-  ...[2, 6].map((lx, i) => mp(`msm${i + 1}`, 'Smith machine', 'smith', lx, -5, 0, { stat: 'kekuatan', durasi: 7, energi: 17, xp: 13, w: 2.2, d: 1.4 })),
-];
-export const ALAT: DefAlat[] = MAMPANG_ALAT;
-
-export const alatById = (id: string): DefAlat | undefined => ALAT.find((a) => a.id === id);
+export const KATALOG_ALAT: Record<JenisAlat, Omit<DefAlat, 'id' | 'jenis' | 'x' | 'z' | 'rot' | 'lantai'>> = {
+  treadmill: { nama: 'Treadmill', stat: 'stamina', durasi: 6, energi: 14, xp: 9, w: 1.0, d: 2.0 },
+  elips: { nama: 'Elliptical', stat: 'stamina', durasi: 6, energi: 13, xp: 9, w: 0.7, d: 1.6 },
+  sepeda: { nama: 'Sepeda statis', stat: 'stamina', durasi: 6, energi: 12, xp: 8, w: 0.7, d: 1.5 },
+  bench: { nama: 'Bench press', stat: 'kekuatan', durasi: 7, energi: 18, xp: 12, w: 1.6, d: 1.5 },
+  rak: { nama: 'Rak dumbbell', stat: 'kekuatan', durasi: 5, energi: 10, xp: 8, w: 0.6, d: 2.0 },
+  cable: { nama: 'Cable machine', stat: 'kekuatan', durasi: 6, energi: 13, xp: 10, w: 1.6, d: 1.0 },
+  smith: { nama: 'Smith machine', stat: 'kekuatan', durasi: 7, energi: 17, xp: 13, w: 2.2, d: 1.4 },
+};

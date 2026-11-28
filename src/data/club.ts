@@ -1,21 +1,16 @@
-/** Tempat latihan yang bisa dipilih di halaman utama. Posisi dalam meter di peta dunia. */
-import { ALAT, type DefAlat } from './alat';
-import { MAMPANG } from './mampang';
+/** Club yang bisa dipilih. Tiap club = satu berkas denah di `data/club/`; menambah club tidak menyentuh kode render. */
+import { alatDari, muatDenah, type Denah } from '../sim/denah';
+import type { DefAlat } from './alat';
+import mampang from './club/ftl-mampang.json';
 
 export interface Club {
   id: string; nama: string; tag: string; deskripsi: string; warna: string;
-  spawn: { x: number; z: number; yaw: number };
-  /** alat dalam jarak `radius` dari pusat dianggap milik club ini */
-  pusat: { x: number; z: number }; radius: number;
+  denah: Denah; alat: DefAlat[];
 }
 
-/** Spawn di lobi, di dalam gedung. Club lain menyusul setelah ada denah aslinya. */
-export const CLUB: Club[] = [
-  {
-    id: 'ftl-mampang', nama: 'FTL Mampang', tag: '2 lantai', warna: '#2fb5a8',
-    deskripsi: 'Lobi dengan resepsionis dan gate Face ID, lounge, loker, dan kamar mandi. Lantai 2 berisi alat gym lengkap.',
-    spawn: { x: MAMPANG.x, z: MAMPANG.z + 9.5, yaw: Math.PI }, pusat: { x: MAMPANG.x, z: MAMPANG.z }, radius: 20,
-  },
-];
+function bangun(mentah: unknown): Club {
+  const d = muatDenah(mentah);
+  return { id: d.id, nama: d.nama, tag: d.tag, deskripsi: d.deskripsi, warna: d.warna, denah: d, alat: alatDari(d) };
+}
 
-export const alatClub = (c: Club): DefAlat[] => ALAT.filter((a) => Math.hypot(a.x - c.pusat.x, a.z - c.pusat.z) < c.radius);
+export const CLUB: Club[] = [bangun(mampang)];

@@ -1,5 +1,5 @@
-import { ALAT } from '../data/alat';
-import { MAMPANG } from '../data/mampang';
+import type { DefAlat } from '../data/alat';
+import type { Gedung } from '../sim/denah';
 import { ENERGI_MAKS, xpUntuk, type Pemain } from '../sim/state';
 import type { Profil } from '../sim/profil';
 import { gambarPotret } from './potret';
@@ -51,6 +51,9 @@ export function teksKomik(teks: string, gaya: '' | 'lv' = ''): void {
 }
 
 /* ---------- radar bundar ---------- */
+let radarGedung: Gedung | null = null, radarAlat: DefAlat[] = [];
+/** Denah dan alat yang digambar radar; dipanggil sekali saat club dimuat. */
+export function pasangPeta(g: Gedung, alat: DefAlat[]): void { radarGedung = g; radarAlat = alat; }
 const radar = $('mini') as unknown as HTMLCanvasElement;
 const rx = radar.getContext('2d') as CanvasRenderingContext2D;
 const JANGKAU = 20; // meter dari pemain sampai tepi radar
@@ -74,7 +77,7 @@ export function gambarPeta(px: number, pz: number, yawKam: number, yawBadan: num
     pts.forEach(([x, z], i) => { const q = T(x, z); if (i) rx.lineTo(q.x, q.y); else rx.moveTo(q.x, q.y); });
     rx.closePath(); rx.fill();
   };
-  poli([[MAMPANG.x - MAMPANG.hx, MAMPANG.z - MAMPANG.hz], [MAMPANG.x + MAMPANG.hx, MAMPANG.z - MAMPANG.hz], [MAMPANG.x + MAMPANG.hx, MAMPANG.z + MAMPANG.hz], [MAMPANG.x - MAMPANG.hx, MAMPANG.z + MAMPANG.hz]], '#2fb5a8');
+  if (radarGedung) { const { hx, hz } = radarGedung; poli([[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]], '#2fb5a8'); }
 
   // grid radar
   rx.strokeStyle = 'rgba(120,255,200,.35)'; rx.lineWidth = 1;
@@ -82,7 +85,7 @@ export function gambarPeta(px: number, pz: number, yawKam: number, yawBadan: num
   rx.beginPath(); rx.moveTo(c, c - R); rx.lineTo(c, c + R); rx.moveTo(c - R, c); rx.lineTo(c + R, c); rx.stroke();
 
   rx.fillStyle = '#ffe45c';
-  for (const a of ALAT) { if ((a.lantai ?? 0) !== lantai) continue; const q = T(a.x, a.z); rx.beginPath(); rx.arc(q.x, q.y, 2.4, 0, 7); rx.fill(); }
+  for (const a of radarAlat) { if ((a.lantai ?? 0) !== lantai) continue; const q = T(a.x, a.z); rx.beginPath(); rx.arc(q.x, q.y, 2.4, 0, 7); rx.fill(); }
   rx.restore();
 
   // pemain: panah menunjuk arah hadap relatif terhadap kamera

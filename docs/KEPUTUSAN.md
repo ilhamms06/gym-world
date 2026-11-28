@@ -14,7 +14,7 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 | 6 | Tanpa server sendiri: Cloudflare Pages (klien) + Supabase (auth dan database) + Cloudflare Durable Objects (ruang realtime). | Pemilik hanya punya domain. Serverless tidak butuh perawatan mesin. |
 | 7 | Server memutuskan klaim alat, XP, dan filter chat. Klien memegang posisinya sendiri. | Cegah kecurangan tanpa fisika penuh di server. |
 | 8 | `packages/sim` dipakai bersama klien dan server. | Aturan XP, energi, dan tubuh tidak ditulis dua kali. |
-| 9 | Denah club berbasis data (JSON + zod). Struktur bangunan nyata dari glTF bila ada Blender. | Menambah club cukup satu berkas data. |
+| 9 | Denah club berbasis data (JSON + zod), sudah berjalan. Struktur bangunan nyata dari glTF bila ada Blender. | Menambah club cukup satu berkas data. |
 | 10 | Avatar chibi realistis, bukan kapsul. Dibuat dari kode dulu, bentuk seadanya. Diganti glTF buatan seniman setelah Blender tersedia. | Pemilik belum punya Blender dan tidak punya gambar acuan. Antarmuka avatar dijaga tetap supaya bisa diganti. |
 | 11 | Tubuh dibentuk lewat morph target `lemak` dan `otot` (0..1). | Cocok dengan model data yang sudah ada dan data jaringan tetap kecil. |
 | 12 | Palet UI dan huruf mengikuti [DESAIN.md](DESAIN.md). | Dipilih untuk kenyamanan mata; pemilik belum punya palet. |
@@ -33,6 +33,7 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 
 ## Riwayat
 
+- 2026-11-28: keputusan 9 terpenuhi (Fase 3). Dipilih: satu club aktif per muatan halaman, ganti club = muat ulang; mesh statis digabung per bahan.
 - 2026-11-28: keputusan 14 ditambahkan; pertanyaan E (warna merek) dijawab sebagian: nuansa biru dari foto Mampang. Warna logo FTL yang tepat belum diketahui.
 - 2026-11-28: pertanyaan D dijawab lewat tindakan: `taman` dihapus, `ftl-gym` dihapus sampai ada denah asli; pendekatan dollhouse dipakai (dinding turun ke lantai).
 - 2026-11-28: dokumen dibuat dari diskusi perencanaan MVP.

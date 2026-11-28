@@ -7,6 +7,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const geoHalus = new Map<string, THREE.BufferGeometry>();
 const matGaris = new Map<string, THREE.MeshBasicMaterial>();
+let matGarisAtribut: THREE.MeshBasicMaterial | null = null;
 
 function halus(g: THREE.BufferGeometry): THREE.BufferGeometry {
   let h = geoHalus.get(g.uuid);
@@ -34,6 +35,29 @@ function bahanGaris(tebal: number, warna: number): THREE.MeshBasicMaterial {
   return m;
 }
 
+/** Tebal garis per bagian: mengikuti ukuran terbesar geometrinya, dibulatkan agar bahan garis bisa dibagi. */
+export function tebalGaris(g: THREE.BufferGeometry, skala = 1): number {
+  g.computeBoundingBox();
+  const s = new THREE.Vector3();
+  (g.boundingBox as THREE.Box3).getSize(s);
+  const tebal = Math.min(0.1, 0.028 + 0.004 * Math.max(s.x, s.y, s.z)) * skala;
+  return Math.round(tebal * 100) / 100 || 0.02;
+}
+
+/** Bahan garis untuk geometri gabungan: tebal dibaca dari atribut `tebal` tiap titik, jadi bagian kecil dan besar tetap proporsional. */
+function bahanGarisAtribut(warna: number): THREE.MeshBasicMaterial {
+  if (!matGarisAtribut) {
+    matGarisAtribut = new THREE.MeshBasicMaterial({ color: warna, side: THREE.BackSide });
+    matGarisAtribut.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float tebal;')
+        .replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * tebal;');
+    };
+    matGarisAtribut.customProgramCacheKey = () => 'garis-atribut';
+  }
+  return matGarisAtribut;
+}
+
 const DATAR = new Set(['PlaneGeometry', 'CircleGeometry', 'RingGeometry']);
 
 /** Pasang garis tepi ke semua mesh di bawah `akar`. Tebal otomatis mengikuti ukuran bagian. */
@@ -47,12 +71,8 @@ export function garis(akar: THREE.Object3D, warna = 0x1b1233, skala = 1): void {
     daftar.push(m);
   });
   for (const m of daftar) {
-    m.geometry.computeBoundingBox();
-    const b = m.geometry.boundingBox as THREE.Box3, s = new THREE.Vector3();
-    b.getSize(s);
-    const tebal = Math.min(0.1, 0.028 + 0.004 * Math.max(s.x, s.y, s.z)) * skala;
-    const q = Math.round(tebal * 100) / 100 || 0.02;
-    const geo = halus(m.geometry), mat = bahanGaris(q, warna);
+    const gabungan = !!m.geometry.getAttribute('tebal');
+    const geo = halus(m.geometry), mat = gabungan ? bahanGarisAtribut(warna) : bahanGaris(tebalGaris(m.geometry, skala), warna);
     const im = m as THREE.InstancedMesh;
     let hull: THREE.Mesh;
     if (im.isInstancedMesh) {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ALAT } from '../src/data/alat';
+import { CLUB } from '../src/data/club';
 import { BENTUK_AWAL } from '../src/data/tubuh';
 import { migrasi } from '../src/sim/save';
 import { batasOtot, bisaPakai, ENERGI_MAKS, metabolisme, pemainBaru, pulih, selesaiPakai, xpUntuk } from '../src/sim/state';
+
+const ALAT = CLUB[0]!.alat;
 
 describe('latihan', () => {
   it('energi kurang menolak pemakaian', () => {

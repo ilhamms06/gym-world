@@ -1,0 +1,268 @@
+/**
+ * Membangun gedung club dari denah (data). Satu fungsi untuk semua club: isi dan bentuknya datang dari berkas
+ * denah, bukan dari kode. Lantai 1 di `akar`, lantai 2 di `g2`, atap dan fasad luar di `atap`.
+ */
+import * as THREE from 'three';
+import { css, PALET } from '../data/palet';
+import { interaksiDari, type Denah, type DefNpc, type HasilTabrak, type Interaksi } from '../sim/denah';
+import { dalamGedung, lantaiDari } from '../sim/lantai';
+import { animasiAvatar, buatAvatar, terapkanTubuh, type Avatar } from './avatar';
+import { bahan, datar, kotak, silinder, tekstur, toon } from './bahan';
+import { gabungStatis, mandiri } from './gabung';
+import { buatPerabot } from './perabot';
+
+export interface Gedung3D {
+  interaksi: Interaksi[];
+  lantai2Terlihat: boolean;
+  perbarui(t: number, pos: THREE.Vector3, masuk: boolean, kamera: THREE.Vector3): void;
+}
+
+function papan(teks: string, w: number, h: number, latar: string, tulis: string, px: number): THREE.CanvasTexture {
+  return tekstur(Math.round(w * 128), Math.round(h * 128), (x) => {
+    x.fillStyle = latar; x.fillRect(0, 0, w * 128, h * 128);
+    x.font = `800 ${px}px "Plus Jakarta Sans", Arial`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = tulis; x.shadowBlur = 14; x.fillStyle = tulis; x.fillText(teks, (w * 128) / 2, (h * 128) / 2 + 3);
+  });
+}
+
+/** Papan LED bertitik: teks terang, lalu garis gelap tipis memotong jadi butiran. */
+function papanLed(teks: string, w: number): THREE.CanvasTexture {
+  return tekstur(Math.round(w * 64), 40, (x) => {
+    x.fillStyle = '#0b0e1a'; x.fillRect(0, 0, w * 64, 40);
+    x.font = '800 24px "Plus Jakarta Sans", Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = css(PALET.biruPucat); x.fillText(teks, (w * 64) / 2, 21);
+    x.fillStyle = '#0b0e1a';
+    for (let a = 0; a < w * 64; a += 3) x.fillRect(a, 0, 1, 40);
+    for (let b = 0; b < 40; b += 3) x.fillRect(0, b, w * 64, 1);
+  });
+}
+
+function ubin(w: number, d: number, a: string, b: string, garisW: string, petak: number): THREE.Texture {
+  const t = tekstur(64, 64, (x) => {
+    x.fillStyle = a; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = b; x.fillRect(0, 0, 32, 32); x.fillRect(32, 32, 32, 32);
+    x.strokeStyle = garisW; x.lineWidth = 2; x.strokeRect(0, 0, 64, 64);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / (petak * 2), d / (petak * 2));
+  t.magFilter = THREE.NearestFilter;
+  return t;
+}
+
+export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): Gedung3D {
+  const { hx: HX, hz: HZ, tinggiLantai: H, pintu, tangga: T } = d.gedung, G = d.gerbang;
+  const akar = new THREE.Group(), g2 = new THREE.Group(), atap = new THREE.Group();
+  const atas = new THREE.Group(); atas.position.y = H; g2.add(atas); // isi lantai 2, y relatif ke lantainya
+  scene.add(akar, g2, atap);
+  const lantaiGrup = (l: 0 | 1): THREE.Group => (l === 1 ? atas : akar);
+
+  const kaca = new THREE.MeshStandardMaterial({ color: 0xa8d8ff, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide });
+  const putih = bahan(PALET.putih), biru = bahan(PALET.biru), list = bahan(PALET.biruMuda), dinding = bahan(PALET.biruPucat), gelap = bahan(PALET.arang), logam = bahan(PALET.logam);
+
+  /* ---------- panggung ---------- */
+  // Gedung berdiri di atas lempengan; di luarnya hanya langit. Lebih lebar di depan, tempat pemain berdiri saat membuat karakter.
+  kotak(scene, HX * 2 + 16, 1.0, HZ * 2 + 24, bahan(0xdcd2f2), 0, -1.0, 6);
+  kotak(scene, HX * 2 + 16.3, 0.18, HZ * 2 + 24.3, biru, 0, -0.2, 6);
+
+  // Kaca jendela bercat: tidak tembus pandang, jadi dari dalam tidak ada yang terlihat di luar gedung.
+  const texKaca = tekstur(64, 128, (x) => {
+    const g = x.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, css(PALET.biruPucat)); g.addColorStop(1, '#F4F8FF');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 128);
+    x.fillStyle = css(PALET.biru); x.fillRect(10, 0, 26, 128);
+    x.fillStyle = css(PALET.biruTua); x.fillRect(10, 0, 3, 128); x.fillRect(33, 0, 3, 128);
+    x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(16, 0, 5, 128);
+  });
+  texKaca.wrapS = THREE.RepeatWrapping;
+  const jendela = new THREE.MeshBasicMaterial({ map: texKaca });
+  /** Kotak kaca dengan pola bingkai yang berulang tiap ±1,5 m, supaya terbaca sebagai deretan jendela. */
+  const kaleng = (w: number, h: number, dd: number): THREE.BoxGeometry => {
+    const g = new THREE.BoxGeometry(w, h, dd), uv = g.attributes.uv as THREE.BufferAttribute;
+    const n = Math.max(1, Math.round(Math.max(w, dd) / 1.5));
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n);
+    return g;
+  };
+
+  /* ---------- permukaan lantai ---------- */
+  const lintasan = tekstur(256, 512, (x) => {
+    x.clearRect(0, 0, 256, 512);
+    x.fillStyle = css(PALET.putih);
+    x.fillRect(0, 0, 10, 512); x.fillRect(246, 0, 10, 512);
+    for (let j = 0; j < 12; j++) { const w = 70 + (j % 3) * 40; x.fillRect(0, 20 + j * 42, w, 9); x.fillRect(256 - w, 32 + j * 42, w, 9); }
+  });
+  for (const s of d.permukaan) {
+    const y = s.lantai === 1 ? (s.jenis === 'polos' ? 0.03 : 0.02) : (s.jenis === 'polos' ? 0.08 : 0.06);
+    if (s.jenis === 'ubin') lantaiGrup(s.lantai).add(datar(s.w, s.d, toon({ map: ubin(s.w, s.d, css(s.a), css(s.b), css(s.garis), s.petak) }), s.x, y, s.z));
+    else if (s.jenis === 'polos') lantaiGrup(s.lantai).add(datar(s.w, s.d, bahan(s.warna), s.x, y, s.z));
+    else {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.d), new THREE.MeshBasicMaterial({ map: lintasan, transparent: true, opacity: 0.9, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 2; m.position.set(s.x, y, s.z);
+      lantaiGrup(s.lantai).add(m);
+    }
+  }
+
+  /* ---------- dinding luar, dua lantai ---------- */
+  // Tembok yang membelakangi kamera saat pemain di dalam gedung turun ke lantai (skala Y, berporos di kaki).
+  const tembok: { gs: THREE.Group[]; sumbu: 'x' | 'z'; nilai: number; tanda: 1 | -1; k: number }[] = [];
+  const luar = (x0: number, z0: number, x1: number, z1: number, sumbu: 'x' | 'z', tanda: 1 | -1) => {
+    const w = Math.abs(x1 - x0) || 0.4, dd = Math.abs(z1 - z0) || 0.4, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const ga = new THREE.Group(), gb = new THREE.Group();
+    akar.add(ga); g2.add(gb); gb.position.y = H;
+    for (const g of [ga, gb]) {
+      kotak(g, w, 1.0, dd, biru, cx, 0, cz);
+      kotak(g, w + 0.04, 0.2, dd + 0.04, list, cx, 1.0, cz);
+      const k = new THREE.Mesh(kaleng(w, H - 1.5, dd), jendela);
+      k.position.set(cx, 1.2 + (H - 1.5) / 2, cz); k.userData.tanpaGaris = true; g.add(k);
+      kotak(g, w + 0.1, 0.3, dd + 0.1, putih, cx, H - 0.3, cz);
+    }
+    mandiri(ga); mandiri(gb);
+    tembok.push({ gs: [ga, gb], sumbu, nilai: sumbu === 'z' ? z0 : x0, tanda, k: 1 });
+  };
+  luar(-HX, -HZ, HX, -HZ, 'z', -1); luar(-HX, -HZ, -HX, HZ, 'x', -1); luar(HX, -HZ, HX, HZ, 'x', 1);
+  luar(-HX, HZ, -pintu, HZ, 'z', 1); luar(pintu, HZ, HX, HZ, 'z', 1);
+  for (const sx of [-HX, HX]) for (const sz of [-HZ, HZ]) kotak(akar, 0.8, 2 * H, 0.8, putih, sx, 0, sz);
+  // Pintu depan tertutup: pemain tidak bisa keluar. Di atasnya kanopi.
+  const gPintu = new THREE.Group(); akar.add(gPintu);
+  kotak(gPintu, pintu * 2, H - 2.8, 0.4, putih, 0, 2.8, HZ);
+  kotak(gPintu, pintu * 2 + 1.2, 0.2, 1.8, list, 0, 3.0, HZ + 0.9);
+  const daun = new THREE.Mesh(kaleng(pintu * 2, 2.6, 0.15), jendela);
+  daun.position.set(0, 1.3, HZ); daun.userData.tanpaGaris = true; gPintu.add(daun);
+  kotak(gPintu, 0.14, 2.7, 0.22, biru, 0, 0, HZ);
+  kotak(gPintu, pintu * 2, 0.25, 0.22, biru, 0, 0, HZ);
+  mandiri(gPintu);
+  tembok.push({ gs: [gPintu], sumbu: 'z', nilai: HZ, tanda: 1, k: 1 });
+  const neon = papan(d.nama.toUpperCase(), 4, 0.9, '#10153a', '#cfe0ff', 52);
+  const kotakNeon = new THREE.Mesh(new THREE.BoxGeometry(8, 1.5, 0.3), [gelap, gelap, gelap, gelap, new THREE.MeshBasicMaterial({ map: neon }), gelap]);
+  kotakNeon.position.set(0, 2 * H + 0.95, HZ + 0.1); kotakNeon.castShadow = true; atap.add(kotakNeon);
+
+  /* ---------- atap ---------- */
+  kotak(atap, HX * 2 + 1, 0.4, HZ * 2 + 1, putih, 0, 2 * H, 0);
+  kotak(atap, HX * 2 + 1.4, 0.5, 0.3, biru, 0, 2 * H + 0.4, HZ + 0.5);
+  kotak(atap, HX * 2 + 1.4, 0.5, 0.3, biru, 0, 2 * H + 0.4, -HZ - 0.5);
+  for (const sx of [-HX - 0.5, HX + 0.5]) kotak(atap, 0.3, 0.5, HZ * 2 + 1, biru, sx, 2 * H + 0.4, 0);
+  for (const [x, z] of [[-8, -6], [-4, -6]] as const) { kotak(atap, 2.2, 1.1, 1.6, logam, x, 2 * H + 0.4, z); silinder(atap, 0.5, 0.1, gelap, x, 2 * H + 1.55, z); }
+  silinder(atap, 1.2, 2.2, bahan(0xa0663c), 9, 2 * H + 1.5, -6, 0, 0, 14);
+
+  /* ---------- lantai 2: pelat dengan lubang tangga ---------- */
+  const pelat = (x0: number, z0: number, x1: number, z1: number) => {
+    const w = x1 - x0, dd = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, L = d.lantaiAtas;
+    kotak(atas, w, 0.3, dd, bahan(PALET.arang), cx, -0.3, cz).castShadow = false;
+    atas.add(datar(w, dd, toon({ map: ubin(w, dd, css(L.a), css(L.b), css(L.garis), L.petak) }), cx, 0.01, cz));
+  };
+  pelat(-HX, -HZ, T.x0, HZ);
+  pelat(T.x0, T.z1, HX, HZ);
+  pelat(T.x1, -HZ, HX, T.z1);
+
+  /* ---------- tangga ---------- */
+  const n = Math.round(H / 0.2), lebarAnak = (T.x1 - T.x0) / n, tinggiAnak = H / n;
+  for (let i = 0; i < n; i++) {
+    kotak(akar, lebarAnak, (i + 1) * tinggiAnak, T.z1 - T.z0, i % 2 ? putih : bahan(PALET.biruPucat), T.x0 + (i + 0.5) * lebarAnak, 0, (T.z0 + T.z1) / 2);
+  }
+  const miring = Math.atan2(H, T.x1 - T.x0), panjangRel = Math.hypot(T.x1 - T.x0, H);
+  kotak(akar, panjangRel, 0.08, 0.08, list, (T.x0 + T.x1) / 2, H / 2 + 1.0, T.z1 + 0.05).rotation.z = miring;
+  for (const f of [0.1, 0.35, 0.6, 0.85]) kotak(akar, 0.07, 1.0, 0.07, list, T.x0 + f * (T.x1 - T.x0), f * H, T.z1 + 0.05);
+
+  /* ---------- sekat dan dinding dalam ---------- */
+  for (const w of d.dinding) {
+    const lebar = Math.abs(w.x1 - w.x0) || 0.3, dalam = Math.abs(w.z1 - w.z0) || 0.3, cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2, g = lantaiGrup(w.lantai);
+    if (w.jenis === 'sekat') {
+      kotak(g, lebar, w.tinggi, dalam, dinding, cx, 0, cz);
+      kotak(g, lebar + 0.04, 0.12, dalam + 0.04, biru, cx, w.tinggi, cz);
+    } else {
+      kotak(g, lebar, 1.0, dalam, dinding, cx, 0, cz);
+      const k = new THREE.Mesh(new THREE.BoxGeometry(lebar, w.tinggi - 1.0, dalam), kaca); k.position.set(cx, 1.0 + (w.tinggi - 1.0) / 2, cz); g.add(k);
+      kotak(g, lebar + 0.04, 0.12, dalam + 0.04, biru, cx, w.tinggi, cz);
+    }
+  }
+
+  /* ---------- gate dan kios Face ID ---------- */
+  const sekatKaca = (x0: number, x1: number) => {
+    const w = x1 - x0, cx = (x0 + x1) / 2;
+    kotak(akar, w, 1.0, 0.3, dinding, cx, 0, G.z);
+    const k = new THREE.Mesh(new THREE.BoxGeometry(w, 1.4, 0.2), kaca); k.position.set(cx, 1.7, G.z); akar.add(k);
+    kotak(akar, w + 0.04, 0.12, 0.34, biru, cx, 2.4, G.z);
+  };
+  sekatKaca(-HX, G.sekatKiri); sekatKaca(G.sekatKanan, HX);
+  const tiang = (x: number) => { kotak(akar, 0.4, 1.0, 1.2, gelap, x, 0, G.z); kotak(akar, 0.3, 0.08, 1.0, new THREE.MeshBasicMaterial({ color: 0x66ffcc }), x, 1.0, G.z); };
+  tiang(-G.setengah - 0.2); tiang(G.setengah + 0.2);
+  const laser = new THREE.Mesh(new THREE.PlaneGeometry(G.setengah * 2 - 0.2, 1.0), new THREE.MeshBasicMaterial({ color: 0xff6a6a, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
+  laser.position.set(0, 0.6, G.z); akar.add(laser);
+  const tandaGerbang = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.7), new THREE.MeshBasicMaterial({ map: papan('FACE ID CHECK-IN', 4, 0.8, '#10153a', '#66ffcc', 40) }));
+  tandaGerbang.position.set(0, 2.7, G.z + 0.2); akar.add(tandaGerbang);
+
+  const texWajah = tekstur(128, 160, (x) => {
+    x.fillStyle = '#0d2a3a'; x.fillRect(0, 0, 128, 160);
+    x.strokeStyle = '#66ffcc'; x.lineWidth = 5;
+    for (const [a, b, c, e] of [[20, 40, 20, 20], [20, 20, 40, 20], [108, 40, 108, 20], [108, 20, 88, 20], [20, 100, 20, 120], [20, 120, 40, 120], [108, 100, 108, 120], [108, 120, 88, 120]] as const) { x.beginPath(); x.moveTo(a, b); x.lineTo(c, e); x.stroke(); }
+    x.beginPath(); x.ellipse(64, 70, 22, 28, 0, 0, 7); x.stroke();
+    x.fillStyle = '#66ffcc'; x.font = '700 16px Arial'; x.textAlign = 'center'; x.fillText('FACE ID', 64, 148);
+  });
+  const texOk = tekstur(128, 160, (x) => {
+    x.fillStyle = '#0d3a22'; x.fillRect(0, 0, 128, 160);
+    x.strokeStyle = '#7dff9a'; x.lineWidth = 12; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(34, 76); x.lineTo(56, 98); x.lineTo(96, 52); x.stroke();
+    x.fillStyle = '#7dff9a'; x.font = '700 16px Arial'; x.textAlign = 'center'; x.fillText('SILAKAN MASUK', 64, 148);
+  });
+  kotak(akar, 0.4, 1.1, 0.4, gelap, G.kios.x, 0, G.kios.z);
+  const bodiKios = kotak(akar, 0.5, 0.65, 0.12, bahan(0x14172b), G.kios.x, 1.1, G.kios.z);
+  bodiKios.rotation.x = -0.3;
+  const layarKios = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.52), new THREE.MeshBasicMaterial({ map: texWajah }));
+  layarKios.position.set(G.kios.x, 1.43, G.kios.z + 0.07); layarKios.rotation.x = -0.3; akar.add(layarKios);
+
+  /* ---------- perabot, papan, lampu ---------- */
+  for (const p of d.perabot) buatPerabot(lantaiGrup(p.lantai), p);
+  for (const p of d.papan) {
+    const tex = p.gaya === 'led' ? papanLed(p.teks, p.w) : papan(p.teks, p.w, p.h, css(p.latar ?? 0x10153a), css(p.tulis ?? 0xffffff), p.px);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), new THREE.MeshBasicMaterial({ map: tex }));
+    m.position.set(p.x, p.y, p.z); m.rotation.y = p.rotY;
+    lantaiGrup(p.lantai).add(m);
+  }
+  for (const l of d.lampu) {
+    const p = new THREE.PointLight(l.warna, l.kuat, 22, 1.8);
+    p.position.set(l.x, l.y + (l.lantai === 1 ? H : 0), l.z); scene.add(p);
+  }
+
+  // Satu draw call per bahan di tiap bagian yang bergerak bersama (dinding turun, atap, lantai 2, lantai 1).
+  layarKios.userData.dinamis = true;
+  for (const w of tembok) for (const g of w.gs) gabungStatis(g);
+  gabungStatis(atap); gabungStatis(g2); gabungStatis(akar);
+
+  /* ---------- NPC ---------- */
+  const npc: { def: DefNpc; avatar: Avatar }[] = d.npc.map((def) => {
+    const av = buatAvatar(def.profil);
+    terapkanTubuh(av, 0.3, 0.25);
+    av.grup.scale.setScalar(0.85);
+    av.grup.position.set(def.x, 0, def.z);
+    av.grup.rotation.y = def.yaw;
+    scene.add(av.grup);
+    return { def, avatar: av };
+  });
+
+  let tLalu = 0;
+  const hasil: Gedung3D = {
+    interaksi: interaksiDari(d), lantai2Terlihat: true,
+    perbarui(t, pos, masuk, kamera) {
+      const dt = Math.min(0.1, Math.max(0, t - tLalu)); tLalu = t;
+      const dalam = dalamGedung(d.gedung, pos.x, pos.z), lv = lantaiDari(d.gedung, pos.y);
+      for (const w of tembok) {
+        const sembunyi = dalam && ((w.sumbu === 'z' ? kamera.z : kamera.x) - w.nilai) * w.tanda > 0.2;
+        w.k += ((sembunyi ? 0.08 : 1) - w.k) * (1 - Math.exp(-dt * 14));
+        for (const g of w.gs) g.scale.y = w.k;
+      }
+      hasil.lantai2Terlihat = !(dalam && lv === 0);
+      g2.visible = hasil.lantai2Terlihat;
+      atap.visible = !dalam;
+      laser.visible = !masuk; tabrak.gerbang.mati = masuk;
+      (layarKios.material as THREE.MeshBasicMaterial).map = masuk ? texOk : texWajah;
+      for (const { def, avatar } of npc) {
+        const dx = pos.x - def.x, dz = pos.z - def.z;
+        const dekat = lv === 0 && Math.hypot(dx, dz) < 7;
+        const sasaran = dekat ? Math.atan2(dx, dz) : def.yaw;
+        let sel = ((sasaran - avatar.grup.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        sel = Math.max(-0.12, Math.min(0.12, sel * 0.12));
+        avatar.grup.rotation.y += sel;
+        animasiAvatar(avatar, 1 / 60, 0, 'diam', t + def.x);
+      }
+    },
+  };
+  return hasil;
+}

@@ -12,3 +12,7 @@ export const PALET = {
 
 /** 0x2d5be3 -> '#2d5be3', untuk gambar kanvas. */
 export const css = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
+
+/** Nama palet ('biru') atau hex ('#2D5BE3') ke angka. Dipakai berkas denah, supaya warna tidak ditulis ulang. */
+export const warna = (s: string): number => (s.startsWith('#') ? parseInt(s.slice(1), 16) : (PALET as Record<string, number>)[s] as number);
+export const warnaValid = (s: string): boolean => /^#[0-9a-fA-F]{6}$/.test(s) || s in PALET;
