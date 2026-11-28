@@ -27,7 +27,8 @@ Helper `RoundedBox` dengan cache. Ganti di perabot, alat, meja, sofa, loker. Ter
 **[ ] Fase 3: Denah berbasis data (L)**
 Skema JSON + zod + versi. Tabrakan dari data. Ubah Mampang menjadi data. Uji jalur Blender → glTF bila Blender sudah ada. Selesai bila club baru cukup satu berkas data.
 
-**[ ] Fase A: Avatar chibi realistis (L, bergantung seni)**
+**[~] Fase A: Avatar chibi realistis (L, bergantung seni)**
+Status: tahap 1 selesai di `src/render/avatar.ts` (2026-11-28): proporsi chibi, kepala berahang, leher, bahu, pinggang, lengan dan kaki meruncing, tangan berjempol, sepatu, wajah dengan ekspresi, rambut berumbai, lemak dan otot sebagai morph target, garis tepi ikut morph. Sisa: potret HUD 2D (`ui/potret.ts`) belum cocok dengan model baru; ±25 mesh per avatar (±50 draw call dengan garis), perlu digabung per sendi sebelum multiplayer; rambut dan tangan masih kasar; belum ada gerbang penilaian pemilik.
 Tahap 1 (dari kode): bentuk bukan kapsul, proporsi kepala sekitar 1/3 tinggi, kepala dengan rahang, leher dan bahu, torso berpinggang, lengan dan kaki meruncing, tangan berjempol, sepatu berbentuk, wajah bertekstur dengan ekspresi, rambut berupa gumpalan. Topologi tetap sehingga lemak dan otot jadi morph target. Gerbang keputusan: render kurus, normal, gemuk berdampingan dalam gaya toon dan outline; pemilik menilai sebelum variasi rambut dan baju. Tahap 2 (nanti, setelah Blender ada): ganti isi ke glTF buatan seniman lewat antarmuka yang sama.
 
 **[ ] Fase 4: Backend dasar (M)**

@@ -45,7 +45,6 @@ let avatar = pasangAvatar(profilAktif);
 function gantiAvatar(pr: Profil): void {
   profilAktif = pr;
   dunia.scene.remove(avatar.grup);
-  avatar.grup.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   avatar = pasangAvatar(pr);
 }
 const efek = buatEfek(dunia.scene);

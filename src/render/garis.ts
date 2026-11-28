@@ -60,6 +60,8 @@ export function garis(akar: THREE.Object3D, warna = 0x1b1233, skala = 1): void {
       hi.instanceMatrix = im.instanceMatrix;
       hull = hi;
     } else hull = new THREE.Mesh(geo, mat);
+    // Bentuk yang punya morph (avatar): garis harus ikut berubah dengan bobot yang sama.
+    if (m.morphTargetInfluences) { hull.morphTargetInfluences = m.morphTargetInfluences; hull.morphTargetDictionary = m.morphTargetDictionary; }
     hull.userData.hull = true;
     hull.castShadow = false; hull.receiveShadow = false;
     m.add(hull);
