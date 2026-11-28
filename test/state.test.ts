@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { ALAT } from '../src/data/alat';
+import { BENTUK_AWAL } from '../src/data/tubuh';
+import { migrasi } from '../src/sim/save';
+import { batasOtot, bisaPakai, ENERGI_MAKS, metabolisme, pemainBaru, pulih, selesaiPakai, xpUntuk } from '../src/sim/state';
+
+describe('latihan', () => {
+  it('energi kurang menolak pemakaian', () => {
+    const p = pemainBaru(); p.energi = 1;
+    expect(bisaPakai(p, ALAT[0]!).ok).toBe(false);
+  });
+  it('selesai latihan memakai energi, menambah stat dan XP', () => {
+    const p = pemainBaru(), a = ALAT[0]!;
+    const h = selesaiPakai(p, a);
+    expect(p.energi).toBe(ENERGI_MAKS - a.energi);
+    expect(p[a.stat]).toBeGreaterThan(1);
+    expect(h.xp).toBeGreaterThan(0);
+  });
+  it('XP berlebih menaikkan level dan sisanya terbawa', () => {
+    const p = pemainBaru(); p.xp = xpUntuk(1) - 1;
+    const h = selesaiPakai(p, ALAT[0]!);
+    expect(h.naikLv).toBe(true);
+    expect(p.lv).toBe(2);
+    expect(p.xp).toBeLessThan(xpUntuk(2));
+  });
+  it('energi pulih lebih cepat saat diam dan tidak melewati batas', () => {
+    const a = pemainBaru(), b = pemainBaru(); a.energi = b.energi = 10;
+    pulih(a, 5, true); pulih(b, 5, false);
+    expect(a.energi).toBeGreaterThan(b.energi);
+    pulih(a, 9999, true);
+    expect(a.energi).toBe(ENERGI_MAKS);
+  });
+});
+
+describe('tubuh', () => {
+  const treadmill = ALAT.find((a) => a.jenis === 'treadmill')!;
+  const bench = ALAT.find((a) => a.jenis === 'bench')!;
+  it('bentuk awal menentukan lemak dan otot', () => {
+    expect(pemainBaru('gemuk').lemak).toBe(BENTUK_AWAL.gemuk.lemak);
+    expect(pemainBaru('kurus').lemak).toBeLessThan(pemainBaru('gemuk').lemak);
+  });
+  it('cardio menurunkan lemak, beban menaikkan otot', () => {
+    const p = pemainBaru('gemuk'); const l = p.lemak, o = p.otot;
+    selesaiPakai(p, treadmill);
+    expect(p.lemak).toBeLessThan(l);
+    const o1 = p.otot; p.energi = ENERGI_MAKS;
+    selesaiPakai(p, bench);
+    expect(p.otot).toBeGreaterThan(o1);
+    expect(o1).toBeGreaterThanOrEqual(o);
+  });
+  it('otot tidak melewati batas level', () => {
+    const p = pemainBaru();
+    for (let i = 0; i < 400; i++) { p.energi = ENERGI_MAKS; p.xp = 0; selesaiPakai(p, bench); p.lv = 1; }
+    expect(p.otot).toBeLessThanOrEqual(batasOtot(1) + 0.02);
+  });
+  it('tanpa latihan lemak naik dan otot susut, tetap di 0..1', () => {
+    const p = pemainBaru(); const l = p.lemak, o = p.otot;
+    metabolisme(p, 60);
+    expect(p.lemak).toBeGreaterThan(l);
+    expect(p.otot).toBeLessThan(o);
+    metabolisme(p, 1e9);
+    expect(p.lemak).toBe(1); expect(p.otot).toBe(0);
+  });
+  it('simpanan v1 dimigrasi dengan tubuh normal', () => {
+    const b = migrasi({ versi: 1, p: { lv: 3, xp: 5, energi: 50, kekuatan: 2, stamina: 2, sesi: 4 } as never });
+    expect(b.versi).toBe(2);
+    expect(b.p?.lv).toBe(3);
+    expect(b.p?.lemak).toBe(BENTUK_AWAL.normal.lemak);
+  });
+});

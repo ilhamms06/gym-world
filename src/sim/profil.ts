@@ -1,0 +1,16 @@
+/** Data pemain yang bukan angka latihan: tampilan karakter dan akun. Murni, tanpa three atau DOM. */
+export type Bentuk = 'kurus' | 'normal' | 'gemuk';
+export type GayaRambut = 'jambul' | 'pendek' | 'botak';
+
+export interface Profil {
+  nama: string; kulit: number; rambut: number; gayaRambut: GayaRambut;
+  baju: number; celana: number; bentuk: Bentuk;
+}
+
+export const PROFIL_BAKU: Profil = {
+  nama: '', kulit: 0xf5c9a0, rambut: 0x1c1626, gayaRambut: 'jambul',
+  baju: 0xff6a3d, celana: 0x2a3a8a, bentuk: 'normal',
+};
+
+/** Akun lokal. Nanti diganti sesi Supabase; sim tidak peduli dari mana akun datang. */
+export interface Akun { email: string | null; tamu: boolean }

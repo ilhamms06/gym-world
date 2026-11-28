@@ -1,0 +1,336 @@
+import './style.css';
+import * as THREE from 'three';
+import { ALAT, type DefAlat, type JenisAlat } from './data/alat';
+import { CLUB, type Club } from './data/club';
+import { MAMPANG } from './data/mampang';
+import { animasiAvatar, buatAvatar, terapkanTubuh, type Avatar, type Pose } from './render/avatar';
+import { BATAS, buatDunia, type Tabrak } from './render/dunia';
+import type { Interaksi } from './render/mampang';
+import { buatEfek } from './render/efek';
+import { garis } from './render/garis';
+import { dalamMampang, lantaiDari, tinggiTanah } from './sim/lantai';
+import { PROFIL_BAKU, type Profil } from './sim/profil';
+import { muat, simpan } from './sim/save';
+import { bentukAwal, bisaPakai, metabolisme, pulih, selesaiPakai } from './sim/state';
+import { gambarPeta, pasangPotret, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
+import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
+import { pasangMasukan } from './ui/input';
+import { layarClub, layarDaftar, layarKarakter, sembunyiLayar } from './ui/layar';
+
+const kanvas = document.getElementById('c') as HTMLCanvasElement;
+const renderer = new THREE.WebGLRenderer({ canvas: kanvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.NoToneMapping; // toon butuh warna datar yang jenuh, bukan kurva film
+
+const kamera = new THREE.PerspectiveCamera(50, 1, 0.1, 320);
+const dunia = buatDunia();
+type Mode = 'daftar' | 'karakter' | 'club' | 'main';
+let mode: Mode = 'daftar';
+
+const S = muat();
+const P = S.p;
+let profilAktif: Profil = S.profil ?? PROFIL_BAKU;
+
+function pasangAvatar(pr: Profil): Avatar {
+  const a = buatAvatar(pr);
+  a.grup.scale.setScalar(0.85);
+  garis(a.grup);
+  a.grup.visible = mode !== 'daftar';
+  dunia.scene.add(a.grup);
+  return a;
+}
+let avatar = pasangAvatar(profilAktif);
+function gantiAvatar(pr: Profil): void {
+  profilAktif = pr;
+  dunia.scene.remove(avatar.grup);
+  avatar.grup.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+  avatar = pasangAvatar(pr);
+}
+const efek = buatEfek(dunia.scene);
+
+const cincin = new THREE.Mesh(
+  new THREE.RingGeometry(0.85, 1.05, 40),
+  new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }),
+);
+cincin.rotation.x = -Math.PI / 2; cincin.visible = false;
+dunia.scene.add(cincin);
+
+function ukuran(): void {
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  kamera.aspect = window.innerWidth / window.innerHeight;
+  geserPandang();
+}
+/** Di menu, karakter digeser ke sisi yang tidak tertutup panel. */
+function geserPandang(): void {
+  const w = window.innerWidth, hh = window.innerHeight;
+  if (mode === 'karakter' || mode === 'club') {
+    if (w / hh < 0.9) kamera.setViewOffset(w, hh, 0, hh * 0.2, w, hh);
+    else kamera.setViewOffset(w, hh, w * 0.14, 0, w, hh);
+  } else kamera.clearViewOffset();
+  kamera.updateProjectionMatrix();
+}
+window.addEventListener('resize', ukuran);
+ukuran();
+
+/* ---------- keadaan ---------- */
+const pos = new THREE.Vector3(0, 0, 14);
+let yawBadan = Math.PI;
+const kam = { yaw: 0, pitch: 0.5, jarak: 6.8 };
+const kamPos = new THREE.Vector3();
+let waktu = 0;
+let snapKam = true;
+const tampilTubuh = { lemak: P.lemak, otot: P.otot };
+
+interface Pakai { alat: DefAlat; t: number }
+let pakai: Pakai | null = null;
+
+/** Cara tiap jenis alat dipakai: pose, titik berdiri (lokal terhadap alat), dan arah hadap relatif. */
+const GAYA: Record<JenisAlat, { pose: Pose; off: [number, number, number]; hadap: number }> = {
+  treadmill: { pose: 'lari', off: [0, 0.27, 0], hadap: 0 },
+  sepeda: { pose: 'kayuh', off: [0, 0.2, -0.25], hadap: 0 },
+  bench: { pose: 'angkat', off: [0, 0, -1.15], hadap: 0 },
+  rak: { pose: 'angkat', off: [0, 0, 1.0], hadap: Math.PI },
+  cable: { pose: 'angkat', off: [0, 0, 0.85], hadap: Math.PI },
+  barPull: { pose: 'tarik', off: [0, 0, 0], hadap: Math.PI },
+  smith: { pose: 'angkat', off: [0, 0, 0.75], hadap: Math.PI },
+  elips: { pose: 'kayuh', off: [0, 0.25, 0], hadap: 0 },
+};
+
+const titikPakai = (a: DefAlat) => {
+  const g = GAYA[a.jenis], c = Math.cos(a.rot), s = Math.sin(a.rot);
+  const [ox, oy, oz] = g.off;
+  return { x: a.x + ox * c + oz * s, y: oy, z: a.z - ox * s + oz * c, yaw: a.rot + g.hadap };
+};
+
+const masukan = pasangMasukan(kanvas);
+
+/* ---------- tabrakan ---------- */
+const RADIUS = 0.38;
+function dorong(p: THREE.Vector3, kotak: Tabrak[], lantai: 0 | 1): void {
+  for (let iter = 0; iter < 2; iter++) {
+    for (const b of kotak) {
+      if (b.mati || (b.lantai !== undefined && b.lantai !== lantai)) continue;
+      const cx = Math.max(b.minX, Math.min(p.x, b.maxX)), cz = Math.max(b.minZ, Math.min(p.z, b.maxZ));
+      const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= RADIUS * RADIUS) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (RADIUS - d) / d; p.x += dx * k; p.z += dz * k; }
+      else {
+        // pusat pemain sudah di dalam kotak: keluar lewat sisi terdekat
+        const kiri = p.x - b.minX, kanan = b.maxX - p.x, atas = p.z - b.minZ, bawah = b.maxZ - p.z;
+        const m = Math.min(kiri, kanan, atas, bawah);
+        if (m === kiri) p.x = b.minX - RADIUS; else if (m === kanan) p.x = b.maxX + RADIUS;
+        else if (m === atas) p.z = b.minZ - RADIUS; else p.z = b.maxZ + RADIUS;
+      }
+    }
+  }
+}
+
+/* ---------- interaksi ---------- */
+const JARAK_PAKAI = 2.1;
+/** Gate Mampang terkunci sampai Face ID berhasil; kembali terkunci begitu pemain keluar gedung. */
+let masuk = false;
+
+interface Sasaran { alat?: DefAlat; itu?: Interaksi; label: string; ok: boolean }
+function terdekat(): Sasaran | null {
+  const lv = lantaiDari(pos.y);
+  let terbaik: Sasaran | null = null, skor = 1;
+  for (const a of ALAT) {
+    if ((a.lantai ?? 0) !== lv) continue;
+    const k = Math.hypot(a.x - pos.x, a.z - pos.z) / JARAK_PAKAI;
+    if (k >= skor) continue;
+    const ok = bisaPakai(P, a).ok;
+    skor = k; terbaik = { alat: a, label: ok ? `Pakai ${a.nama}` : 'Energi kurang', ok };
+  }
+  if (lv === 0) for (const i of dunia.mampang.interaksi) {
+    if (i.jenis === 'gerbang' && masuk) continue;
+    const k = Math.hypot(i.x - pos.x, i.z - pos.z) / i.radius;
+    if (k < skor) { skor = k; terbaik = { itu: i, label: i.label, ok: true }; }
+  }
+  return terbaik;
+}
+
+masukan.saatAksi = () => {
+  if (dialogAktif()) { lanjutDialog(); return; }
+  if (pindaiAktif() || mode !== 'main') return;
+  if (pakai) { pakai = null; toast('Latihan dibatalkan.', 'r'); return; }
+  const t = terdekat();
+  if (!t) return;
+  if (t.itu) {
+    const i = t.itu;
+    if (i.npc) bukaDialog({ nama: i.npc.nama, peran: i.npc.peran, profil: i.npc.profil, baris: i.npc.dialog, pemain: profilAktif.nama });
+    else pindaiWajah(profilAktif, profilAktif.nama, () => { masuk = true; teksKomik('CHECK-IN!'); toast('Gate terbuka. Silakan masuk.', 'b'); });
+    return;
+  }
+  const a = t.alat as DefAlat;
+  const ok = bisaPakai(P, a);
+  if (!ok.ok) { toast(ok.alasan ?? '', 'r'); return; }
+  const tp = titikPakai(a);
+  efek.debu(pos.x, pos.z, 5, 0.7, pos.y);
+  pos.set(tp.x, a.lantai ? MAMPANG.H : 0, tp.z); yawBadan = tp.yaw;
+  pakai = { alat: a, t: 0 };
+};
+
+function selesaiLatihan(a: DefAlat): void {
+  const h = selesaiPakai(P, a);
+  teksKomik(`+${h.xp} XP!`);
+  toast(`${h.stat} naik`, 'b');
+  const persen = (x: number) => `${Math.abs(x * 100).toFixed(1)}%`;
+  if (h.dLemak < -0.0005) toast(`Lemak turun ${persen(h.dLemak)}`, 'b');
+  if (h.dOtot > 0.0005) toast(`Otot naik ${persen(h.dOtot)}`, 'b');
+  else if (h.stat === 'kekuatan') toast('Otot mentok. Naik level dulu.', 'r');
+  if (h.naikLv) setTimeout(() => teksKomik(`LEVEL ${P.lv}!`, 'lv'), 700);
+  efek.debu(pos.x, pos.z, 8, 1, pos.y);
+  simpan(S);
+}
+
+/* ---------- layar dan mode ---------- */
+let terpilih = CLUB.some((c) => c.id === S.club) ? (S.club as string) : (CLUB[0] as Club).id;
+const klubTerpilih = (): Club => CLUB.find((c) => c.id === terpilih) ?? (CLUB[0] as Club);
+const taruh = (c: Club): void => { pos.set(c.spawn.x, 0, c.spawn.z); yawBadan = c.spawn.yaw; masuk = false; };
+
+function setMode(m: Mode): void {
+  mode = m; pakai = null; snapKam = true;
+  document.body.dataset.mode = m;
+  avatar.grup.visible = m !== 'daftar';
+  geserPandang();
+  if (m === 'daftar') {
+    kam.yaw = 0.4; kam.pitch = 0.35;
+    layarDaftar({
+      onLanjut(akun) { S.akun = akun; simpan(S); setMode(S.profil ? 'club' : 'karakter'); },
+    });
+  } else if (m === 'karakter') {
+    pos.set(0, 0, 14); yawBadan = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = false;
+    layarKarakter(profilAktif, {
+      onUbah: gantiAvatar,
+      onSelesai(pr) {
+        gantiAvatar(pr);
+        S.profil = pr;
+        Object.assign(P, bentukAwal(pr.bentuk));
+        simpan(S); setMode('club');
+      },
+    });
+  } else if (m === 'club') {
+    taruh(klubTerpilih()); kam.yaw = 0; kam.pitch = 0.3;
+    layarClub({
+      profil: profilAktif, lv: P.lv, terpilih,
+      onPilih(id) { terpilih = id; taruh(klubTerpilih()); snapKam = true; }, // potong, bukan terbang: terbang 54 m melintasi langit kosong
+      onMain() { setMode('main'); },
+      onKeluar() { S.akun = null; simpan(S); setMode('daftar'); },
+    });
+  } else {
+    sembunyiLayar();
+    S.club = terpilih; simpan(S);
+    taruh(klubTerpilih());
+    kam.yaw = 0; kam.pitch = 0.5; kam.jarak = 6.8;
+    pasangPotret(profilAktif);
+    efek.debu(pos.x, pos.z, 6, 0.8);
+  }
+}
+(document.getElementById('dialog') as HTMLElement).addEventListener('pointerdown', (e) => { e.preventDefault(); lanjutDialog(); });
+(document.getElementById('tombolMenu') as HTMLElement).addEventListener('click', () => { if (mode === 'main') setMode('club'); });
+
+/* ---------- loop ---------- */
+const sudut = (a: number, b: number, k: number) => {
+  const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return a + d * k;
+};
+let bingkai = 0, tSimpan = 0, tDebu = 0;
+let terakhir = performance.now();
+const arahMaju = new THREE.Vector3(), arahKanan = new THREE.Vector3(), tujuan = new THREE.Vector3(), ideal = new THREE.Vector3();
+
+function loop(now: number): void {
+  const dt = Math.min(0.05, (now - terakhir) / 1000);
+  terakhir = now; waktu += dt;
+
+  const r = masukan.ambilPutar();
+  kam.yaw += r.yaw;
+  kam.pitch = Math.max(0.12, Math.min(1.2, kam.pitch + r.pitch));
+  if (mode === 'main') kam.jarak = Math.max(4, Math.min(14, kam.jarak + r.zoom * 1.2));
+  if (mode === 'daftar' || mode === 'club') kam.yaw += dt * 0.12;
+
+  let pose: Pose = 'diam', kec = 0, tinggi = 0;
+  const g = masukan.gerak, mag = Math.hypot(g.x, g.y);
+
+  if (mode === 'main' && pakai) {
+    if (mag > 0.4) { pakai = null; toast('Latihan dibatalkan.', 'r'); }
+    else {
+      pakai.t += dt;
+      pose = GAYA[pakai.alat.jenis].pose; kec = 1; tinggi = GAYA[pakai.alat.jenis].off[1];
+      if (pakai.t >= pakai.alat.durasi) { const a = pakai.alat; pakai = null; selesaiLatihan(a); }
+    }
+  }
+  const beku = dialogAktif() || pindaiAktif();
+  if (mode === 'main' && !pakai && !beku) {
+    if (mag > 0.05) {
+      const laju = masukan.lari ? 6.8 : 3.9;
+      arahMaju.set(-Math.sin(kam.yaw), 0, -Math.cos(kam.yaw));
+      arahKanan.set(Math.cos(kam.yaw), 0, -Math.sin(kam.yaw));
+      tujuan.set(0, 0, 0).addScaledVector(arahMaju, g.y).addScaledVector(arahKanan, g.x);
+      const n = tujuan.length();
+      if (n > 0.001) {
+        tujuan.multiplyScalar(1 / Math.max(1, n));
+        pos.addScaledVector(tujuan, laju * Math.min(1, n) * dt);
+        yawBadan = sudut(yawBadan, Math.atan2(tujuan.x, tujuan.z), Math.min(1, dt * 12));
+        pose = masukan.lari ? 'lari' : 'jalan'; kec = Math.min(1, n);
+      }
+      dorong(pos, dunia.tabrak, lantaiDari(pos.y));
+      pos.x = Math.max(-BATAS, Math.min(BATAS, pos.x)); pos.z = Math.max(-BATAS, Math.min(BATAS, pos.z));
+      pos.y = tinggiTanah(pos.x, pos.z, pos.y);
+      if (masuk && !dalamMampang(pos.x, pos.z)) { masuk = false; toast('Gate terkunci lagi.'); }
+    }
+    pulih(P, dt, mag < 0.05);
+    metabolisme(P, dt);
+  }
+
+  if (pose === 'lari') { tDebu -= dt; if (tDebu <= 0) { tDebu = 0.14; efek.debu(pos.x - Math.sin(yawBadan) * 0.3, pos.z - Math.cos(yawBadan) * 0.3, 1, 1, pos.y); } }
+  efek.perbarui(dt);
+  avatar.grup.position.set(pos.x, pos.y + tinggi, pos.z);
+  avatar.grup.rotation.y = yawBadan;
+  animasiAvatar(avatar, dt, kec, pose, waktu);
+  const sasaran = mode === 'karakter' ? bentukAwal(profilAktif.bentuk) : P;
+  const kb = 1 - Math.exp(-dt * (mode === 'karakter' ? 5 : 2));
+  tampilTubuh.lemak += (sasaran.lemak - tampilTubuh.lemak) * kb;
+  tampilTubuh.otot += (sasaran.otot - tampilTubuh.otot) * kb;
+  terapkanTubuh(avatar, tampilTubuh.lemak, tampilTubuh.otot);
+
+  // Kamera orbit halus mengikuti pemain.
+  let jarak = kam.jarak, laju = 9;
+  if (mode === 'daftar') { tujuan.set(0, 2, 0); jarak = 28; laju = 3; }
+  else if (mode === 'karakter') { tujuan.set(pos.x, pos.y + 0.95, pos.z); jarak = 3.6; laju = 6; }
+  else if (mode === 'club') { tujuan.set(pos.x, pos.y + 1.1, pos.z); jarak = 9; laju = 3; }
+  else tujuan.set(pos.x, pos.y + 1.2, pos.z);
+  const cp = Math.cos(kam.pitch);
+  ideal.set(tujuan.x + Math.sin(kam.yaw) * cp * jarak, tujuan.y + Math.sin(kam.pitch) * jarak, tujuan.z + Math.cos(kam.yaw) * cp * jarak);
+  if (snapKam) { kamPos.copy(ideal); snapKam = false; } else kamPos.lerp(ideal, 1 - Math.exp(-dt * laju));
+  kamera.position.copy(kamPos); kamera.lookAt(tujuan);
+
+  // Cincin penanda alat terdekat
+  const dekat = pakai || beku || mode !== 'main' ? null : terdekat();
+  if (dekat?.alat) {
+    const al = dekat.alat;
+    cincin.visible = true; cincin.position.set(al.x, (al.lantai ? MAMPANG.H : 0) + 0.1, al.z);
+    const sk = 1 + Math.sin(waktu * 5) * 0.06;
+    cincin.scale.set(sk * Math.max(1, al.w * 0.8), sk * Math.max(1, al.d * 0.6), 1);
+    cincin.rotation.z = -al.rot;
+    (cincin.material as THREE.MeshBasicMaterial).color.set(dekat.ok ? 0xffc83d : 0x6a739f);
+  } else cincin.visible = false;
+  if (dekat) tampilkanPrompt(dekat.label, dekat.ok); else tampilkanPrompt(null);
+  tampilkanProgres(pakai ? pakai.t / pakai.alat.durasi : null, pakai?.alat.nama);
+
+  dunia.perbarui(waktu, pos, masuk, kamera.position);
+  renderer.render(dunia.scene, kamera);
+
+  if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan); }
+  tSimpan += dt;
+  if (tSimpan > 8) { tSimpan = 0; simpan(S); }
+  requestAnimationFrame(loop);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) simpan(S); });
+window.addEventListener('beforeunload', () => simpan(S));
+setTimeout(() => { const p = document.getElementById('petunjuk'); if (p) p.style.opacity = '0'; }, 9000);
+
+if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { pos, kam, P, S, ALAT, setMode, dunia, lantai: () => lantaiDari(pos.y) };
+setMode(S.akun ? (S.profil ? 'club' : 'karakter') : 'daftar');
+requestAnimationFrame(loop);

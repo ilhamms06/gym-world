@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>FTL World</title>
+<meta name="theme-color" content="#0E1530">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Barlow+Condensed:ital,wght@1,700;1,800&family=Plus+Jakarta+Sans:wght@500..800&display=swap" rel="stylesheet">
+</head>
+<body data-mode="daftar">
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div class="kiri">
+    <canvas id="potret" width="128" height="128"></canvas>
+    <div class="bars">
+      <div class="bar oranye"><i id="enI"></i></div>
+      <div class="bar biru"><i id="xpI"></i><em id="xpT">LV 1</em></div>
+      <div class="chips"><span>KEKUATAN <b id="stK">1.0</b></span><span>STAMINA <b id="stS">1.0</b></span><span>LEMAK <b id="stL">40%</b></span><span>OTOT <b id="stO">15%</b></span></div>
+    </div>
+  </div>
+  <canvas id="mini" width="200" height="200"></canvas>
+</div>
+
+<button class="menuBtn" id="tombolMenu">CLUB</button>
+<div class="layar" id="layar" hidden></div>
+
+<div class="dialog" id="dialog" hidden>
+  <canvas id="dialogPotret" width="128" height="128"></canvas>
+  <div class="dialogIsi"><div class="dialogKepala"><b id="dialogNama"></b><span id="dialogPeran"></span></div><p id="dialogTeks"></p></div>
+  <small id="dialogHint">E  LANJUT</small>
+</div>
+<div class="faceid" id="faceid" hidden>
+  <div class="faceKartu"><div class="faceBingkai"><canvas id="facePotret" width="128" height="128"></canvas><i class="garisPindai"></i></div><b id="faceStatus"></b></div>
+</div>
+
+<div class="komikWrap" id="komik"></div>
+<div class="toast" id="toast"></div>
+<div class="progres" id="progres" style="display:none"><span id="progresN"></span><div class="bar"><i id="progresI"></i></div><small>Gerak untuk batal</small></div>
+<div class="prompt" id="prompt" style="display:none"><kbd>E</kbd><span id="promptTeks"></span></div>
+
+<div class="joy" id="joy"><div class="kenop" id="joyKenop"></div></div>
+<button class="aksi" id="tombolAksi" aria-label="Pakai alat">PAKAI</button>
+<div class="petunjuk" id="petunjuk">WASD gerak · Shift lari · E pakai alat · geser layar untuk memutar kamera</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+/** Keadaan pemain dan aturan latihan. Murni: tanpa three, DOM, atau Math.random. */
+import type { DefAlat, NamaStat } from '../data/alat';
+import { BENTUK_AWAL, TUBUH } from '../data/tubuh';
+import type { Bentuk } from './profil';
+
+export const ENERGI_MAKS = 100;
+export const VERSI_SIMPANAN = 2;
+
+export interface Pemain {
+  lv: number; xp: number; energi: number;
+  kekuatan: number; stamina: number; sesi: number;
+  /** komposisi tubuh 0..1; menentukan bentuk avatar */
+  lemak: number; otot: number;
+}
+
+export const pemainBaru = (bentuk: Bentuk = 'normal'): Pemain => ({
+  lv: 1, xp: 0, energi: ENERGI_MAKS, kekuatan: 1, stamina: 1, sesi: 0, ...BENTUK_AWAL[bentuk],
+});
+
+export const bentukAwal = (b: Bentuk) => ({ ...BENTUK_AWAL[b] });
+export const batasOtot = (lv: number): number => Math.min(1, TUBUH.batasOtotDasar + TUBUH.batasOtotPerLv * lv);
+const jepit = (x: number): number => Math.max(0, Math.min(1, x));
+
+export const xpUntuk = (lv: number): number => Math.round(40 * Math.pow(lv, 1.6));
+
+export function bisaPakai(p: Pemain, a: DefAlat): { ok: boolean; alasan?: string } {
+  if (p.energi < a.energi) return { ok: false, alasan: 'Energi kurang. Istirahat dulu.' };
+  return { ok: true };
+}
+
+export interface Hasil { xp: number; stat: NamaStat; naikLv: boolean; dLemak: number; dOtot: number }
+
+/** Latihan selesai: energi terpakai, stat dan XP naik. Stat tinggi memberi bonus XP kecil. */
+export function selesaiPakai(p: Pemain, a: DefAlat): Hasil {
+  p.energi = Math.max(0, p.energi - a.energi);
+  p.sesi += 1;
+  p[a.stat] += 0.1 + 0.4 / p.lv;
+  const xp = Math.round(a.xp * (1 + (p.kekuatan + p.stamina) * 0.01));
+  p.xp += xp;
+  let naikLv = false;
+  while (p.xp >= xpUntuk(p.lv)) { p.xp -= xpUntuk(p.lv); p.lv += 1; naikLv = true; }
+
+  // Otot melambat mendekati batas level, jadi menimbun sesi di level rendah tidak membuat tubuh atletis.
+  const t = TUBUH[a.stat === 'stamina' ? 'cardio' : 'beban'];
+  const lemak0 = p.lemak, otot0 = p.otot;
+  p.lemak = jepit(p.lemak + t.lemak);
+  p.otot = jepit(p.otot + t.otot * Math.max(0, 1 - p.otot / batasOtot(p.lv)));
+  return { xp, stat: a.stat, naikLv, dLemak: p.lemak - lemak0, dOtot: p.otot - otot0 };
+}
+
+/** Energi pulih pelan; lebih cepat saat diam. Stamina tinggi mempercepat pemulihan. */
+export function pulih(p: Pemain, dt: number, diam: boolean): void {
+  const laju = (diam ? 1.6 : 0.5) * (1 + p.stamina * 0.04);
+  p.energi = Math.min(ENERGI_MAKS, p.energi + laju * dt);
+}
+
+/** Tubuh pelan-pelan kembali ke kebiasaan: lemak naik, otot susut kalau tidak dilatih. */
+export function metabolisme(p: Pemain, dt: number): void {
+  p.lemak = jepit(p.lemak + TUBUH.naikLemak * dt);
+  p.otot = jepit(p.otot - TUBUH.turunOtot * dt);
+}

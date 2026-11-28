@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+
+/** Gradien 4 tingkat: bayangan berundak seperti gambar tangan, bukan halus seperti foto. */
+export const gradien = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([95, 160, 220, 255]), 4, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+})();
+
+const cache = new Map<string, THREE.MeshToonMaterial>();
+/** Bahan toon berbagi: warna sama memakai satu material. Parameter kasar/logam dibiarkan demi kompatibilitas pemanggil lama. */
+export function bahan(warna: number | string, _kasar = 0, _logam = 0): THREE.MeshToonMaterial {
+  const k = String(warna);
+  let m = cache.get(k);
+  if (!m) { m = new THREE.MeshToonMaterial({ color: warna, gradientMap: gradien }); cache.set(k, m); }
+  return m;
+}
+
+export function toon(opsi: THREE.MeshToonMaterialParameters): THREE.MeshToonMaterial {
+  return new THREE.MeshToonMaterial({ gradientMap: gradien, ...opsi });
+}
+
+export function tekstur(w: number, h: number, gambar: (x: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  gambar(cv.getContext('2d') as CanvasRenderingContext2D);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Pembangkit acak berseed supaya peta selalu sama tiap dimuat. */
+export function acak(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Balok siap pakai: ditambahkan ke grup dan ikut membuat bayangan. */
+export function kotak(g: THREE.Object3D, w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  mesh.position.set(x, y + h / 2, z);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  g.add(mesh);
+  return mesh;
+}
+
+export function silinder(g: THREE.Object3D, r: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, rotX = 0, rotZ = 0, seg = 16): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m);
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(rotX, 0, rotZ);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  g.add(mesh);
+  return mesh;
+}
+
+/** Bidang datar horizontal (lantai, jalan). */
+export function datar(w: number, d: number, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  mesh.receiveShadow = true;
+  return mesh;
+}
