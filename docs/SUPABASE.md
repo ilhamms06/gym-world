@@ -1,0 +1,60 @@
+# Menyiapkan Supabase
+
+Tanpa langkah ini permainan tetap jalan dalam mode lokal (progres di perangkat saja). Langkah-langkah ini mengaktifkan akun online.
+
+## 1. Proyek
+
+1. Buat proyek di supabase.com (tier gratis cukup). Pilih wilayah Singapura untuk pemain di Indonesia.
+2. Simpan password database di pengelola kata sandimu. Aplikasi ini tidak memakainya.
+
+## 2. Skema dan RLS
+
+Buka **SQL Editor**, tempel seluruh isi `supabase/migrations/20261128000000_awal.sql`, jalankan. Atau pakai CLI Supabase: `supabase db push`.
+
+Setelah itu, di **Table Editor** semua tabel (`profil`, `progres`, `log_latihan`, `blokir`, `laporan`) harus berlabel *RLS enabled*. Migrasi yang sama diuji otomatis di `test/rls.test.ts` (Postgres sungguhan lewat PGlite): pemain lain tidak bisa membaca progres, menulis atas nama orang lain, atau memalsukan laporan.
+
+## 3. Login
+
+**Authentication > Providers**
+- **Email**: aktifkan. Permainan memakai tautan masuk sekali pakai (tanpa kata sandi); akun baru dibuat otomatis.
+- **Google** (opsional): buat OAuth client di Google Cloud Console (tipe Web). Redirect URI yang didaftarkan di Google: `https://<ref-proyek>.supabase.co/auth/v1/callback`. Isi Client ID dan Secret di Supabase.
+
+**Authentication > URL Configuration**
+- *Site URL*: alamat produksi (domainmu).
+- *Redirect URLs*: tambahkan `http://localhost:5174/**` untuk pengembangan dan `https://domainmu/**` untuk produksi. Tanpa ini tautan email ditolak.
+
+**Email**: SMTP bawaan Supabase hanya mengirim beberapa email per jam. Untuk pemakaian nyata, atur SMTP sendiri (Authentication > SMTP Settings), dan sesuaikan templat *Magic Link*.
+
+## 4. Menghubungkan klien
+
+Dari **Project Settings > API** ambil *Project URL* dan *anon public key*. Salin `.env.example` menjadi `.env.local` dan isi:
+
+    VITE_SUPABASE_URL=https://<ref-proyek>.supabase.co
+    VITE_SUPABASE_ANON_KEY=<anon key>
+
+Restart `npm run dev`. Layar masuk sekarang menampilkan "Kirim tautan masuk" dan "Masuk dengan Google". Untuk produksi, isi dua variabel yang sama di pengaturan environment hosting (Cloudflare Pages).
+
+`.env.local` sudah diabaikan git. **Jangan pernah** memasukkan kunci `service_role` ke klien atau ke berkas `VITE_*`: semua variabel `VITE_*` ikut terkirim ke browser dan melewati RLS.
+
+## 5. Cara kerja di klien
+
+- Simpanan lokal tetap sumber utama saat bermain. Cloud ditarik saat masuk dan didorong saat latihan selesai, saat kembali ke menu, saat tab disembunyikan, dan paling lambat tiap 60 detik kalau ada perubahan.
+- Saat masuk, akun menang atas progres tamu di perangkat. Kalau data lokal memang milik akun itu dan lebih maju (misalnya bermain offline), yang lebih maju diunggah. Aturannya ada di `src/sim/sinkron.ts` (`pilihProgres`) dan diuji.
+- Data dari cloud tidak dipercaya: diperiksa skema sebelum menyentuh permainan.
+- Keluar dari akun mengosongkan data lokal supaya pengguna berikutnya di perangkat itu tidak melihat progres orang lain. Mode tamu tidak terpengaruh.
+- Pustaka Supabase dimuat malas (chunk terpisah ±60 kB gzip) dan hanya kalau env diisi.
+
+## 6. Yang perlu diketahui
+
+- **Anti-curang belum penuh.** Progres masih ditulis klien. Trigger `periksa_progres` menolak angka mustahil (level, lemak, otot di luar batas) dan progres yang mundur (melindungi dari perangkat usang), tetapi pemain yang paham bisa menulis level tinggi lewat API. XP dihitung server baru di Fase 5.
+- **Siapa melihat apa.** Nama dan penampilan karakter terbaca semua pemain yang login (perlu untuk multiplayer). Progres, log latihan, dan daftar blokir hanya pemiliknya. Laporan hanya bisa dikirim, tidak bisa dibaca klien. Email hanya ada di tabel auth Supabase, tidak disalin ke tabel kita.
+- **Nama tampil** unik tanpa memandang huruf besar, 2 sampai 20 karakter (huruf, angka, spasi, titik, garis bawah, strip). Pemain memakai nama samaran; nama asli tidak disimpan.
+- **Menghapus akun** belum punya tombol di permainan. Menghapus pengguna di dashboard (Authentication > Users) menghapus semua datanya (cascade).
+- Perubahan skema berikutnya = berkas migrasi baru di `supabase/migrations/`, bukan mengubah berkas lama.
+
+## 7. Memeriksa bahwa berhasil
+
+1. Buka permainan, kirim tautan ke emailmu, klik tautannya. Kamu kembali ke permainan dan masuk ke pembuatan karakter.
+2. Buat karakter, main, latihan satu kali.
+3. Di Table Editor: baris di `profil` dan `progres` untuk akunmu, dan satu baris di `log_latihan`.
+4. Buka permainan di browser lain, masuk dengan email yang sama: karakter dan progres yang sama muncul.

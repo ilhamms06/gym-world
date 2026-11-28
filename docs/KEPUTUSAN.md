@@ -25,14 +25,15 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 
 | # | Pertanyaan | Dibutuhkan di |
 |---|---|---|
-| A | Pengguna tampil dengan nama asli member FTL atau nama samaran? | Fase 4 |
-| B | Apakah akun game terhubung ke akun aplikasi FTL Gym yang nyata (misalnya check-in nyata memberi XP)? | Fase 4 |
+| A | Nama tampil: nama samaran dipakai sementara (nama asli tidak disimpan). Tetap terbuka kalau FTL ingin nama asli member. | Fase 4 |
+| B | Apakah akun game terhubung ke akun aplikasi FTL Gym yang nyata (misalnya check-in nyata memberi XP)? Belum terhubung; akun game berdiri sendiri. | setelah MVP |
 | C | Registrar dan akses DNS domain. | Fase 5 |
 | E | Kode warna merek FTL yang tepat (logo, UI)? Dunia sudah biru dari foto. | Fase 8 |
 | F | Satu tipe tubuh atau pria dan wanita? Rekomendasi: satu tubuh netral dulu. | Fase A |
 
 ## Riwayat
 
+- 2026-11-28: Fase 4. Pertanyaan A dijawab sementara dengan nama samaran (pilihan paling ramah privasi dan mudah dilonggarkan); B ditunda karena tidak menghalangi. Login: tautan email tanpa kata sandi plus Google. Supabase dimuat malas.
 - 2026-11-28: keputusan 9 terpenuhi (Fase 3). Dipilih: satu club aktif per muatan halaman, ganti club = muat ulang; mesh statis digabung per bahan.
 - 2026-11-28: keputusan 14 ditambahkan; pertanyaan E (warna merek) dijawab sebagian: nuansa biru dari foto Mampang. Warna logo FTL yang tepat belum diketahui.
 - 2026-11-28: pertanyaan D dijawab lewat tindakan: `taman` dihapus, `ftl-gym` dihapus sampai ada denah asli; pendekatan dollhouse dipakai (dinding turun ke lantai).

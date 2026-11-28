@@ -1,0 +1,118 @@
+import { PGlite } from '@electric-sql/pglite';
+import { beforeAll, describe, expect, it } from 'vitest';
+import migrasi from '../supabase/migrations/20261128000000_awal.sql?raw';
+
+/**
+ * Menjalankan migrasi SQL asli di Postgres (PGlite) dan memeriksa RLS dan pemicu sebagai pengguna berbeda.
+ * Skema `auth` dan fungsi `auth.uid()` ditiru seperlunya; Supabase menyediakannya sendiri.
+ */
+const A = '00000000-0000-0000-0000-00000000000a', B = '00000000-0000-0000-0000-00000000000b';
+const prelude = `
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create role anon nologin; create role authenticated nologin;
+  grant usage on schema public, auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  insert into auth.users values ('${A}'), ('${B}');
+`;
+const pemain = (o: Record<string, number> = {}) => JSON.stringify({ lv: 1, xp: 0, energi: 100, kekuatan: 1, stamina: 1, sesi: 0, lemak: 0.4, otot: 0.15, ...o });
+const tampilan = JSON.stringify({ kulit: 1, rambut: 2, gayaRambut: 'jambul', baju: 3, celana: 4, bentuk: 'normal' });
+
+let db: PGlite;
+async function sebagai<T>(uid: string | null, f: () => Promise<T>): Promise<T> {
+  await db.exec(`set role ${uid ? 'authenticated' : 'anon'}; select set_config('request.jwt.claim.sub', '${uid ?? ''}', false);`);
+  try { return await f(); } finally { await db.exec('reset role;'); }
+}
+const galat = async (f: () => Promise<unknown>): Promise<string> => { try { await f(); return ''; } catch (e) { return (e as Error).message; } };
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(prelude);
+  await db.exec(migrasi);
+  await db.exec('grant select, insert, update, delete on all tables in schema public to anon, authenticated; grant usage on all sequences in schema public to anon, authenticated;');
+  await sebagai(A, async () => {
+    await db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [A, 'Budi', tampilan]);
+    await db.query('insert into progres (user_id, data, versi) values ($1, $2, 2)', [A, pemain()]);
+  });
+}, 60_000);
+
+describe('RLS dan pemicu', () => {
+  it('migrasi berjalan dan semua tabel memakai RLS', async () => {
+    const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`);
+    expect(r.rows.map((x) => x.relname)).toEqual(['blokir', 'laporan', 'log_latihan', 'profil', 'progres']);
+    expect(r.rows.every((x) => x.relrowsecurity)).toBe(true);
+  });
+
+  it('pemain lain bisa membaca profil tetapi tidak progres', async () => {
+    const profil = await sebagai(B, () => db.query('select nama from profil'));
+    expect(profil.rows).toEqual([{ nama: 'Budi' }]);
+    const progres = await sebagai(B, () => db.query('select * from progres'));
+    expect(progres.rows).toEqual([]);
+    const sendiri = await sebagai(A, () => db.query('select * from progres'));
+    expect(sendiri.rows.length).toBe(1);
+  });
+
+  it('tidak bisa menulis atas nama orang lain', async () => {
+    expect(await sebagai(B, () => galat(() => db.query('insert into progres (user_id, data, versi) values ($1, $2, 2)', [A, pemain()])))).toMatch(/row-level security/);
+    expect(await sebagai(B, () => galat(() => db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [A, 'Palsu', tampilan])))).toMatch(/row-level security/);
+    const ubah = await sebagai(B, () => db.query(`update profil set nama = 'Diretas' where user_id = $1`, [A]));
+    expect(ubah.affectedRows).toBe(0);
+    const hapus = await sebagai(B, () => db.query('delete from profil where user_id = $1', [A]));
+    expect(hapus.affectedRows).toBe(0);
+  });
+
+  it('pengguna tanpa sesi (anon) tidak melihat apa pun dan tidak bisa menulis', async () => {
+    // Tanpa kebijakan untuk anon, RLS menyaring semua baris (bukan galat): hasilnya kosong.
+    expect((await sebagai(null, () => db.query('select * from profil'))).rows).toEqual([]);
+    expect((await sebagai(null, () => db.query('select * from progres'))).rows).toEqual([]);
+    expect(await sebagai(null, () => galat(() => db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [A, 'Anon', tampilan])))).toMatch(/row-level security/);
+  });
+
+  it('nama harus unik tanpa memandang huruf besar dan valid', async () => {
+    expect(await sebagai(B, () => galat(() => db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [B, 'budi', tampilan])))).toMatch(/profil_nama_unik|duplicate/);
+    expect(await sebagai(B, () => galat(() => db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [B, 'x', tampilan])))).toMatch(/nama_valid/);
+    expect(await sebagai(B, () => galat(() => db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [B, '<script>x', tampilan])))).toMatch(/nama_valid/);
+    expect(await sebagai(B, () => galat(() => db.query('insert into profil (user_id, nama, penampilan) values ($1, $2, $3)', [B, 'Sari_99', tampilan])))).toBe('');
+  });
+
+  it('progres menolak angka mustahil dan tidak boleh mundur', async () => {
+    const ubah = (o: Record<string, number>) => sebagai(A, () => galat(() => db.query('update progres set data = $1 where user_id = $2', [pemain(o), A])));
+    expect(await ubah({ lemak: 2 })).toMatch(/lemak atau otot/);
+    expect(await ubah({ lv: 0 })).toMatch(/lv di luar batas/);
+    expect(await ubah({ xp: -5 })).toMatch(/xp negatif/);
+    expect(await ubah({ kekuatan: 99999 })).toMatch(/stat di luar batas/);
+    expect(await ubah({ lv: 3, sesi: 5 })).toBe('');
+    expect(await ubah({ lv: 2, sesi: 5 })).toMatch(/progres mundur/);
+    expect(await ubah({ lv: 3, sesi: 4 })).toMatch(/progres mundur/);
+    expect(await ubah({ lv: 4, sesi: 6 })).toBe('');
+  });
+
+  it('progres tidak lengkap ditolak', async () => {
+    const e = await sebagai(B, () => galat(() => db.query('insert into progres (user_id, data, versi) values ($1, $2, 2)', [B, JSON.stringify({ lv: 1 })])));
+    expect(e).toMatch(/tidak lengkap/);
+  });
+
+  it('log latihan hanya milik sendiri dan XP dibatasi', async () => {
+    await sebagai(A, () => db.query(`insert into log_latihan (user_id, club, jenis, stat, xp) values ($1, 'ftl-mampang', 'bench', 'kekuatan', 12)`, [A]));
+    expect((await sebagai(B, () => db.query('select * from log_latihan'))).rows).toEqual([]);
+    expect(await sebagai(A, () => galat(() => db.query(`insert into log_latihan (user_id, club, jenis, stat, xp) values ($1, 'x', 'bench', 'kekuatan', 99999)`, [A])))).toMatch(/xp/);
+    expect(await sebagai(B, () => galat(() => db.query(`insert into log_latihan (user_id, club, jenis, stat, xp) values ($1, 'x', 'bench', 'kekuatan', 5)`, [A])))).toMatch(/row-level security/);
+  });
+
+  it('blokir: tidak bisa memblokir diri sendiri, daftar hanya terlihat pemiliknya', async () => {
+    expect(await sebagai(A, () => galat(() => db.query('insert into blokir (pemblokir, diblokir) values ($1, $1)', [A])))).toMatch(/bukan_diri/);
+    await sebagai(A, () => db.query('insert into blokir (pemblokir, diblokir) values ($1, $2)', [A, B]));
+    expect((await sebagai(A, () => db.query('select * from blokir'))).rows.length).toBe(1);
+    expect((await sebagai(B, () => db.query('select * from blokir'))).rows.length).toBe(0);
+  });
+
+  it('laporan: bisa dikirim sebagai diri sendiri, tidak bisa dibaca atau dipalsukan', async () => {
+    await sebagai(A, () => db.query(`insert into laporan (pelapor, terlapor, alasan) values ($1, $2, 'spam')`, [A, B]));
+    expect((await sebagai(A, () => db.query('select * from laporan'))).rows).toEqual([]);
+    expect(await sebagai(B, () => galat(() => db.query(`insert into laporan (pelapor, terlapor, alasan) values ($1, $2, 'palsu')`, [A, B])))).toMatch(/row-level security/);
+    expect(await sebagai(A, () => galat(() => db.query(`insert into laporan (pelapor, terlapor, alasan) values ($1, $2, '')`, [A, B])))).toMatch(/alasan/);
+    const jumlah = await db.query<{ n: number }>('select count(*)::int as n from laporan');
+    expect(jumlah.rows[0]!.n).toBe(1);
+  });
+}, 30_000);

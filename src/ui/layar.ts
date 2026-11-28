@@ -2,6 +2,7 @@
 import { CLUB } from '../data/club';
 import { BAJU, BENTUK, CELANA, GAYA_RAMBUT, KULIT, RAMBUT } from '../data/kustom';
 import type { Akun, Profil } from '../sim/profil';
+import { NAMA_VALID } from '../sim/sinkron';
 
 const akar = () => document.getElementById('layar') as HTMLElement;
 const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
@@ -17,20 +18,47 @@ export const sembunyiLayar = (): void => { const a = akar(); a.hidden = true; a.
 const logo = () => { const l = h('div', 'logo'); l.append(h('b', '', 'FTL'), h('span', '', 'WORLD')); return l; };
 
 /* ---------- daftar ---------- */
-export function layarDaftar(opsi: { onLanjut: (a: Akun) => void }): void {
+const emailValid = (v: string) => /^\S+@\S+\.\S+$/.test(v);
+
+export function layarDaftar(opsi: {
+  /** true = akun online (Supabase) tersedia */
+  cloud: boolean;
+  onLanjut: (a: Akun) => void;
+  onTautan: (email: string) => Promise<string | null>;
+  onGoogle: () => Promise<string | null>;
+}): void {
   const p = h('div', 'panel tengah');
-  p.append(h('h2', '', 'MASUK'), h('p', 'catatan', 'Akun online belum tersedia. Untuk sekarang, progres tersimpan di perangkat ini saja.'));
   const email = h('input'); email.type = 'email'; email.placeholder = 'email@kamu.com'; email.autocomplete = 'email';
-  const galat = h('p', 'galat');
-  const lanjut = h('button', 'tombol', 'DAFTAR / MASUK');
-  lanjut.onclick = () => {
-    const v = email.value.trim();
-    if (!/^\S+@\S+\.\S+$/.test(v)) { galat.textContent = 'Email belum benar.'; return; }
-    opsi.onLanjut({ email: v, tamu: false });
-  };
+  const galat = h('p', 'galat'), info = h('p', 'catatan');
   const tamu = h('button', 'tombol sekunder', 'MAIN SEBAGAI TAMU');
   tamu.onclick = () => opsi.onLanjut({ email: null, tamu: true });
-  p.append(email, galat, lanjut, tamu);
+
+  if (!opsi.cloud) {
+    p.append(h('h2', '', 'MASUK'), h('p', 'catatan', 'Akun online belum tersedia. Untuk sekarang, progres tersimpan di perangkat ini saja.'));
+    const lanjut = h('button', 'tombol', 'DAFTAR / MASUK');
+    lanjut.onclick = () => {
+      const v = email.value.trim();
+      if (!emailValid(v)) { galat.textContent = 'Email belum benar.'; return; }
+      opsi.onLanjut({ email: v, tamu: false });
+    };
+    p.append(email, galat, lanjut, tamu);
+  } else {
+    p.append(h('h2', '', 'MASUK'), h('p', 'catatan', 'Tanpa kata sandi: kami kirim tautan sekali pakai ke emailmu. Akun baru dibuat otomatis.'));
+    const kirim = h('button', 'tombol', 'KIRIM TAUTAN MASUK');
+    kirim.onclick = async () => {
+      const v = email.value.trim();
+      if (!emailValid(v)) { galat.textContent = 'Email belum benar.'; return; }
+      galat.textContent = ''; kirim.disabled = true;
+      const g = await opsi.onTautan(v);
+      if (g) { galat.textContent = g; kirim.disabled = false; return; }
+      info.textContent = `Tautan dikirim ke ${v}. Buka dari email, lalu kembali ke sini.`;
+      kirim.textContent = 'KIRIM ULANG';
+      setTimeout(() => { kirim.disabled = false; }, 30_000); // jeda agar tidak membanjiri email dan batas laju
+    };
+    const google = h('button', 'tombol sekunder', 'MASUK DENGAN GOOGLE');
+    google.onclick = async () => { galat.textContent = (await opsi.onGoogle()) ?? ''; };
+    p.append(email, galat, kirim, info, google, tamu, h('p', 'catatan', 'Tamu: progres hanya tersimpan di perangkat ini.'));
+  }
   tampil(logo(), p);
 }
 
@@ -59,7 +87,7 @@ function barisPilihan<T extends string>(judul: string, daftar: { id: T; label: s
   return w;
 }
 
-export function layarKarakter(awal: Profil, opsi: { onUbah: (p: Profil) => void; onSelesai: (p: Profil) => void }): void {
+export function layarKarakter(awal: Profil, opsi: { onUbah: (p: Profil) => void; onSelesai: (p: Profil) => void | string | Promise<void | string> }): void {
   const pr: Profil = { ...awal };
   const ubah = (f: Partial<Profil>) => { Object.assign(pr, f); opsi.onUbah({ ...pr }); };
   const p = h('div', 'panel samping');
@@ -68,9 +96,13 @@ export function layarKarakter(awal: Profil, opsi: { onUbah: (p: Profil) => void;
   nama.oninput = () => { pr.nama = nama.value; };
   const galat = h('p', 'galat');
   const mulai = h('button', 'tombol', 'LANJUT');
-  mulai.onclick = () => {
-    if (!pr.nama.trim()) { galat.textContent = 'Isi nama dulu.'; return; }
-    opsi.onSelesai({ ...pr, nama: pr.nama.trim() });
+  mulai.onclick = async () => {
+    const n = pr.nama.trim();
+    if (!n) { galat.textContent = 'Isi nama dulu.'; return; }
+    if (!NAMA_VALID.test(n)) { galat.textContent = 'Nama 2 sampai 20 karakter: huruf, angka, spasi, titik, garis bawah, atau strip.'; return; }
+    galat.textContent = ''; mulai.disabled = true;
+    const g = await opsi.onSelesai({ ...pr, nama: n });
+    if (typeof g === 'string') { galat.textContent = g; mulai.disabled = false; }
   };
   p.append(
     nama, galat,

@@ -10,7 +10,11 @@ import { garis } from './render/garis';
 import { lantaiDari, tinggiTanah } from './sim/lantai';
 import { PROFIL_BAKU, type Profil } from './sim/profil';
 import { muat, simpan } from './sim/save';
-import { bentukAwal, bisaPakai, metabolisme, pulih, selesaiPakai } from './sim/state';
+import { bentukAwal, bisaPakai, metabolisme, pemainBaru, pulih, selesaiPakai } from './sim/state';
+import { pilihProgres } from './sim/sinkron';
+import { keluarCloud, kirimTautan, masukGoogle, padaUbahSesi, sesiSaatIni, type Sesi } from './net/akun';
+import { catatLatihan, muatCloud, simpanProfil, simpanProgres } from './net/cloud';
+import { cloudAktif } from './net/supabase';
 import { gambarPeta, pasangPeta, pasangPotret, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
 import { pasangMasukan } from './ui/input';
@@ -184,6 +188,61 @@ function selesaiLatihan(a: DefAlat): void {
   if (h.naikLv) setTimeout(() => teksKomik(`LEVEL ${P.lv}!`, 'lv'), 700);
   efek.debu(pos.x, pos.z, 8, 1, pos.y);
   simpan(S);
+  void dorongCloud();
+  if (S.akun?.id) catatLatihan(S.akun.id, klub.id, a, h);
+}
+
+/* ---------- akun online ---------- */
+// Simpanan lokal tetap sumber utama saat bermain; cloud didorong saat ada perubahan berarti dan ditarik saat masuk.
+let progresTerunggah = '';
+let sedangDorong = false, perluDorong = false;
+/** Tanpa energi: energi pulih tiap detik dan tidak layak memicu unggahan. */
+const kunciProgres = (): string => `${P.lv}|${P.xp}|${P.sesi}|${P.lemak.toFixed(2)}|${P.otot.toFixed(2)}|${S.club}`;
+
+async function dorongCloud(): Promise<void> {
+  const id = S.akun?.id;
+  if (!cloudAktif || !id) return;
+  if (sedangDorong) { perluDorong = true; return; }
+  sedangDorong = true;
+  try {
+    const kp = kunciProgres();
+    if (kp !== progresTerunggah) {
+      const g = await simpanProgres(id, P, S.club);
+      if (g === 'usang') { toast('Progres diperbarui dari perangkat lain.'); await mulaiSesi({ id, email: S.akun?.email ?? null }, false); }
+      else if (!g) progresTerunggah = kp;
+    }
+  } finally { sedangDorong = false; if (perluDorong) { perluDorong = false; void dorongCloud(); } }
+}
+
+/** Setelah masuk: tarik data akun, putuskan siapa yang menang (sim/sinkron.ts), lalu lanjut ke layar berikutnya. */
+async function mulaiSesi(sesi: Sesi, pindahLayar: boolean): Promise<void> {
+  const c = await muatCloud(sesi.id);
+  if ('galat' in c) { toast('Gagal memuat akunmu. Periksa koneksi lalu coba lagi.', 'r'); return; }
+  const milikAkunIni = S.akun?.id === sesi.id;
+  const putusan = pilihProgres(P, c.progres, milikAkunIni);
+  if (c.progres && putusan.pakai === 'cloud') {
+    if (!milikAkunIni && (S.profil || P.sesi > 0)) toast('Progres tamu diganti progres akunmu.');
+    Object.assign(P, c.progres);
+  }
+  if (c.profil) { gantiAvatar(c.profil); S.profil = c.profil; }
+  S.akun = { email: sesi.email, tamu: false, id: sesi.id };
+  // Pemain yang sudah membuat karakter sebagai tamu: naikkan ke akun; nama bisa bentrok dengan pemain lain.
+  if (!c.profil && S.profil) {
+    const g = await simpanProfil(sesi.id, S.profil);
+    if (g === 'nama-dipakai') { S.profil = { ...S.profil, nama: '' }; profilAktif = S.profil; toast('Nama sudah dipakai pemain lain. Pilih nama baru.', 'r'); }
+  }
+  progresTerunggah = putusan.unggah ? '' : kunciProgres();
+  simpan(S);
+  void dorongCloud();
+  if (pindahLayar) setMode(S.profil?.nama ? 'club' : 'karakter');
+}
+
+/** Keluar dari akun: data lokal dikosongkan supaya pengguna berikutnya di perangkat ini tidak melihat progres orang lain. */
+function kosongkanLokal(): void {
+  Object.assign(P, pemainBaru());
+  S.profil = null; S.club = null; S.akun = null;
+  progresTerunggah = '';
+  gantiAvatar(PROFIL_BAKU);
 }
 
 /* ---------- layar dan mode ---------- */
@@ -199,27 +258,40 @@ function setMode(m: Mode): void {
   if (m === 'daftar') {
     taruh(klubTerpilih()); kam.yaw = 0.4; kam.pitch = 0.35;
     layarDaftar({
+      cloud: cloudAktif,
       onLanjut(akun) { S.akun = akun; simpan(S); setMode(S.profil ? 'club' : 'karakter'); },
+      onTautan: kirimTautan,
+      onGoogle: masukGoogle,
     });
   } else if (m === 'karakter') {
     pos.set(0, 0, 14); yawBadan = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = false;
     layarKarakter(profilAktif, {
       onUbah: gantiAvatar,
-      onSelesai(pr) {
+      async onSelesai(pr) {
+        if (S.akun?.id) {
+          const g = await simpanProfil(S.akun.id, pr);
+          if (g === 'nama-dipakai') return 'Nama sudah dipakai pemain lain. Pilih nama lain.';
+          if (g) return 'Gagal menyimpan ke akunmu. Coba lagi.';
+        }
         gantiAvatar(pr);
         S.profil = pr;
         Object.assign(P, bentukAwal(pr.bentuk));
         simpan(S); setMode('club');
+        void dorongCloud();
       },
     });
   } else if (m === 'club') {
+    void dorongCloud();
     taruh(klubTerpilih()); kam.yaw = 0; kam.pitch = 0.3;
     layarClub({
       profil: profilAktif, lv: P.lv, terpilih,
       // Dunia dibangun untuk satu club; club lain berarti simpan pilihan lalu muat ulang.
       onPilih(id) { terpilih = id; if (id !== klub.id) { S.club = id; simpan(S); location.reload(); } },
       onMain() { setMode('main'); },
-      onKeluar() { S.akun = null; simpan(S); setMode('daftar'); },
+      async onKeluar() {
+        if (S.akun?.id) { await keluarCloud(); kosongkanLokal(); } else S.akun = null;
+        simpan(S); setMode('daftar');
+      },
     });
   } else {
     sembunyiLayar();
@@ -238,7 +310,7 @@ const sudut = (a: number, b: number, k: number) => {
   const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   return a + d * k;
 };
-let bingkai = 0, tSimpan = 0, tDebu = 0;
+let bingkai = 0, tSimpan = 0, tCloud = 0, tDebu = 0;
 let terakhir = performance.now();
 const arahMaju = new THREE.Vector3(), arahKanan = new THREE.Vector3(), tujuan = new THREE.Vector3(), ideal = new THREE.Vector3();
 
@@ -328,12 +400,25 @@ function loop(now: number): void {
   if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(gedung, pos.y)); }
   tSimpan += dt;
   if (tSimpan > 8) { tSimpan = 0; simpan(S); }
+  // Cloud lebih jarang dari simpanan lokal; latihan selesai, kembali ke menu, dan tab tersembunyi mendorong lebih awal.
+  tCloud += dt;
+  if (tCloud > 60) { tCloud = 0; void dorongCloud(); }
   requestAnimationFrame(loop);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) simpan(S); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { simpan(S); void dorongCloud(); } });
 window.addEventListener('beforeunload', () => simpan(S));
 setTimeout(() => { const p = document.getElementById('petunjuk'); if (p) p.style.opacity = '0'; }, 9000);
 
 if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, lantai: () => lantaiDari(gedung, pos.y) };
-setMode(S.akun ? (S.profil ? 'club' : 'karakter') : 'daftar');
+if (cloudAktif) {
+  // Sesi dipulihkan (atau dibuat dari tautan email) sebelum layar pertama dipilih.
+  const sesi = await sesiSaatIni();
+  if (sesi) { await mulaiSesi(sesi, false); history.replaceState(null, '', location.pathname); }
+  else if (S.akun?.id) { kosongkanLokal(); simpan(S); } // sesi kedaluwarsa atau dicabut di tempat lain
+  padaUbahSesi((s, peristiwa) => {
+    if (s && S.akun?.id !== s.id) void mulaiSesi(s, true); // masuk dari tab lain atau lewat Google
+    else if (!s && peristiwa === 'SIGNED_OUT' && S.akun?.id) { kosongkanLokal(); simpan(S); setMode('daftar'); }
+  });
+}
+setMode(S.akun ? (S.profil?.nama ? 'club' : 'karakter') : 'daftar');
 requestAnimationFrame(loop);

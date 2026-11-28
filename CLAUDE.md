@@ -44,6 +44,12 @@ Cel-shaded kartun: semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts`
 
 Lihat `docs/RENCANA.md`. Singkatnya: dunia interior saja, gaya membulat, denah berbasis data, avatar chibi, backend, multiplayer, interaksi sosial, NPC PT dan MANAGER, desain menu baru. Suara dan mode manajemen gym sengaja ditunda.
 
+## Akun online (Supabase)
+
+Migrasi di `supabase/migrations/`; panduan di `docs/SUPABASE.md`. Klien memegang hanya anon key; keamanan ada di RLS (diuji di `test/rls.test.ts` dengan PGlite). Jangan menambah tabel tanpa RLS dan uji.
+Lapisan `src/net/`: `supabase.ts` (klien dimuat malas, `cloudAktif` dari env), `akun.ts` (tautan email, Google, sesi), `cloud.ts` (baca dan tulis, semua hasil lewat skema di `sim/sinkron.ts`). Aturan siapa menang saat masuk ada di `pilihProgres` (murni). Tanpa `VITE_SUPABASE_*` permainan berjalan lokal.
+Orkestrasi akun (`mulaiSesi`, `dorongCloud`, `kosongkanLokal`) ada di `main.ts`. Keluar dari akun mengosongkan data lokal. Progres belum aman dari curang sampai XP dihitung server (Fase 5).
+
 ## Alur MVP
 
 Mode di `main.ts`: `daftar` -> `karakter` -> `club` -> `main`. Layar menu ada di `ui/layar.ts` (DOM di atas kanvas, teks pemain lewat `textContent`).

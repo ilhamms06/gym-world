@@ -1,0 +1,54 @@
+/**
+ * Aturan sinkron akun dengan cloud. Murni: tidak tahu Supabase, hanya bentuk data dan siapa yang menang.
+ * Data dari cloud tidak pernah dipercaya: selalu lewat skema sebelum menyentuh keadaan permainan.
+ */
+import { z } from 'zod';
+import type { Profil } from './profil';
+import { migrasi } from './save';
+import { ENERGI_MAKS, VERSI_SIMPANAN, type Pemain } from './state';
+
+/** Sama dengan batasan `nama_valid` di migrasi SQL: huruf, angka, spasi, titik, garis bawah, strip; 2 sampai 20. */
+export const NAMA_VALID = /^[\p{L}\p{N} ._-]{2,20}$/u;
+
+const Warna = z.number().int().min(0).max(0xffffff);
+export const SkemaPenampilan = z.object({
+  kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak']), baju: Warna, celana: Warna, bentuk: z.enum(['kurus', 'normal', 'gemuk']),
+});
+export const SkemaPemain = z.object({
+  lv: z.number().int().min(1).max(999), xp: z.number().min(0), energi: z.number().min(0).max(ENERGI_MAKS),
+  kekuatan: z.number().min(1).max(10000), stamina: z.number().min(1).max(10000), sesi: z.number().int().min(0),
+  lemak: z.number().min(0).max(1), otot: z.number().min(0).max(1),
+});
+
+/** Baris tabel `profil` dari profil permainan. */
+export function barisProfil(p: Profil): { nama: string; penampilan: z.infer<typeof SkemaPenampilan> } {
+  const { nama, ...penampilan } = p;
+  return { nama, penampilan };
+}
+
+export function profilDariCloud(nama: unknown, penampilan: unknown): Profil | null {
+  const n = z.string().regex(NAMA_VALID).safeParse(nama), t = SkemaPenampilan.safeParse(penampilan);
+  return n.success && t.success ? { nama: n.data, ...t.data } : null;
+}
+
+/** Progres dari cloud, dimigrasi bila versinya lama. null kalau rusak atau dari versi yang tidak dikenal. */
+export function pemainDariCloud(data: unknown, versi: number): Pemain | null {
+  const b = migrasi({ versi, p: data as Pemain });
+  if (b.versi !== VERSI_SIMPANAN) return null;
+  const r = SkemaPemain.safeParse(b.p);
+  return r.success ? r.data : null;
+}
+
+const kemajuan = (p: Pemain): number => p.lv * 1e6 + p.sesi;
+
+export interface Keputusan { pakai: 'cloud' | 'lokal'; unggah: boolean }
+
+/**
+ * Siapa yang menang saat masuk. Akun adalah sumber kebenaran: progres tamu tidak menimpa akun yang sudah ada.
+ * Kalau data lokal memang milik akun ini (autosimpan lebih maju dari dorongan terakhir), yang lebih maju menang.
+ */
+export function pilihProgres(lokal: Pemain, cloud: Pemain | null, milikAkunIni: boolean): Keputusan {
+  if (!cloud) return { pakai: 'lokal', unggah: true };
+  if (milikAkunIni && kemajuan(lokal) > kemajuan(cloud)) return { pakai: 'lokal', unggah: true };
+  return { pakai: 'cloud', unggah: false };
+}

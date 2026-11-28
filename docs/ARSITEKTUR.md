@@ -20,7 +20,7 @@ Monorepo dengan npm workspaces:
 
 Dua lapis dengan tugas berbeda.
 
-**Supabase**: auth (email, Google, Apple), Postgres, storage. Tabel: profil, progres pemain, log latihan, blokir, laporan. RLS aktif sejak awal. Domain kustom untuk login Supabase berbayar dan tidak perlu di MVP.
+**Supabase**: auth (tautan email dan Google dipasang; Apple belum), Postgres, storage (belum dipakai). Sudah ada di kode (Fase 4, belum diuji terhadap proyek nyata); lihat [SUPABASE.md](SUPABASE.md). Tabel: profil, progres pemain, log latihan, blokir, laporan. RLS aktif sejak awal. Domain kustom untuk login Supabase berbayar dan tidak perlu di MVP.
 
 **Cloudflare Durable Objects**: satu objek per instance gym, memegang koneksi WebSocket. Library `partyserver` boleh dipakai untuk mempermudah. Subdomain seperti `ws.domainmu.com` diarahkan ke Worker. Klien dihosting di Cloudflare Pages. Cek harga dan batas tier gratis saat mulai, jangan mengandalkan angka lama.
 

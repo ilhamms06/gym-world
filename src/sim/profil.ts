@@ -12,5 +12,5 @@ export const PROFIL_BAKU: Profil = {
   baju: 0xff6a3d, celana: 0x2a3a8a, bentuk: 'normal',
 };
 
-/** Akun lokal. Nanti diganti sesi Supabase; sim tidak peduli dari mana akun datang. */
-export interface Akun { email: string | null; tamu: boolean }
+/** Akun. `id` ada kalau masuk lewat Supabase (data di cloud); tanpa `id` = tamu atau mode lokal. Sim tidak peduli dari mana akun datang. */
+export interface Akun { email: string | null; tamu: boolean; id?: string }
