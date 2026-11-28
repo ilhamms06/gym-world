@@ -52,7 +52,7 @@ Antarmuka tetap: `buatAvatar(profil)`, `terapkanTubuh(avatar, lemak, otot)`, `an
 
 ## Performa
 
-- Target per avatar: sekitar 3 sampai 5 ribu segitiga, tidak lebih dari sekitar 25 tulang.
+- Avatar sekarang: sekitar 17 draw call (5 mesh gabungan + garis tepi + 7 mesh wajah). Warna datang dari palet per avatar (atribut `slot` + uniform), jadi geometri gabungan dibagi semua avatar. Target per avatar: sekitar 3 sampai 5 ribu segitiga, tidak lebih dari sekitar 25 tulang kalau nanti pakai glTF.
 - Cache geometri per ukuran, instancing untuk alat kembar, gabungkan geometri statis, kurangi lampu titik.
 - Outline cangkang terbalik menggandakan draw call; untuk model bertulang pertimbangkan outline di shader.
 - Avatar pemain jauh boleh memakai detail dan outline lebih rendah.

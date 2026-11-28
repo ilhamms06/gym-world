@@ -9,7 +9,8 @@
  */
 import * as THREE from 'three';
 import type { GayaRambut, Profil } from '../sim/profil';
-import { bahan, tekstur } from './bahan';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { gradien, tekstur } from './bahan';
 
 export type Pose = 'diam' | 'jalan' | 'lari' | 'angkat' | 'tarik' | 'kayuh';
 export type Ekspresi = 'senyum' | 'usaha' | 'kaget' | 'netral';
@@ -236,6 +237,94 @@ const matPipi = new THREE.MeshBasicMaterial({ color: 0xff7f8a, transparent: true
 const matMata = new THREE.MeshBasicMaterial({ color: 0x20172a });
 const matKilau = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
+/* ---------- penggabungan mesh ---------- */
+/** Slot warna di atribut `slot`: warna sebenarnya datang dari palet per avatar, jadi geometri tetap bisa dibagi. */
+const SLOT = { kulit: 0, baju: 1, celana: 2, sepatu: 3, rambut: 4 } as const;
+interface Potong { g: THREE.BufferGeometry; slot: number; m?: THREE.Matrix4 }
+
+/** Gabungkan banyak bagian jadi satu geometri (satu draw call). Transformasi dipanggang; morph dari bagian tanpa morph diisi nol. */
+function rakit(bagian: Potong[]): THREE.BufferGeometry {
+  const adaMorf = bagian.some((b) => b.g.morphAttributes.position);
+  const daftar = bagian.map((b) => {
+    const c = b.g.clone();
+    c.deleteAttribute('uv');
+    if (b.m) c.applyMatrix4(b.m);
+    const n = (c.getAttribute('position') as THREE.BufferAttribute).count;
+    c.setAttribute('slot', new THREE.BufferAttribute(new Float32Array(n).fill(b.slot), 1));
+    if (adaMorf) {
+      if (!c.morphAttributes.position) c.morphAttributes.position = [new THREE.BufferAttribute(new Float32Array(n * 3), 3), new THREE.BufferAttribute(new Float32Array(n * 3), 3)];
+      c.morphTargetsRelative = true;
+    }
+    return c;
+  });
+  const hasil = mergeGeometries(daftar, false) as THREE.BufferGeometry;
+  if (adaMorf) hasil.morphTargetsRelative = true;
+  return hasil;
+}
+
+const gabungan = new Map<string, THREE.BufferGeometry>();
+function ambilGabungan(kunci: string, buat: () => Potong[]): THREE.BufferGeometry {
+  let g = gabungan.get(kunci);
+  if (!g) { g = rakit(buat()); gabungan.set(kunci, g); }
+  return g;
+}
+const geser = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
+const TINGGI_KEPALA = 1.86;
+const dariKepala = (pos: THREE.Vector3, q = new THREE.Quaternion(), sk = new THREE.Vector3(1, 1, 1)) =>
+  new THREE.Matrix4().compose(pos, q, sk).premultiply(geser(0, TINGGI_KEPALA, 0));
+
+function geometriBadan(gaya: GayaRambut): THREE.BufferGeometry {
+  return ambilGabungan(`badan-${gaya}`, () => {
+    const g = geo();
+    const p: Potong[] = [
+      { g: g.kaos, slot: SLOT.baju }, { g: g.celanaPinggul, slot: SLOT.celana }, { g: g.leher, slot: SLOT.kulit },
+      { g: g.kepala, slot: SLOT.kulit, m: geser(0, TINGGI_KEPALA, 0) },
+    ];
+    for (const sx of [-1, 1]) {
+      p.push({ g: g.telinga, slot: SLOT.kulit, m: dariKepala(new THREE.Vector3(sx * 0.352, -0.02, -0.005), new THREE.Quaternion(), new THREE.Vector3(0.5, 1, 0.8)) });
+      p.push({ g: g.alis, slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(sx * 0.14, 0.115, 0.31), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, PI / 2 + sx * 0.12))) });
+    }
+    if (gaya !== 'botak') {
+      p.push({ g: geoRambut(`topi${gaya}`, () => TOPI(gaya === 'pendek' ? -0.05 : 0)), slot: SLOT.rambut, m: geser(0, TINGGI_KEPALA, 0) });
+      const up = new THREE.Vector3(0, 1, 0);
+      for (const [i, r] of GAYA_RUMBAI[gaya].entries()) {
+        const t = titikKepala(Math.sin(r.th) * Math.sin(r.ph), Math.cos(r.th), Math.sin(r.th) * Math.cos(r.ph), 0, 0, 1.0);
+        const q = new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(...r.arah).normalize());
+        p.push({ g: geoRambut(`rumbai${gaya}${i}`, () => RUMBAI(r.panjang, r.jari, r.lengkung)), slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(t[0], t[1] + 0.01, t[2] - 0.015), q) });
+      }
+    }
+    return p;
+  });
+}
+const geometriLengan = (sisi: -1 | 1) => ambilGabungan(`lengan${sisi}`, () => {
+  const g = geo();
+  return [
+    { g: g.lengan, slot: SLOT.kulit }, { g: g.lenganPendek, slot: SLOT.baju }, { g: g.tangan, slot: SLOT.kulit },
+    { g: g.jempol, slot: SLOT.kulit, m: geser(-sisi * 0.058, -0.585, 0.035) },
+  ];
+});
+const geometriKaki = () => ambilGabungan('kaki', () => {
+  const g = geo();
+  return [{ g: g.kaki, slot: SLOT.kulit }, { g: g.celanaPendek, slot: SLOT.celana }, { g: g.sepatu, slot: SLOT.sepatu }];
+});
+
+/** Satu bahan toon per avatar; warna dibaca dari palet lewat atribut `slot`. Program shader dibagi semua avatar. */
+function bahanAvatar(pr: Profil): THREE.MeshToonMaterial {
+  const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradien });
+  const palet = [pr.kulit, pr.baju, pr.celana, 0xf5f1e8, pr.rambut].map((c) => new THREE.Color(c));
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.palet = { value: palet };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float slot;\nuniform vec3 palet[5];\nvarying vec3 vTint;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = palet[int(slot + 0.5)];');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;');
+  };
+  m.customProgramCacheKey = () => 'avatar-palet';
+  return m;
+}
+
 /* ---------- perakitan ---------- */
 function sendi(induk: THREE.Object3D, x: number, y: number): THREE.Group {
   const j = new THREE.Group();
@@ -246,65 +335,35 @@ function sendi(induk: THREE.Object3D, x: number, y: number): THREE.Group {
 
 export function buatAvatar(pr: Profil): Avatar {
   const g = geo();
-  const mKulit = bahan(pr.kulit), mBaju = bahan(pr.baju), mCelana = bahan(pr.celana), mSepatu = bahan(0xf5f1e8), mRambut = bahan(pr.rambut);
+  const mAvatar = bahanAvatar(pr);
   const grup = new THREE.Group(), badan = new THREE.Group();
   grup.add(badan);
   const morf: THREE.Mesh[] = [];
-  const tambah = (induk: THREE.Object3D, geometri: THREE.BufferGeometry, m: THREE.Material, bergerak = false): THREE.Mesh => {
-    const mesh = new THREE.Mesh(geometri, m);
+  const pasang = (induk: THREE.Object3D, geometri: THREE.BufferGeometry): void => {
+    const mesh = new THREE.Mesh(geometri, mAvatar);
     mesh.castShadow = true;
     induk.add(mesh);
-    if (bergerak) morf.push(mesh);
-    return mesh;
+    morf.push(mesh);
   };
 
-  tambah(badan, g.kaos, mBaju, true);
-  tambah(badan, g.celanaPinggul, mCelana, true);
-  tambah(badan, g.leher, mKulit, true);
-
+  pasang(badan, geometriBadan(pr.gayaRambut));
   const kakiK = sendi(badan, -0.12, 0.78), kakiR = sendi(badan, 0.12, 0.78);
-  for (const k of [kakiK, kakiR]) {
-    tambah(k, g.kaki, mKulit, true);
-    tambah(k, g.celanaPendek, mCelana, true);
-    tambah(k, g.sepatu, mSepatu, true);
-  }
+  for (const k of [kakiK, kakiR]) pasang(k, geometriKaki());
   const lenganK = sendi(badan, -0.3, 1.34), lenganR = sendi(badan, 0.3, 1.34);
-  for (const [l, sisi] of [[lenganK, -1], [lenganR, 1]] as [THREE.Group, number][]) {
-    tambah(l, g.lengan, mKulit, true);
-    tambah(l, g.lenganPendek, mBaju, true);
-    tambah(l, g.tangan, mKulit, true);
-    const j = tambah(l, g.jempol, mKulit);
-    j.position.set(-sisi * 0.058, -0.585, 0.035); j.userData.tanpaGaris = true;
-  }
+  pasang(lenganK, geometriLengan(-1)); pasang(lenganR, geometriLengan(1));
 
+  // Wajah: bagian yang bergerak sendiri (kedip, ekspresi) atau tidak berlampu, jadi tetap terpisah.
   const kepala = new THREE.Group();
-  kepala.position.set(0, 1.86, 0);
+  kepala.position.set(0, TINGGI_KEPALA, 0);
   badan.add(kepala);
-  tambah(kepala, g.kepala, mKulit, true);
-  for (const sx of [-1, 1]) {
-    const t = tambah(kepala, g.telinga, mKulit);
-    t.position.set(sx * 0.352, -0.02, -0.005); t.scale.set(0.5, 1, 0.8);
-  }
-  if (pr.gayaRambut !== 'botak') {
-    tambah(kepala, geoRambut(`topi${pr.gayaRambut}`, () => TOPI(pr.gayaRambut === 'pendek' ? -0.05 : 0)), mRambut);
-    const up = new THREE.Vector3(0, 1, 0);
-    for (const [i, r] of GAYA_RUMBAI[pr.gayaRambut].entries()) {
-      const h = tambah(kepala, geoRambut(`rumbai${pr.gayaRambut}${i}`, () => RUMBAI(r.panjang, r.jari, r.lengkung)), mRambut);
-      const p = titikKepala(Math.sin(r.th) * Math.sin(r.ph), Math.cos(r.th), Math.sin(r.th) * Math.cos(r.ph), 0, 0, 1.0);
-      h.position.set(p[0], p[1] + 0.01, p[2] - 0.015);
-      h.quaternion.setFromUnitVectors(up, new THREE.Vector3(...r.arah).normalize());
-    }
-  }
-
   const mata: THREE.Mesh[] = [];
   for (const sx of [-1, 1]) {
-    const m = tambah(kepala, g.mata, matMata);
-    m.position.set(sx * 0.135, -0.035, 0.3); m.scale.set(1, 1.4, 0.55); m.castShadow = false; m.userData.sy = 1.4;
-    const kilau = tambah(kepala, g.kilau, matKilau);
-    kilau.position.set(sx * 0.135 + 0.025, 0.02, 0.335); kilau.castShadow = false; kilau.userData.tanpaGaris = true;
-    const alis = tambah(kepala, g.alis, mRambut);
-    alis.position.set(sx * 0.14, 0.115, 0.31); alis.rotation.set(0, 0, PI / 2 + sx * 0.12); alis.castShadow = false; alis.userData.tanpaGaris = true;
-    mata.push(m);
+    const m = new THREE.Mesh(g.mata, matMata);
+    m.position.set(sx * 0.135, -0.035, 0.3); m.scale.set(1, 1.4, 0.55); m.userData.sy = 1.4; m.userData.tanpaGaris = true;
+    kepala.add(m); mata.push(m);
+    const kilau = new THREE.Mesh(g.kilau, matKilau);
+    kilau.position.set(sx * 0.135 + 0.025, 0.02, 0.335); kilau.userData.tanpaGaris = true;
+    kepala.add(kilau);
   }
   const pipi: THREE.Mesh[] = [];
   for (const sx of [-1, 1]) {
@@ -316,7 +375,6 @@ export function buatAvatar(pr: Profil): Avatar {
   mulut.position.set(0, -0.155, 0.29); mulut.userData.tanpaGaris = true;
   kepala.add(mulut);
 
-  grup.traverse((o) => { o.castShadow = o.castShadow && !(o as THREE.Mesh).userData.tanpaGaris; });
   return { grup, badan, kepala, kakiK, kakiR, lenganK, lenganR, fase: 0, mata, kedipT: 2, morf, mulut, pipi, ekspresi: 'senyum' };
 }
 

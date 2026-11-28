@@ -12,7 +12,7 @@ function halus(g: THREE.BufferGeometry): THREE.BufferGeometry {
   let h = geoHalus.get(g.uuid);
   if (!h) {
     const c = g.clone();
-    c.deleteAttribute('uv'); c.deleteAttribute('normal');
+    c.deleteAttribute('uv'); c.deleteAttribute('normal'); c.deleteAttribute('slot');
     h = mergeVertices(c, 1e-4);
     h.computeVertexNormals();
     geoHalus.set(g.uuid, h);
