@@ -1,4 +1,4 @@
-# Dokumentasi FTL World
+# Dokumentasi Gym World
 
 Dokumen ini lahir dari diskusi perencanaan MVP. Baca berurutan kalau baru bergabung.
 

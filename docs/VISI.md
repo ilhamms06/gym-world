@@ -2,7 +2,7 @@
 
 ## Tujuan
 
-FTL World adalah gym virtual bergaya dunia terbuka. Orang berlatih di tempat yang sudah mereka kenal: desain tiap club nantinya disesuaikan dengan club FTL yang nyata. Mereka bertemu dan berinteraksi dengan pengguna lain sewajarnya, seperti di gym sungguhan.
+Gym World adalah gym virtual bergaya dunia terbuka. Orang berlatih di tempat yang sudah mereka kenal: desain tiap club nantinya disesuaikan dengan club FTL yang nyata. Mereka bertemu dan berinteraksi dengan pengguna lain sewajarnya, seperti di gym sungguhan.
 
 Inti game adalah **kehadiran bersama di satu tempat yang familiar**. Progres tubuh dan XP mendukung itu; bukan sebaliknya.
 

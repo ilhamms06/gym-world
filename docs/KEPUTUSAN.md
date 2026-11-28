@@ -33,6 +33,7 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 
 ## Riwayat
 
+- 2026-11-28: nama game ditetapkan Gym World (dari pemilik). "FTL" tetap menjadi merek club (FTL Mampang, mural FTL GYM, logo di kaos), bukan nama game. Folder repo masih `ftl-world`.
 - 2026-11-28: Fase 4. Pertanyaan A dijawab sementara dengan nama samaran (pilihan paling ramah privasi dan mudah dilonggarkan); B ditunda karena tidak menghalangi. Login: tautan email tanpa kata sandi plus Google. Supabase dimuat malas.
 - 2026-11-28: keputusan 9 terpenuhi (Fase 3). Dipilih: satu club aktif per muatan halaman, ganti club = muat ulang; mesh statis digabung per bahan.
 - 2026-11-28: keputusan 14 ditambahkan; pertanyaan E (warna merek) dijawab sebagian: nuansa biru dari foto Mampang. Warna logo FTL yang tepat belum diketahui.

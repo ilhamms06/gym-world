@@ -20,7 +20,7 @@ const tampil = (...anak: HTMLElement[]): void => { const a = akar(); a.replaceCh
 export const sembunyiLayar = (): void => { const a = akar(); a.hidden = true; a.replaceChildren(); };
 /** Isi elemen dengan ikon statis buatan sendiri (bukan teks pemain). */
 const setIkon = (e: HTMLElement, nama: NamaIkon, ukuran = 20, akhir = false): void => { e.insertAdjacentHTML(akhir ? 'beforeend' : 'afterbegin', ikon(nama, ukuran)); };
-const logo = () => { const l = h('div', 'logo'); l.append(h('b', '', 'FTL'), h('span', '', 'WORLD')); return l; };
+const logo = () => { const l = h('div', 'logo'); l.append(h('b', '', 'GYM'), h('span', '', 'WORLD')); return l; };
 
 /* ---------- daftar ---------- */
 const emailValid = (v: string) => /^\S+@\S+\.\S+$/.test(v);
@@ -95,7 +95,7 @@ export function layarKarakter(awal: Profil, opsi: {
   const ubah = (f: Partial<Profil>) => { Object.assign(pr, f); opsi.onUbah({ ...pr }); isi(); };
 
   const w = h('div', 'wiz');
-  const logoW = h('div', 'wizLogo'); logoW.append('FTL', h('small', '', 'GYM'));
+  const logoW = h('div', 'wizLogo'); logoW.append('GYM', h('small', '', 'WORLD'));
   const judul = h('div', 'wizJudul'); judul.append(h('b', '', 'Buat Karakter'), h('span', '', 'Jadikan avatarmu unik!'));
   const stepEl = h('div', 'langkah');
   const panel = h('div', 'wizPanel'), tabBaris = h('div', 'tabBaris'), isiEl = h('div', 'wizIsi');

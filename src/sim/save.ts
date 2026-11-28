@@ -2,6 +2,7 @@ import { BENTUK_AWAL } from '../data/tubuh';
 import { PROFIL_BAKU, type Akun, type Profil } from './profil';
 import { pemainBaru, VERSI_SIMPANAN, type Pemain } from './state';
 
+// Nama game sekarang Gym World, tetapi kunci tetap 'ftlworld' supaya simpanan pemain yang sudah ada tidak hilang.
 const KUNCI = 'ftlworld';
 
 export interface Simpanan { p: Pemain; profil: Profil | null; akun: Akun | null; club: string | null }
