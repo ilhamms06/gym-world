@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 /** Gradien 4 tingkat: bayangan berundak seperti gambar tangan, bukan halus seperti foto. */
 export const gradien = (() => {
-  const t = new THREE.DataTexture(new Uint8Array([95, 160, 220, 255]), 4, 1, THREE.RedFormat);
+  const t = new THREE.DataTexture(new Uint8Array([125, 175, 218, 250]), 4, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter;
   t.generateMipmaps = false; t.needsUpdate = true;
   return t;

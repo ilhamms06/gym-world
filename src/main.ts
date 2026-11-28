@@ -38,6 +38,11 @@ const P = S.p;
 /** Satu club aktif per muatan halaman; ganti club = simpan lalu muat ulang. */
 const klub = CLUB.find((c) => c.id === S.club) ?? (CLUB[0] as Club);
 const gedung = klub.denah.gedung;
+// Tulisan di kanvas (papan, mural) memakai huruf web; tunggu sebentar agar tidak jatuh ke huruf cadangan.
+await Promise.race([
+  Promise.all(['italic 800 48px "Barlow Condensed"', '800 48px "Plus Jakarta Sans"', '400 48px Bangers'].map((f) => document.fonts.load(f))),
+  new Promise((r) => setTimeout(r, 2000)),
+]).catch(() => undefined);
 const dunia = buatDunia(klub);
 let profilAktif: Profil = S.profil ?? PROFIL_BAKU;
 
@@ -286,6 +291,7 @@ function setMode(m: Mode): void {
   mode = m; pakai = null; snapKam = true;
   document.body.dataset.mode = m;
   avatar.grup.visible = m !== 'daftar';
+  dunia.latarGanti.visible = m === 'karakter';
   geserPandang();
   if (m === 'daftar') {
     taruh(klubTerpilih()); kam.yaw = 0.4; kam.pitch = 0.35;
@@ -296,7 +302,7 @@ function setMode(m: Mode): void {
       onGoogle: masukGoogle,
     });
   } else if (m === 'karakter') {
-    pos.set(0, 0, 14); yawBadan = 0; yawPutar = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = false;
+    pos.set(0, 0, 19); yawBadan = 0; yawPutar = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = false;
     layarKarakter(profilAktif, {
       onUbah: gantiAvatar,
       onPutar(arah) { yawPutar += arah * Math.PI / 4; },

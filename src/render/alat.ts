@@ -35,7 +35,7 @@ function bench(g: THREE.Group): void {
 
 function rak(g: THREE.Group): void {
   kotak(g, 0.5, 1.0, 1.9, GELAP());
-  const warna = [PALET.biru, PALET.biruMuda, PALET.putih, PALET.jingga, PALET.biruTua, PALET.arang];
+  const warna = [PALET.jingga, PALET.biru, PALET.hitam, PALET.jingga, PALET.biru, PALET.arang];
   for (let n = 0; n < 2; n++) {
     kotak(g, 0.55, 0.05, 1.95, LOGAM(), 0.02, 0.45 + n * 0.5, 0);
     for (let i = 0; i < 6; i++) {

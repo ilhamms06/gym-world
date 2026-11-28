@@ -36,9 +36,9 @@
    "z": 8,
    "w": 30,
    "d": 8,
-   "a": "#C9D8F8",
-   "b": "#B3C6F0",
-   "garis": "#8FA8DC",
+   "a": "#B9CBF2",
+   "b": "#A6BBEA",
+   "garis": "#8197D0",
    "petak": 1.5
   },
   {
@@ -96,12 +96,103 @@
    "warna": "biru"
   },
   {
-   "jenis": "lintasan",
+   "jenis": "zona",
    "lantai": 1,
-   "x": 7.5,
-   "z": 2.5,
-   "w": 3.2,
-   "d": 9
+   "x": -6,
+   "z": 0,
+   "w": 14,
+   "d": 9,
+   "warna": "jingga"
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 0,
+   "x": 4,
+   "z": 9,
+   "w": 2.2,
+   "d": 4.6,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 0,
+   "x": 9,
+   "z": 8,
+   "w": 2.2,
+   "d": 4.6,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 0,
+   "x": -3,
+   "z": 8.5,
+   "w": 2.2,
+   "d": 4.6,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 0,
+   "x": 0,
+   "z": -8,
+   "w": 2.4,
+   "d": 5.0,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 0,
+   "x": 5,
+   "z": -3,
+   "w": 2.4,
+   "d": 5.0,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 0,
+   "x": 10,
+   "z": -8,
+   "w": 2.4,
+   "d": 5.0,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 1,
+   "x": -9,
+   "z": 5,
+   "w": 2.4,
+   "d": 5.0,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 1,
+   "x": -2,
+   "z": -8,
+   "w": 2.4,
+   "d": 5.0,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 1,
+   "x": 8,
+   "z": -1,
+   "w": 2.4,
+   "d": 5.0,
+   "rot": 0.5
+  },
+  {
+   "jenis": "cahaya",
+   "lantai": 1,
+   "x": 11,
+   "z": 4,
+   "w": 2.4,
+   "d": 5.0,
+   "rot": 0.5
   }
  ],
  "dinding": [
@@ -306,6 +397,11 @@
    "w": 12,
    "h": 2.2,
    "y": 1.6
+  },
+  {
+   "jenis": "dispenser",
+   "x": 13.8,
+   "z": 8.2
   }
  ],
  "alat": [
@@ -529,6 +625,54 @@
    "rotY": 1.5707963267948966,
    "w": 11,
    "h": 0.62
+  },
+  {
+   "teks": "FTL GYM",
+   "gaya": "mural",
+   "x": 2,
+   "y": 2.3,
+   "z": -11.74,
+   "w": 6,
+   "h": 2.4
+  },
+  {
+   "teks": "STRONGER\nTOGETHER",
+   "gaya": "poster",
+   "x": 9.5,
+   "y": 2.2,
+   "z": -11.74,
+   "w": 1.8,
+   "h": 2.5
+  },
+  {
+   "teks": "STRONGER\nEVERYDAY",
+   "gaya": "poster",
+   "x": 14.76,
+   "y": 2.2,
+   "z": 7.5,
+   "rotY": -1.5707963267948966,
+   "w": 1.8,
+   "h": 2.5
+  },
+  {
+   "teks": "FTL GYM",
+   "gaya": "mural",
+   "lantai": 1,
+   "x": -10.5,
+   "y": 2.0,
+   "z": -11.74,
+   "w": 4,
+   "h": 2.0
+  },
+  {
+   "teks": "STRONGER\nEVERYDAY",
+   "gaya": "poster",
+   "lantai": 1,
+   "x": 11,
+   "y": 2.0,
+   "z": -11.74,
+   "w": 1.6,
+   "h": 2.2
   }
  ],
  "lampu": [

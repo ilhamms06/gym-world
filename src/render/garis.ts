@@ -40,7 +40,8 @@ export function tebalGaris(g: THREE.BufferGeometry, skala = 1): number {
   g.computeBoundingBox();
   const s = new THREE.Vector3();
   (g.boundingBox as THREE.Box3).getSize(s);
-  const tebal = Math.min(0.1, 0.028 + 0.004 * Math.max(s.x, s.y, s.z)) * skala;
+  // Garis tipis seperti di gambar acuan: 75% dari tebal dasar.
+  const tebal = Math.min(0.1, 0.028 + 0.004 * Math.max(s.x, s.y, s.z)) * skala * 0.75;
   return Math.round(tebal * 100) / 100 || 0.02;
 }
 
@@ -61,7 +62,7 @@ function bahanGarisAtribut(warna: number): THREE.MeshBasicMaterial {
 const DATAR = new Set(['PlaneGeometry', 'CircleGeometry', 'RingGeometry']);
 
 /** Pasang garis tepi ke semua mesh di bawah `akar`. Tebal otomatis mengikuti ukuran bagian. */
-export function garis(akar: THREE.Object3D, warna = 0x1b1233, skala = 1): void {
+export function garis(akar: THREE.Object3D, warna = 0x1b2352, skala = 1): void {
   const daftar: THREE.Mesh[] = [];
   akar.traverse((o) => {
     const m = o as THREE.Mesh;

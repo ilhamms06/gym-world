@@ -10,6 +10,7 @@ import { langit } from './bahan';
 import { buatGedung, type Gedung3D } from './denah';
 import type { Tabrak } from '../sim/tabrak';
 import { gabungStatis } from './gabung';
+import { buatRuangGanti } from './ruangGanti';
 import { garis } from './garis';
 
 export type { Tabrak };
@@ -19,6 +20,8 @@ export interface Dunia {
   tabrak: Tabrak[];
   cahaya: THREE.DirectionalLight;
   gedung: Gedung3D;
+  /** latar pembuat karakter; tampil hanya di mode `karakter` */
+  latarGanti: THREE.Group;
   /** pusat.y = tinggi pijakan pemain; masuk = sudah check-in di gate */
   perbarui(t: number, pusat: THREE.Vector3, masuk: boolean, kamera: THREE.Vector3, segera?: boolean): void;
 }
@@ -53,10 +56,12 @@ export function buatDunia(club: Club): Dunia {
   gabungStatis(alatBawah); gabungStatis(alatAtas);
   scene.add(alatBawah, alatAtas);
 
+  const latarGanti = buatRuangGanti(scene);
+
   garis(scene);
 
   return {
-    scene, tabrak, cahaya, gedung,
+    scene, tabrak, cahaya, gedung, latarGanti,
     perbarui(t, pusat, masuk, kamera, segera) {
       cahaya.position.set(pusat.x - 14, 30 + pusat.y, pusat.z + 10);
       cahaya.target.position.copy(pusat);

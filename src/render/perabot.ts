@@ -9,10 +9,25 @@ const kayu = () => bahan(0xb77a42);
 const kayuTua = () => bahan(0xc27428);
 
 function tanaman(g: THREE.Group): void {
-  silinder(g, 0.28, 0.5, bahan(0xc2693c), 0, 0.25, 0, 0, 0, 10);
-  for (const [dx, dy, r] of [[0, 0.85, 0.38], [0.18, 1.15, 0.3], [-0.16, 1.2, 0.27]] as const) {
-    const d = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), bahan(PALET.hijau)); d.position.set(dx, dy, 0); d.castShadow = true; g.add(d);
+  silinder(g, 0.3, 0.55, bahan(0xf1f0f6), 0, 0.27, 0, 0, 0, 14);
+  silinder(g, 0.27, 0.04, bahan(0x5a4538), 0, 0.55, 0, 0, 0, 14);
+  const hijau = [PALET.hijau, 0x2fa85e, 0x58d07f];
+  const daun = new THREE.SphereGeometry(1, 8, 6);
+  // Daun lebar dan lonjong yang mengipas keluar dari pot, seperti tanaman di gambar acuan.
+  for (let i = 0; i < 8; i++) {
+    const pivot = new THREE.Group();
+    pivot.position.y = 0.55; pivot.rotation.y = (i * Math.PI) / 4 + 0.25 * (i % 3); pivot.rotation.x = 0.55 + 0.2 * (i % 3);
+    const d = new THREE.Mesh(daun, bahan(hijau[i % 3] as number));
+    d.scale.set(0.2, 0.55 + 0.08 * (i % 2), 0.05); d.position.y = 0.52; d.castShadow = true;
+    pivot.add(d); g.add(pivot);
   }
+}
+
+function dispenser(g: THREE.Group): void {
+  kotak(g, 0.42, 0.98, 0.4, bahan(0xf3f6ff), 0, 0, 0);
+  kotak(g, 0.3, 0.2, 0.05, bahan(PALET.biruMuda), 0, 0.62, 0.21);
+  silinder(g, 0.17, 0.4, bahan(0x9dd8ff), 0, 1.18, 0, 0, 0, 14);
+  silinder(g, 0.08, 0.06, bahan(PALET.biru), 0, 1.41, 0, 0, 0, 10);
 }
 
 function bangkuLobi(g: THREE.Group): void {
@@ -83,7 +98,7 @@ function cermin(g: THREE.Group, p: DefPerabot): void {
 }
 
 const PEMBUAT: Record<DefPerabot['jenis'], (g: THREE.Group, p: DefPerabot) => void> = {
-  tanaman, bangkuLobi, mejaFo, sofa, mejaKopi, barJus, tv, lokerBaris, bangkuLoker, bilik, wastafel, cermin,
+  tanaman, bangkuLobi, mejaFo, sofa, mejaKopi, barJus, tv, lokerBaris, bangkuLoker, bilik, wastafel, cermin, dispenser,
 };
 
 /** Bangun satu perabot ke dalam `induk` (grup lantainya). */

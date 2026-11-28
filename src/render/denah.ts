@@ -9,6 +9,7 @@ import { dalamGedung, lantaiDari } from '../sim/lantai';
 import { animasiAvatar, buatAvatar, terapkanTubuh, type Avatar } from './avatar';
 import { bahan, datar, kotak, silinder, tekstur, toon } from './bahan';
 import { gabungStatis, mandiri } from './gabung';
+import { lukisKota, lukisMural, lukisPoster } from './lukisan';
 import { buatPerabot } from './perabot';
 
 export interface Gedung3D {
@@ -57,46 +58,49 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   const lantaiGrup = (l: 0 | 1): THREE.Group => (l === 1 ? atas : akar);
 
   const kaca = new THREE.MeshStandardMaterial({ color: 0xa8d8ff, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide });
-  const putih = bahan(PALET.putih), biru = bahan(PALET.biru), list = bahan(PALET.biruMuda), dinding = bahan(PALET.biruPucat), gelap = bahan(PALET.arang), logam = bahan(PALET.logam);
+  const putih = bahan(PALET.putih), biru = bahan(PALET.biru), pita = bahan(PALET.jingga), list = bahan(PALET.biruMuda), dinding = bahan(PALET.biruPucat), gelap = bahan(PALET.arang), logam = bahan(PALET.logam);
 
   /* ---------- panggung ---------- */
   // Gedung berdiri di atas lempengan; di luarnya hanya langit. Lebih lebar di depan, tempat pemain berdiri saat membuat karakter.
   kotak(scene, HX * 2 + 16, 1.0, HZ * 2 + 24, bahan(0xdcd2f2), 0, -1.0, 6);
   kotak(scene, HX * 2 + 16.3, 0.18, HZ * 2 + 24.3, biru, 0, -0.2, 6);
 
-  // Kaca jendela bercat: tidak tembus pandang, jadi dari dalam tidak ada yang terlihat di luar gedung.
-  const texKaca = tekstur(64, 128, (x) => {
-    const g = x.createLinearGradient(0, 0, 0, 128);
-    g.addColorStop(0, css(PALET.biruPucat)); g.addColorStop(1, '#F4F8FF');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 128);
-    x.fillStyle = css(PALET.biru); x.fillRect(10, 0, 26, 128);
-    x.fillStyle = css(PALET.biruTua); x.fillRect(10, 0, 3, 128); x.fillRect(33, 0, 3, 128);
-    x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(16, 0, 5, 128);
-  });
-  texKaca.wrapS = THREE.RepeatWrapping;
-  const jendela = new THREE.MeshBasicMaterial({ map: texKaca });
-  /** Kotak kaca dengan pola bingkai yang berulang tiap ±1,5 m, supaya terbaca sebagai deretan jendela. */
+  // Kaca jendela bercat: gambar kota kartun, tidak tembus pandang, jadi dari dalam tidak ada yang terlihat di luar gedung.
+  const jendela = new THREE.MeshBasicMaterial({ map: lukisKota() });
+  /** Kotak kaca dengan lukisan kota yang berulang tiap ±6 m (tiga jendela). */
   const kaleng = (w: number, h: number, dd: number): THREE.BoxGeometry => {
     const g = new THREE.BoxGeometry(w, h, dd), uv = g.attributes.uv as THREE.BufferAttribute;
-    const n = Math.max(1, Math.round(Math.max(w, dd) / 1.5));
+    const n = Math.max(1, Math.round(Math.max(w, dd) / 6));
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n);
     return g;
   };
 
   /* ---------- permukaan lantai ---------- */
-  const lintasan = tekstur(256, 512, (x) => {
-    x.clearRect(0, 0, 256, 512);
-    x.fillStyle = css(PALET.putih);
-    x.fillRect(0, 0, 10, 512); x.fillRect(246, 0, 10, 512);
-    for (let j = 0; j < 12; j++) { const w = 70 + (j % 3) * 40; x.fillRect(0, 20 + j * 42, w, 9); x.fillRect(256 - w, 32 + j * 42, w, 9); }
+  const texCahaya = tekstur(128, 256, (x) => {
+    // jajar genjang lembut: tepi memudar ke samping dan ke ujung
+    x.clearRect(0, 0, 128, 256);
+    x.save(); x.transform(1, 0, -0.35, 1, 45, 0);
+    const gx = x.createLinearGradient(0, 0, 128, 0);
+    gx.addColorStop(0, 'rgba(255,240,190,0)'); gx.addColorStop(0.25, 'rgba(255,240,190,.9)'); gx.addColorStop(0.75, 'rgba(255,240,190,.9)'); gx.addColorStop(1, 'rgba(255,240,190,0)');
+    x.fillStyle = gx; x.fillRect(0, 20, 110, 216);
+    x.globalCompositeOperation = 'destination-in';
+    const gy = x.createLinearGradient(0, 0, 0, 256);
+    gy.addColorStop(0, 'rgba(0,0,0,0)'); gy.addColorStop(0.2, 'rgba(0,0,0,1)'); gy.addColorStop(0.8, 'rgba(0,0,0,1)'); gy.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gy; x.fillRect(-60, 0, 300, 256);
+    x.restore();
   });
   for (const s of d.permukaan) {
-    const y = s.lantai === 1 ? (s.jenis === 'polos' ? 0.03 : 0.02) : (s.jenis === 'polos' ? 0.08 : 0.06);
+    const y = s.lantai === 1 ? (s.jenis === 'polos' ? 0.03 : 0.025) : (s.jenis === 'polos' ? 0.08 : s.jenis === 'ubin' ? 0.06 : 0.1);
     if (s.jenis === 'ubin') lantaiGrup(s.lantai).add(datar(s.w, s.d, toon({ map: ubin(s.w, s.d, css(s.a), css(s.b), css(s.garis), s.petak) }), s.x, y, s.z));
     else if (s.jenis === 'polos') lantaiGrup(s.lantai).add(datar(s.w, s.d, bahan(s.warna), s.x, y, s.z));
-    else {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.d), new THREE.MeshBasicMaterial({ map: lintasan, transparent: true, opacity: 0.9, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 2; m.position.set(s.x, y, s.z);
+    else if (s.jenis === 'zona') {
+      const tex = tekstur(256, Math.max(64, Math.round(256 * s.d / s.w)), (x) => {
+        x.strokeStyle = css(s.warna); x.lineWidth = 7; x.strokeRect(4, 4, x.canvas.width - 8, x.canvas.height - 8);
+      });
+      lantaiGrup(s.lantai).add(datar(s.w, s.d, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }), s.x, y, s.z));
+    } else {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.d), new THREE.MeshBasicMaterial({ map: texCahaya, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }));
+      m.rotation.x = -Math.PI / 2; m.rotation.z = s.rot; m.position.set(s.x, y, s.z);
       lantaiGrup(s.lantai).add(m);
     }
   }
@@ -110,7 +114,7 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
     akar.add(ga); g2.add(gb); gb.position.y = H;
     for (const g of [ga, gb]) {
       kotak(g, w, 1.0, dd, biru, cx, 0, cz);
-      kotak(g, w + 0.04, 0.2, dd + 0.04, list, cx, 1.0, cz);
+      kotak(g, w + 0.04, 0.2, dd + 0.04, pita, cx, 1.0, cz);
       const k = new THREE.Mesh(kaleng(w, H - 1.5, dd), jendela);
       k.position.set(cx, 1.2 + (H - 1.5) / 2, cz); k.userData.tanpaGaris = true; g.add(k);
       kotak(g, w + 0.1, 0.3, dd + 0.1, putih, cx, H - 0.3, cz);
@@ -212,7 +216,8 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   /* ---------- perabot, papan, lampu ---------- */
   for (const p of d.perabot) buatPerabot(lantaiGrup(p.lantai), p);
   for (const p of d.papan) {
-    const tex = p.gaya === 'led' ? papanLed(p.teks, p.w) : papan(p.teks, p.w, p.h, css(p.latar ?? 0x10153a), css(p.tulis ?? 0xffffff), p.px);
+    const tex = p.gaya === 'led' ? papanLed(p.teks, p.w) : p.gaya === 'mural' ? lukisMural(p.teks, p.w, p.h) : p.gaya === 'poster' ? lukisPoster(p.teks, p.w, p.h)
+      : papan(p.teks, p.w, p.h, css(p.latar ?? 0x10153a), css(p.tulis ?? 0xffffff), p.px);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), new THREE.MeshBasicMaterial({ map: tex }));
     m.position.set(p.x, p.y, p.z); m.rotation.y = p.rotY;
     lantaiGrup(p.lantai).add(m);

@@ -44,6 +44,10 @@ Cel-shaded kartun: semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts`
 
 Lihat `docs/RENCANA.md`. Singkatnya: dunia interior saja, gaya membulat, denah berbasis data, avatar chibi, backend, multiplayer, interaksi sosial, NPC PT dan MANAGER, desain menu baru. Suara dan mode manajemen gym sengaja ditunda.
 
+## Tampilan dan UI
+
+Acuan visual ada di `docs/referensi/` (HUD, pilih club, buat karakter). Gaya UI di `src/style.css` (token `--tinta`, `--biru`, `--jingga`; judul Barlow Condensed miring). Ikon SVG buatan sendiri di `ui/ikon.ts` (`[data-ikon]` di HTML diisi `pasangIkon()`). Potret kepala (HUD, dialog, thumbnail pilihan rambut) dirender dari model 3D oleh `render/potret3d.ts` dengan renderer kecil sendiri. Gambar kanvas (jendela kota, mural, poster) di `render/lukisan.ts`; latar pembuat karakter di `render/ruangGanti.ts` (hanya tampil di mode `karakter`). Wizard karakter dan pilih club ada di `ui/layar.ts`; pratinjau club diambil dari adegan sendiri (`ambilPratinjau` di `main.ts`).
+
 ## Akun online (Supabase)
 
 Migrasi di `supabase/migrations/`; panduan di `docs/SUPABASE.md`. Klien memegang hanya anon key; keamanan ada di RLS (diuji di `test/rls.test.ts` dengan PGlite). Jangan menambah tabel tanpa RLS dan uji.

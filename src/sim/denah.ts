@@ -28,7 +28,10 @@ const Tangga = z.object({ x0: Angka, x1: Angka, z0: Angka, z1: Angka });
 const Permukaan = z.discriminatedUnion('jenis', [
   z.object({ jenis: z.literal('ubin'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, a: Warna, b: Warna, garis: Warna, petak: Positif }),
   z.object({ jenis: z.literal('polos'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, warna: Warna }),
-  z.object({ jenis: z.literal('lintasan'), lantai: Lantai.default(1), x: Angka, z: Angka, w: Positif, d: Positif }),
+  /** garis persegi panjang berwarna di lantai (batas zona latihan) */
+  z.object({ jenis: z.literal('zona'), lantai: Lantai.default(1), x: Angka, z: Angka, w: Positif, d: Positif, warna: Warna }),
+  /** bercak sinar matahari dari jendela; `rot` memiringkannya */
+  z.object({ jenis: z.literal('cahaya'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, rot: Angka.default(0) }),
 ]);
 
 const Dinding = z.object({
@@ -46,7 +49,7 @@ const Perabot = z.object({
 });
 
 const Papan = z.object({
-  teks: z.string(), gaya: z.enum(['spanduk', 'tanda', 'led']), lantai: Lantai.default(0),
+  teks: z.string(), gaya: z.enum(['spanduk', 'tanda', 'led', 'mural', 'poster']), lantai: Lantai.default(0),
   x: Angka, y: Angka, z: Angka, rotY: Angka.default(0), w: Positif, h: Positif,
   latar: Warna.optional(), tulis: Warna.optional(), px: Positif.default(48),
 });
