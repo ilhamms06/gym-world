@@ -31,7 +31,26 @@ Aturan: teks Tinta di atas semua warna aksen; putih hanya di atas Tinta atau Ang
 
 Interior gym: lantai kayu hangat `#E8C9A0`, ubin mint pucat `#CFEFE6`, dinding krem atau persik, badan alat memakai warna aksen dengan abu gelap, tanpa hitam murni. Latar jendela gradasi `#BFE6FF` ke `#FFE9C7`.
 
-Palet ini belum dipasang di kode; sekarang masih palet lama (`--gelap`, `--emas`) di `src/style.css`. Warna merek FTL yang wajib masuk belum diketahui (keputusan E).
+Palet UI ini belum dipasang di kode; menu dan HUD masih memakai palet lama (`--gelap`, `--emas`) di `src/style.css`. Warna merek FTL yang wajib masuk belum diketahui (keputusan E).
+
+## Palet interior (dunia 3D)
+
+Acuannya foto lantai atas FTL Mampang (diberikan pemilik, 2026-11-28): dinding biru royal, rangka alat arang, lantai karet gelap bergaris putih, panel cahaya lavender, aksen jingga di pegangan, kaca jendela dengan garis vertikal biru, papan LED bertitik. Warnanya ada di `src/data/palet.ts` (`PALET`).
+
+| Peran | Warna | Hex |
+|---|---|---|
+| Biru utama (dinding, jok, kaca) | biru royal | `#2D5BE3` |
+| Biru tua (bayangan, bingkai) | | `#1F3FA8` |
+| Biru muda, biru pucat | | `#9DB8FF`, `#DDE6FF` |
+| Putih dinding dan garis lantai | | `#F2F5FF` |
+| Rangka alat, balok | arang | `#2A2F3D` |
+| Lantai karet | | `#30343F`, `#3A3F4C`, `#1E2129` |
+| Aksen pegangan, roda gila | jingga | `#FF8A2E` |
+| Cahaya lantai 2 | lavender | `#C4BFFF` |
+
+Lobi berubin biru pucat, lounge berubin biru tua dengan sofa jingga dan biru, loker biru dan jingga. Cahaya sejuk (hemisfer `#EAF0FF`), supaya putih tidak terbakar.
+
+Palet UI di atas (krem, mangga, koral, mint, anggur) tetap untuk menu dan HUD dan dikerjakan di Fase 8. Mangga dan jingga dunia sengaja dekat, supaya tombol aksi terasa satu keluarga dengan aksen alat.
 
 ## Huruf
 
@@ -40,7 +59,7 @@ Fredoka untuk judul, Nunito untuk isi. Bangers hanya untuk teks pop seperti "+XP
 ## Bentuk dan grafis
 
 - Cel-shaded kartun tetap: `MeshToonMaterial` dengan gradien 4 tingkat dan outline inverted hull.
-- Benda yang disentuh pemain membulat (`RoundedBoxGeometry`). Dinding dan lantai rata.
+- Benda yang disentuh pemain membulat: `kotak()` di `render/bahan.ts` memakai `RoundedBoxGeometry` (1 segmen, radius sampai 7 cm) dan membagi geometri per ukuran. Balok di atas 8 m (dinding, lantai) tetap tajam.
 - Tidak memakai hitam murni.
 
 ## Avatar: chibi realistis

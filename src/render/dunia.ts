@@ -30,8 +30,8 @@ export function buatDunia(): Dunia {
   scene.background = langit();
   const tabrak: Tabrak[] = [];
 
-  scene.add(new THREE.HemisphereLight(0xfff1e0, 0xc9b8e8, 1.4));
-  const cahaya = new THREE.DirectionalLight(0xfff0d8, 2.1);
+  scene.add(new THREE.HemisphereLight(0xeaf0ff, 0xb8b4e8, 1.1));
+  const cahaya = new THREE.DirectionalLight(0xfff6e8, 1.8);
   cahaya.castShadow = true;
   cahaya.shadow.mapSize.set(2048, 2048);
   const sc = cahaya.shadow.camera;

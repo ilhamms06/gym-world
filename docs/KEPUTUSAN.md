@@ -17,8 +17,9 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 | 9 | Denah club berbasis data (JSON + zod). Struktur bangunan nyata dari glTF bila ada Blender. | Menambah club cukup satu berkas data. |
 | 10 | Avatar chibi realistis, bukan kapsul. Dibuat dari kode dulu, bentuk seadanya. Diganti glTF buatan seniman setelah Blender tersedia. | Pemilik belum punya Blender dan tidak punya gambar acuan. Antarmuka avatar dijaga tetap supaya bisa diganti. |
 | 11 | Tubuh dibentuk lewat morph target `lemak` dan `otot` (0..1). | Cocok dengan model data yang sudah ada dan data jaringan tetap kecil. |
-| 12 | Palet dan huruf mengikuti [DESAIN.md](DESAIN.md). | Dipilih untuk kenyamanan mata; pemilik belum punya palet. |
+| 12 | Palet UI dan huruf mengikuti [DESAIN.md](DESAIN.md). | Dipilih untuk kenyamanan mata; pemilik belum punya palet. |
 | 13 | Rekaman video konten ditunda. | Fokus pengerjaan dulu. |
+| 14 | Interior dunia bernuansa biru mengikuti foto lantai atas FTL Mampang (`PALET`); palet krem, mangga, koral tetap untuk UI. | Pemilik memberi foto acuan dan meminta nuansa biru. Dunia meniru tempat nyata. |
 
 ## Masih terbuka
 
@@ -27,10 +28,11 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 | A | Pengguna tampil dengan nama asli member FTL atau nama samaran? | Fase 4 |
 | B | Apakah akun game terhubung ke akun aplikasi FTL Gym yang nyata (misalnya check-in nyata memberi XP)? | Fase 4 |
 | C | Registrar dan akses DNS domain. | Fase 5 |
-| E | Warna merek FTL yang wajib masuk. | Fase 2 dan A |
+| E | Kode warna merek FTL yang tepat (logo, UI)? Dunia sudah biru dari foto. | Fase 8 |
 | F | Satu tipe tubuh atau pria dan wanita? Rekomendasi: satu tubuh netral dulu. | Fase A |
 
 ## Riwayat
 
+- 2026-11-28: keputusan 14 ditambahkan; pertanyaan E (warna merek) dijawab sebagian: nuansa biru dari foto Mampang. Warna logo FTL yang tepat belum diketahui.
 - 2026-11-28: pertanyaan D dijawab lewat tindakan: `taman` dihapus, `ftl-gym` dihapus sampai ada denah asli; pendekatan dollhouse dipakai (dinding turun ke lantai).
 - 2026-11-28: dokumen dibuat dari diskusi perencanaan MVP.

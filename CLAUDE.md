@@ -31,7 +31,7 @@ Jalankan `npm run build` dan `npm test` sebelum menyatakan pekerjaan selesai.
 
 ## Gaya grafis
 
-Cel-shaded kartun: semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts` (MeshToonMaterial + gradien 4 tingkat), tanpa tone mapping. Garis tepi dibuat `garis()` (`src/render/garis.ts`, inverted hull) yang dipanggil sekali per akar objek setelah selesai dirakit; tandai `userData.tanpaGaris` untuk mengecualikan. Jangan pakai MeshStandardMaterial untuk objek solid. Efek debu di `efek.ts`; teks komik dan HUD ada di `src/ui/hud.ts`.
+Cel-shaded kartun: semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts` (MeshToonMaterial + gradien 4 tingkat), tanpa tone mapping. Garis tepi dibuat `garis()` (`src/render/garis.ts`, inverted hull) yang dipanggil sekali per akar objek setelah selesai dirakit; tandai `userData.tanpaGaris` untuk mengecualikan. Jangan pakai MeshStandardMaterial untuk objek solid. `kotak()` (`render/bahan.ts`) membuat balok bertepi bulat dengan geometri ber-cache; balok di atas 8 m tetap tajam. Warna dunia diambil dari `PALET` (`data/palet.ts`), jangan menulis hex baru di render untuk warna yang sudah ada di sana. Efek debu di `efek.ts`; teks komik dan HUD ada di `src/ui/hud.ts`.
 
 ## Peta folder
 

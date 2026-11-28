@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /** Gradien 4 tingkat: bayangan berundak seperti gambar tangan, bukan halus seperti foto. */
 export const gradien = (() => {
@@ -43,9 +44,25 @@ export function acak(seed: number): () => number {
   };
 }
 
+const geoKotak = new Map<string, THREE.BufferGeometry>();
+/**
+ * Balok dengan tepi membulat kecil. Geometri dibagi per ukuran (satu garis tepi juga ikut dibagi).
+ * Balok arsitektur besar (>8 m) tetap tajam: dinding dan lantai harus rata, dan segitiganya mahal.
+ */
+function geometriKotak(w: number, h: number, d: number): THREE.BufferGeometry {
+  const k = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}`;
+  let g = geoKotak.get(k);
+  if (!g) {
+    const r = Math.min(0.07, Math.min(w, h, d) * 0.35);
+    g = Math.max(w, h, d) > 8 || r < 0.012 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, r);
+    geoKotak.set(k, g);
+  }
+  return g;
+}
+
 /** Balok siap pakai: ditambahkan ke grup dan ikut membuat bayangan. */
 export function kotak(g: THREE.Object3D, w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  const mesh = new THREE.Mesh(geometriKotak(w, h, d), m);
   mesh.position.set(x, y + h / 2, z);
   mesh.castShadow = true; mesh.receiveShadow = true;
   g.add(mesh);
