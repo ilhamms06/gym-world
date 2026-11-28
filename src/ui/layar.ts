@@ -1,8 +1,10 @@
 /** Layar menu di atas dunia 3D: daftar, buat karakter, pilih club. Teks pemain selalu lewat textContent. */
 import { CLUB } from '../data/club';
-import { BAJU, BENTUK, CELANA, GAYA_RAMBUT, KULIT, RAMBUT } from '../data/kustom';
+import { BAJU, BENTUK, CELANA, GAYA_RAMBUT, KULIT, RAMBUT, SEPATU } from '../data/kustom';
 import type { Akun, Profil } from '../sim/profil';
 import { NAMA_VALID } from '../sim/sinkron';
+import { ikon, type NamaIkon } from './ikon';
+import { gambarPotret } from './potret';
 
 const akar = () => document.getElementById('layar') as HTMLElement;
 const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
@@ -15,6 +17,8 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, kelas = '', teks = '')
 }
 const tampil = (...anak: HTMLElement[]): void => { const a = akar(); a.replaceChildren(...anak); a.hidden = false; };
 export const sembunyiLayar = (): void => { const a = akar(); a.hidden = true; a.replaceChildren(); };
+/** Isi elemen dengan ikon statis buatan sendiri (bukan teks pemain). */
+const setIkon = (e: HTMLElement, nama: NamaIkon, ukuran = 20, akhir = false): void => { e.insertAdjacentHTML(akhir ? 'beforeend' : 'afterbegin', ikon(nama, ukuran)); };
 const logo = () => { const l = h('div', 'logo'); l.append(h('b', '', 'FTL'), h('span', '', 'WORLD')); return l; };
 
 /* ---------- daftar ---------- */
@@ -62,84 +66,158 @@ export function layarDaftar(opsi: {
   tampil(logo(), p);
 }
 
-/* ---------- buat karakter ---------- */
-function barisWarna(judul: string, daftar: number[], pilih: number, saat: (n: number) => void): HTMLElement {
-  const w = h('div', 'baris'), r = h('div', 'kotak');
-  w.append(h('label', '', judul), r);
-  for (const c of daftar) {
-    const b = h('button', 'swatch'); b.style.background = css(c); b.setAttribute('aria-label', css(c));
-    if (c === pilih) b.classList.add('on');
-    b.onclick = () => { r.querySelector('.on')?.classList.remove('on'); b.classList.add('on'); saat(c); };
-    r.append(b);
-  }
-  return w;
-}
+/* ---------- buat karakter: wizard 3 langkah ---------- */
+const MASKOT = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="58" r="33" fill="#FFC9A0" stroke="#1B2352" stroke-width="5"/>
+<path d="M17 50Q50 26 83 50L83 60Q50 38 17 60Z" fill="#E8472F" stroke="#1B2352" stroke-width="4.500" stroke-linejoin="round"/>
+<path d="M33 33L36 14 45 27 50 9 55 27 64 14 67 33Z" fill="#FFC83D" stroke="#1B2352" stroke-width="4" stroke-linejoin="round"/>
+<ellipse cx="38" cy="68" rx="4.500" ry="6" fill="#20172A"/><ellipse cx="62" cy="68" rx="4.500" ry="6" fill="#20172A"/>
+<circle cx="40" cy="65" r="1.600" fill="#fff"/><circle cx="64" cy="65" r="1.600" fill="#fff"/>
+<path d="M40 80Q50 90 60 80" fill="none" stroke="#1B2352" stroke-width="4" stroke-linecap="round"/>
+<circle cx="29" cy="76" r="5" fill="#FF7F8A" opacity=".5"/><circle cx="71" cy="76" r="5" fill="#FF7F8A" opacity=".5"/></svg>`;
 
-function barisPilihan<T extends string>(judul: string, daftar: { id: T; label: string }[], pilih: T, saat: (id: T) => void): HTMLElement {
-  const w = h('div', 'baris'), r = h('div', 'kotak');
-  w.append(h('label', '', judul), r);
-  for (const o of daftar) {
-    const b = h('button', 'pil', o.label);
-    if (o.id === pilih) b.classList.add('on');
-    b.onclick = () => { r.querySelector('.on')?.classList.remove('on'); b.classList.add('on'); saat(o.id); };
-    r.append(b);
-  }
-  return w;
-}
+type Tab = 'rambut' | 'baju' | 'celana' | 'sepatu';
+const TAB: { id: Tab; label: string; ikon: NamaIkon }[] = [
+  { id: 'rambut', label: 'Rambut', ikon: 'rambut' }, { id: 'baju', label: 'Baju', ikon: 'baju' },
+  { id: 'celana', label: 'Celana', ikon: 'celana' }, { id: 'sepatu', label: 'Sepatu', ikon: 'sepatu' },
+];
+const SARAN = ['Pilih gaya favoritmu!', 'Latihan akan mengubah tubuhmu: cardio membakar lemak, beban membesarkan otot.', 'Terakhir, beri nama karakter kerenmu!'];
 
-export function layarKarakter(awal: Profil, opsi: { onUbah: (p: Profil) => void; onSelesai: (p: Profil) => void | string | Promise<void | string> }): void {
+export function layarKarakter(awal: Profil, opsi: {
+  onUbah: (p: Profil) => void;
+  onSelesai: (p: Profil) => void | string | Promise<void | string>;
+  onPutar: (arah: -1 | 1) => void;
+}): void {
   const pr: Profil = { ...awal };
-  const ubah = (f: Partial<Profil>) => { Object.assign(pr, f); opsi.onUbah({ ...pr }); };
-  const p = h('div', 'panel samping');
-  p.append(h('h2', '', 'BUAT KARAKTER'));
-  const nama = h('input'); nama.maxLength = 14; nama.placeholder = 'Nama karakter'; nama.value = pr.nama;
-  nama.oninput = () => { pr.nama = nama.value; };
+  let langkah = 1, tab: Tab = 'rambut';
+  const ubah = (f: Partial<Profil>) => { Object.assign(pr, f); opsi.onUbah({ ...pr }); isi(); };
+
+  const w = h('div', 'wiz');
+  const logoW = h('div', 'wizLogo'); logoW.append('FTL', h('small', '', 'GYM'));
+  const judul = h('div', 'wizJudul'); judul.append(h('b', '', 'Buat Karakter'), h('span', '', 'Jadikan avatarmu unik!'));
+  const stepEl = h('div', 'langkah');
+  const panel = h('div', 'wizPanel'), tabBaris = h('div', 'tabBaris'), isiEl = h('div', 'wizIsi');
+  panel.append(tabBaris, isiEl);
+  const maskot = h('div', 'maskot'); maskot.insertAdjacentHTML('afterbegin', MASKOT);
+  const saran = h('p'); maskot.append(saran);
+  const kiri = h('button', 'putar k'), kanan = h('button', 'putar n');
+  setIkon(kiri, 'kiri', 24); setIkon(kanan, 'kanan', 24);
+  kiri.setAttribute('aria-label', 'Putar ke kiri'); kanan.setAttribute('aria-label', 'Putar ke kanan');
+  kiri.onclick = () => opsi.onPutar(-1); kanan.onclick = () => opsi.onPutar(1);
+  const aksi = h('div', 'wizAksi');
+  const balik = h('button', 'tombol sekunder', 'Kembali');
+  const lanjut = h('button', 'tombol');
   const galat = h('p', 'galat');
-  const mulai = h('button', 'tombol', 'LANJUT');
-  mulai.onclick = async () => {
+  aksi.append(balik, lanjut);
+  w.append(logoW, judul, stepEl, panel, kiri, kanan, maskot, aksi);
+
+  const swatch = (daftar: number[], pilih: number, saat: (n: number) => void): HTMLElement => {
+    const r = h('div', 'kotak');
+    for (const c of daftar) {
+      const b = h('button', 'swatch'); b.style.background = css(c); b.setAttribute('aria-label', css(c));
+      if (c === pilih) b.classList.add('on');
+      b.onclick = () => saat(c);
+      r.append(b);
+    }
+    return r;
+  };
+  const baris = (label: string, anak: HTMLElement): HTMLElement => { const e = h('div', 'baris'); e.append(h('label', '', label), anak); return e; };
+
+  function isi(): void {
+    // indikator langkah
+    stepEl.replaceChildren();
+    for (let n = 1; n <= 3; n++) {
+      if (n > 1) stepEl.append(h('i', n <= langkah ? 'on' : ''));
+      stepEl.append(h('b', n === langkah ? 'on' : '', String(n)));
+    }
+    saran.textContent = SARAN[langkah - 1] ?? '';
+    balik.style.display = langkah > 1 ? '' : 'none';
+    lanjut.replaceChildren(langkah === 3 ? 'Mulai' : 'Lanjut'); setIkon(lanjut, 'panah', 22, true);
+
+    // tab
+    tabBaris.replaceChildren();
+    const tabAktif = langkah === 1 ? TAB : [{ id: 'rambut' as Tab, label: langkah === 2 ? 'Tubuh' : 'Nama', ikon: (langkah === 2 ? 'tubuh' : 'nama') as NamaIkon }];
+    for (const t of tabAktif) {
+      const b = h('button', 'tab' + (langkah > 1 || t.id === tab ? ' on' : ''));
+      setIkon(b, t.ikon, 30); b.append(t.label);
+      if (langkah === 1) b.onclick = () => { tab = t.id; isi(); };
+      tabBaris.append(b);
+    }
+
+    isiEl.replaceChildren();
+    if (langkah === 1) {
+      if (tab === 'rambut') {
+        const kisi = h('div', 'kisi');
+        for (const g of GAYA_RAMBUT) {
+          const b = h('button', 'sel' + (pr.gayaRambut === g.id ? ' on' : '')); b.setAttribute('aria-label', g.label);
+          const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+          gambarPotret(cv, { ...pr, gayaRambut: g.id });
+          b.append(cv); b.onclick = () => ubah({ gayaRambut: g.id });
+          kisi.append(b);
+        }
+        isiEl.append(kisi, baris('Warna rambut', swatch(RAMBUT, pr.rambut, (rambut) => ubah({ rambut }))));
+      } else if (tab === 'baju') isiEl.append(baris('Warna baju', swatch(BAJU, pr.baju, (baju) => ubah({ baju }))));
+      else if (tab === 'celana') isiEl.append(baris('Warna celana', swatch(CELANA, pr.celana, (celana) => ubah({ celana }))));
+      else isiEl.append(baris('Warna sepatu', swatch(SEPATU, pr.sepatu, (sepatu) => ubah({ sepatu }))));
+    } else if (langkah === 2) {
+      const r = h('div', 'kotak');
+      for (const o of BENTUK) {
+        const b = h('button', 'pilBentuk' + (pr.bentuk === o.id ? ' on' : ''));
+        setIkon(b, 'tubuh', 34); b.append(o.label);
+        const ikonEl = b.querySelector('svg') as SVGElement;
+        ikonEl.style.transform = `scaleX(${o.id === 'kurus' ? 0.75 : o.id === 'gemuk' ? 1.3 : 1})`;
+        b.onclick = () => ubah({ bentuk: o.id });
+        r.append(b);
+      }
+      isiEl.append(baris('Bentuk awal', r), baris('Warna kulit', swatch(KULIT, pr.kulit, (kulit) => ubah({ kulit }))));
+    } else {
+      const nama = h('input'); nama.maxLength = 20; nama.placeholder = 'Nama karakter'; nama.value = pr.nama; nama.autocomplete = 'off';
+      nama.oninput = () => { pr.nama = nama.value; };
+      isiEl.append(baris('Nama karakter', nama), galat, h('p', 'catatan', 'Nama terlihat oleh pemain lain. 2 sampai 20 karakter: huruf, angka, spasi, titik, garis bawah, atau strip.'));
+    }
+  }
+
+  balik.onclick = () => { langkah -= 1; galat.textContent = ''; isi(); };
+  lanjut.onclick = async () => {
+    if (langkah < 3) { langkah += 1; isi(); return; }
     const n = pr.nama.trim();
     if (!n) { galat.textContent = 'Isi nama dulu.'; return; }
     if (!NAMA_VALID.test(n)) { galat.textContent = 'Nama 2 sampai 20 karakter: huruf, angka, spasi, titik, garis bawah, atau strip.'; return; }
-    galat.textContent = ''; mulai.disabled = true;
+    galat.textContent = ''; lanjut.disabled = true;
     const g = await opsi.onSelesai({ ...pr, nama: n });
-    if (typeof g === 'string') { galat.textContent = g; mulai.disabled = false; }
+    if (typeof g === 'string') { galat.textContent = g; lanjut.disabled = false; }
   };
-  p.append(
-    nama, galat,
-    barisPilihan('Bentuk awal', BENTUK, pr.bentuk, (bentuk) => ubah({ bentuk })),
-    h('p', 'catatan', 'Latihan akan mengubah tubuhmu: cardio membakar lemak, beban membesarkan otot.'),
-    barisPilihan('Rambut', GAYA_RAMBUT, pr.gayaRambut, (gayaRambut) => ubah({ gayaRambut })),
-    barisWarna('Warna rambut', RAMBUT, pr.rambut, (rambut) => ubah({ rambut })),
-    barisWarna('Kulit', KULIT, pr.kulit, (kulit) => ubah({ kulit })),
-    barisWarna('Baju', BAJU, pr.baju, (baju) => ubah({ baju })),
-    barisWarna('Celana', CELANA, pr.celana, (celana) => ubah({ celana })),
-    mulai,
-  );
-  tampil(p, h('div', 'bantu', 'Geser layar untuk memutar karakter'));
+  isi();
+  tampil(w);
 }
 
 /* ---------- pilih club ---------- */
 export function layarClub(opsi: {
   profil: Profil; lv: number; terpilih: string;
+  /** gambar pratinjau (URL data) tiap club; kosong = tanpa foto */
+  pratinjau: Record<string, string>;
   onPilih: (id: string) => void; onMain: (id: string) => void; onKeluar: () => void;
 }): void {
   let id = opsi.terpilih;
   const atas = h('div', 'profilBar');
   const info = h('div', 'info');
-  info.append(h('b', '', opsi.profil.nama), h('span', '', `LV ${opsi.lv}`));
-  const keluar = h('button', 'tautan', 'Keluar'); keluar.onclick = opsi.onKeluar;
+  const foto = document.createElement('canvas'); foto.width = foto.height = 96; gambarPotret(foto, opsi.profil);
+  info.append(foto, h('b', '', opsi.profil.nama), h('span', '', `LV ${opsi.lv}`));
+  const keluar = h('button', 'tautan', 'Keluar'); setIkon(keluar, 'keluar', 18); keluar.onclick = opsi.onKeluar;
   atas.append(info, keluar);
 
   const p = h('div', 'panel samping club');
-  p.append(h('h2', '', 'PILIH CLUB'));
+  p.append(h('h2', '', 'Pilih Club'));
   const main = h('button', 'tombol');
   const nama = () => CLUB.find((c) => c.id === id)?.nama ?? '';
-  const segar = () => { main.textContent = `MAIN DI ${nama().toUpperCase()}`; };
+  const segar = () => { main.replaceChildren(`Main di ${nama()}`); setIkon(main, 'panah', 22, true); };
   const kartu = new Map<string, HTMLElement>();
   for (const c of CLUB) {
-    const k = h('button', 'kartu'); k.style.setProperty('--w', c.warna);
-    const judul = h('div', 'judul'); judul.append(h('b', '', c.nama), h('span', 'chip', c.tag));
-    k.append(judul, h('p', '', c.deskripsi), h('small', '', `${c.alat.length} alat`));
+    const k = h('button', 'kartu');
+    const gambar = h('div', 'foto'); const url = opsi.pratinjau[c.id]; if (url) gambar.style.backgroundImage = `url(${url})`;
+    const judul = h('div', 'judul'); const chip = h('span', 'chip'); setIkon(chip, 'orang', 13); chip.append(c.tag);
+    judul.append(h('b', '', c.nama), chip);
+    const meta = h('div', 'meta'); setIkon(meta, 'dumbbell', 16); meta.append(`${c.alat.length} alat`);
+    k.append(gambar, judul, meta, h('p', '', c.deskripsi));
     if (c.id === id) k.classList.add('on');
     k.onclick = () => {
       kartu.get(id)?.classList.remove('on'); id = c.id; k.classList.add('on'); segar(); opsi.onPilih(c.id);

@@ -311,7 +311,7 @@ const geometriKaki = () => ambilGabungan('kaki', () => {
 /** Satu bahan toon per avatar; warna dibaca dari palet lewat atribut `slot`. Program shader dibagi semua avatar. */
 function bahanAvatar(pr: Profil): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradien });
-  const palet = [pr.kulit, pr.baju, pr.celana, 0xf5f1e8, pr.rambut].map((c) => new THREE.Color(c));
+  const palet = [pr.kulit, pr.baju, pr.celana, pr.sepatu, pr.rambut].map((c) => new THREE.Color(c));
   m.onBeforeCompile = (sh) => {
     sh.uniforms.palet = { value: palet };
     sh.vertexShader = sh.vertexShader

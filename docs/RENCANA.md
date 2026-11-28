@@ -47,7 +47,8 @@ Emote, gelembung chat berjarak dekat, nama dan level di atas kepala, antre di al
 **[ ] Fase 7: NPC (M)**
 FO sudah ada. Tambah NPC member pengisi (supaya gym tidak kosong), lalu PT dengan misi harian. MANAGER ditunda. Selesai bila gym berpemain satu tetap terasa ramai.
 
-**[ ] Fase 8: Menu dan UX playful (M, paralel)**
+**[~] Fase 8: Menu dan UX playful (M, paralel)**
+Tahap 1 selesai 2026-11-28, mengikuti tiga gambar acuan di `docs/referensi/`: HUD (potret kepala dari model 3D, bar energi dan XP, pil statistik berikon, tombol Inventory dan Settings, gelembung prompt), pilih club (panel berkepala biru, foto pratinjau 3D, tombol jingga berpanah), buat karakter (wizard 3 langkah dengan tab Rambut/Baju/Celana/Sepatu, kisi thumbnail, panah putar, maskot, indikator langkah). Pengaturan memuat Menu club dan Keluar; Inventory masih kosong. Karakter mendapat warna sepatu (`Profil.sepatu`). Sisa: tampilan adegan 3D (cahaya, jendela bergambar, mural, ruang ganti di latar pembuat karakter), variasi avatar (lebih banyak rambut, atasan, bawahan, sepatu), layar masuk bergaya baru, uji di HP.
 Desain ulang alur dan komponen sesuai [DESAIN.md](DESAIN.md). Selesai bila seluruh alur dari daftar sampai latihan memakai gaya baru.
 
 **[ ] Fase 9: Alasan balik (M)**

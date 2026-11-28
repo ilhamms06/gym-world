@@ -15,6 +15,8 @@ import { pilihProgres } from './sim/sinkron';
 import { keluarCloud, kirimTautan, masukGoogle, padaUbahSesi, sesiSaatIni, type Sesi } from './net/akun';
 import { catatLatihan, muatCloud, simpanProfil, simpanProgres } from './net/cloud';
 import { cloudAktif } from './net/supabase';
+import { pasangIkon } from './ui/ikon';
+import { panelInventory, panelSetelan, panelTerbuka } from './ui/panel';
 import { gambarPeta, pasangPeta, pasangPotret, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
 import { pasangMasukan } from './ui/input';
@@ -245,6 +247,36 @@ function kosongkanLokal(): void {
   gantiAvatar(PROFIL_BAKU);
 }
 
+async function keluarAkun(): Promise<void> {
+  if (S.akun?.id) { await keluarCloud(); kosongkanLokal(); } else S.akun = null;
+  simpan(S); setMode('daftar');
+}
+
+/**
+ * Gambar pratinjau club untuk kartu pilihan: lantai atas dilihat dari sudut tinggi. Diambil dari adegan yang sama
+ * (satu kali per club) dengan kamera sementara, lalu semuanya dikembalikan.
+ */
+const pratinjauClubCache: Record<string, string> = {};
+function ambilPratinjau(): Record<string, string> {
+  if (pratinjauClubCache[klub.id]) return pratinjauClubCache;
+  if (kanvas.width === 0 || kanvas.height === 0) return pratinjauClubCache; // jendela belum punya ukuran (tab tersembunyi): tanpa foto
+  const H = gedung.tinggiLantai;
+  const kamAsli = kamera.position.clone(), qAsli = kamera.quaternion.clone();
+  avatar.grup.visible = false; kamera.clearViewOffset();
+  kamera.position.set(-12, H + 4.8, 10.5); kamera.lookAt(3, H + 0.6, -3); kamera.updateMatrixWorld();
+  dunia.perbarui(waktu, new THREE.Vector3(0, H, 6), false, kamera.position, true);
+  renderer.render(dunia.scene, kamera);
+  const W = kanvas.width, T = kanvas.height, sw = Math.min(W, T * 1.5), sh = sw / 1.5;
+  const cv = document.createElement('canvas'); cv.width = 360; cv.height = 240;
+  (cv.getContext('2d') as CanvasRenderingContext2D).drawImage(kanvas, (W - sw) / 2, (T - sh) / 2, sw, sh, 0, 0, 360, 240);
+  pratinjauClubCache[klub.id] = cv.toDataURL('image/jpeg', 0.85);
+  kamera.position.copy(kamAsli); kamera.quaternion.copy(qAsli);
+  avatar.grup.visible = mode !== 'daftar'; geserPandang();
+  return pratinjauClubCache;
+}
+
+let yawPutar = 0;
+
 /* ---------- layar dan mode ---------- */
 let terpilih = klub.id;
 const klubTerpilih = (): Club => CLUB.find((c) => c.id === terpilih) ?? (CLUB[0] as Club);
@@ -264,9 +296,10 @@ function setMode(m: Mode): void {
       onGoogle: masukGoogle,
     });
   } else if (m === 'karakter') {
-    pos.set(0, 0, 14); yawBadan = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = false;
+    pos.set(0, 0, 14); yawBadan = 0; yawPutar = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = false;
     layarKarakter(profilAktif, {
       onUbah: gantiAvatar,
+      onPutar(arah) { yawPutar += arah * Math.PI / 4; },
       async onSelesai(pr) {
         if (S.akun?.id) {
           const g = await simpanProfil(S.akun.id, pr);
@@ -284,14 +317,11 @@ function setMode(m: Mode): void {
     void dorongCloud();
     taruh(klubTerpilih()); kam.yaw = 0; kam.pitch = 0.3;
     layarClub({
-      profil: profilAktif, lv: P.lv, terpilih,
+      profil: profilAktif, lv: P.lv, terpilih, pratinjau: ambilPratinjau(),
       // Dunia dibangun untuk satu club; club lain berarti simpan pilihan lalu muat ulang.
       onPilih(id) { terpilih = id; if (id !== klub.id) { S.club = id; simpan(S); location.reload(); } },
       onMain() { setMode('main'); },
-      async onKeluar() {
-        if (S.akun?.id) { await keluarCloud(); kosongkanLokal(); } else S.akun = null;
-        simpan(S); setMode('daftar');
-      },
+      onKeluar() { void keluarAkun(); },
     });
   } else {
     sembunyiLayar();
@@ -303,7 +333,11 @@ function setMode(m: Mode): void {
   }
 }
 (document.getElementById('dialog') as HTMLElement).addEventListener('pointerdown', (e) => { e.preventDefault(); lanjutDialog(); });
-(document.getElementById('tombolMenu') as HTMLElement).addEventListener('click', () => { if (mode === 'main') setMode('club'); });
+(document.getElementById('tombolInventory') as HTMLElement).addEventListener('click', () => { if (mode === 'main') panelInventory(); });
+(document.getElementById('tombolSetelan') as HTMLElement).addEventListener('click', () => {
+  if (mode === 'main') panelSetelan({ masuk: !!S.akun?.id, onMenuClub: () => setMode('club'), onKeluar: () => void keluarAkun() });
+});
+pasangIkon();
 
 /* ---------- loop ---------- */
 const sudut = (a: number, b: number, k: number) => {
@@ -335,7 +369,7 @@ function loop(now: number): void {
       if (pakai.t >= pakai.alat.durasi) { const a = pakai.alat; pakai = null; selesaiLatihan(a); }
     }
   }
-  const beku = dialogAktif() || pindaiAktif();
+  const beku = dialogAktif() || pindaiAktif() || panelTerbuka();
   if (mode === 'main' && !pakai && !beku) {
     if (mag > 0.05) {
       const laju = masukan.lari ? 6.8 : 3.9;
@@ -364,6 +398,7 @@ function loop(now: number): void {
   avatar.grup.position.set(pos.x, pos.y + tinggi, pos.z);
   avatar.grup.rotation.y = yawBadan;
   animasiAvatar(avatar, dt, kec, pose, waktu);
+  if (mode === 'karakter') yawBadan = sudut(yawBadan, yawPutar, Math.min(1, dt * 8));
   const sasaran = mode === 'karakter' ? bentukAwal(profilAktif.bentuk) : P;
   const kb = 1 - Math.exp(-dt * (mode === 'karakter' ? 5 : 2));
   tampilTubuh.lemak += (sasaran.lemak - tampilTubuh.lemak) * kb;

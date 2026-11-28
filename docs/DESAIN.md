@@ -52,7 +52,7 @@ Palet UI di atas (krem, mangga, koral, mint, anggur) tetap untuk menu dan HUD da
 
 ## Huruf
 
-Fredoka untuk judul, Nunito untuk isi. Bangers hanya untuk teks pop seperti "+XP!". Sekarang masih Bangers dan Barlow Condensed miring.
+Berubah mengikuti gambar acuan (2026-11-28): judul, tombol, dan label memakai Barlow Condensed 800 miring huruf besar; isi memakai Plus Jakarta Sans; Bangers hanya untuk logo dan teks pop seperti "+XP!". Fredoka dan Nunito dari rencana awal tidak dipakai.
 
 ## Bentuk dan grafis
 

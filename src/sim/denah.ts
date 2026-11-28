@@ -20,7 +20,7 @@ const Titik = z.object({ x: Angka, z: Angka });
 
 const Profil = z.object({
   nama: z.string(), kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak']),
-  baju: Warna, celana: Warna, bentuk: z.enum(['kurus', 'normal', 'gemuk']),
+  baju: Warna, celana: Warna, sepatu: Warna.prefault('#F5F1E8'), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
 });
 
 const Tangga = z.object({ x0: Angka, x1: Angka, z0: Angka, z1: Angka });

@@ -1,5 +1,5 @@
 import { BENTUK_AWAL } from '../data/tubuh';
-import type { Akun, Profil } from './profil';
+import { PROFIL_BAKU, type Akun, type Profil } from './profil';
 import { pemainBaru, VERSI_SIMPANAN, type Pemain } from './state';
 
 const KUNCI = 'ftlworld';
@@ -27,6 +27,6 @@ export function muat(): Simpanan {
     if (!mentah) return kosong();
     const b = migrasi(JSON.parse(mentah) as Bungkus);
     if (b.versi !== VERSI_SIMPANAN) return kosong();
-    return { p: { ...pemainBaru(), ...b.p }, profil: b.profil ?? null, akun: b.akun ?? null, club: b.club ?? null };
+    return { p: { ...pemainBaru(), ...b.p }, profil: b.profil ? { ...PROFIL_BAKU, ...b.profil } : null, akun: b.akun ?? null, club: b.club ?? null };
   } catch { return kosong(); }
 }

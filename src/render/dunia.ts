@@ -20,7 +20,7 @@ export interface Dunia {
   cahaya: THREE.DirectionalLight;
   gedung: Gedung3D;
   /** pusat.y = tinggi pijakan pemain; masuk = sudah check-in di gate */
-  perbarui(t: number, pusat: THREE.Vector3, masuk: boolean, kamera: THREE.Vector3): void;
+  perbarui(t: number, pusat: THREE.Vector3, masuk: boolean, kamera: THREE.Vector3, segera?: boolean): void;
 }
 
 export function buatDunia(club: Club): Dunia {
@@ -57,10 +57,10 @@ export function buatDunia(club: Club): Dunia {
 
   return {
     scene, tabrak, cahaya, gedung,
-    perbarui(t, pusat, masuk, kamera) {
+    perbarui(t, pusat, masuk, kamera, segera) {
       cahaya.position.set(pusat.x - 14, 30 + pusat.y, pusat.z + 10);
       cahaya.target.position.copy(pusat);
-      gedung.perbarui(t, pusat, masuk, kamera);
+      gedung.perbarui(t, pusat, masuk, kamera, segera);
       alatAtas.visible = gedung.lantai2Terlihat;
     },
   };

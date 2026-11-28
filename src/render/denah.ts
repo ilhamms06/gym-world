@@ -14,7 +14,8 @@ import { buatPerabot } from './perabot';
 export interface Gedung3D {
   interaksi: Interaksi[];
   lantai2Terlihat: boolean;
-  perbarui(t: number, pos: THREE.Vector3, masuk: boolean, kamera: THREE.Vector3): void;
+  /** `segera` = lompati animasi (tembok langsung turun/naik); dipakai saat mengambil gambar pratinjau */
+  perbarui(t: number, pos: THREE.Vector3, masuk: boolean, kamera: THREE.Vector3, segera?: boolean): void;
 }
 
 function papan(teks: string, w: number, h: number, latar: string, tulis: string, px: number): THREE.CanvasTexture {
@@ -240,12 +241,13 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   let tLalu = 0;
   const hasil: Gedung3D = {
     interaksi: interaksiDari(d), lantai2Terlihat: true,
-    perbarui(t, pos, masuk, kamera) {
+    perbarui(t, pos, masuk, kamera, segera = false) {
       const dt = Math.min(0.1, Math.max(0, t - tLalu)); tLalu = t;
       const dalam = dalamGedung(d.gedung, pos.x, pos.z), lv = lantaiDari(d.gedung, pos.y);
       for (const w of tembok) {
         const sembunyi = dalam && ((w.sumbu === 'z' ? kamera.z : kamera.x) - w.nilai) * w.tanda > 0.2;
-        w.k += ((sembunyi ? 0.08 : 1) - w.k) * (1 - Math.exp(-dt * 14));
+        const sasaranK = sembunyi ? 0.08 : 1;
+        w.k = segera ? sasaranK : w.k + (sasaranK - w.k) * (1 - Math.exp(-dt * 14));
         for (const g of w.gs) g.scale.y = w.k;
       }
       hasil.lantai2Terlihat = !(dalam && lv === 0);

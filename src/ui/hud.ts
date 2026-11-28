@@ -11,9 +11,10 @@ export const pasangPotret = (pr: Profil): void => gambarPotret($('potret') as un
 export function perbaruiHud(p: Pemain): void {
   $('enI').style.width = `${(p.energi / ENERGI_MAKS) * 100}%`;
   $('xpI').style.width = `${Math.min(100, (p.xp / xpUntuk(p.lv)) * 100)}%`;
-  $('xpT').textContent = `LV ${p.lv}`;
-  $('stK').textContent = p.kekuatan.toFixed(1);
-  $('stS').textContent = p.stamina.toFixed(1);
+  $('xpT').textContent = `Lv. ${p.lv}`;
+  // Stat disimpan sebagai pecahan (1,0 = awal); ditampilkan x10 supaya terbaca sebagai angka bulat.
+  $('stK').textContent = String(Math.round(p.kekuatan * 10));
+  $('stS').textContent = String(Math.round(p.stamina * 10));
   $('stL').textContent = `${Math.round(p.lemak * 100)}%`;
   $('stO').textContent = `${Math.round(p.otot * 100)}%`;
 }
