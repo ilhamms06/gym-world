@@ -36,8 +36,9 @@ export function buatDunia(club: Club): Dunia {
 
   // Cahaya hangat dari jendela dan langit-langit, dengan isi lembut dari lingkungan ruangan (dipasang di main.ts).
   // Angka dari prototipe pemilik (virtual_gym_3d_prototype.html).
-  scene.add(new THREE.HemisphereLight(0xddeeff, 0x2a2520, 0.65));
-  const cahaya = new THREE.DirectionalLight(0xfff4e0, 1.45);
+  // Nuansa gelap FTL Mampang (2026-11-30): cahaya isi redup kebiruan dan cahaya utama lemah; suasana dibentuk lampu ruangan dan neon.
+  scene.add(new THREE.HemisphereLight(0x8a96d8, 0x140f1c, 0.3));
+  const cahaya = new THREE.DirectionalLight(0xc8d4ff, 0.55);
   cahaya.castShadow = true;
   cahaya.shadow.mapSize.set(2048, 2048);
   const sc = cahaya.shadow.camera;

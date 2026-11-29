@@ -45,7 +45,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Gaya PBR (2026-11-30): kurva film supaya cahaya terang tidak terbakar dan bayangan lembut.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12; // angka cahaya dan renderer dari prototipe pemilik
+renderer.toneMappingExposure = 0.85; // nuansa gelap FTL Mampang: ruangan redup, neon yang menerangi
 
 const kamera = new THREE.PerspectiveCamera(50, 1, 0.1, 320);
 type Mode = 'daftar' | 'karakter' | 'club' | 'main';
@@ -66,7 +66,7 @@ const dunia = buatDunia(klub);
 {
   const pmrem = new THREE.PMREMGenerator(renderer);
   dunia.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  dunia.scene.environmentIntensity = 0.55;
+  dunia.scene.environmentIntensity = 0.28;
   pmrem.dispose();
   if (HP) dunia.cahaya.shadow.mapSize.set(1024, 1024);
 }
@@ -78,8 +78,8 @@ let komposer: EffectComposer | null = null;
 if (!HP) {
   komposer = new EffectComposer(renderer);
   komposer.addPass(new RenderPass(dunia.scene, kamera));
-  // Ambang tinggi: permukaan putih yang tersinari matahari mencapai sekitar 2 sebelum tone mapping; neon dibuat jauh di atasnya.
-  komposer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 2.6));
+  // Ambang 1,6: dengan cahaya redup, permukaan biasa jauh di bawahnya; hanya neon (kecerahan 6x) yang berpendar.
+  komposer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.45, 1.6));
   komposer.addPass(new OutputPass());
 }
 let profilAktif: Profil = S.profil ?? PROFIL_BAKU;

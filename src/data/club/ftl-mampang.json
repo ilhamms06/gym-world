@@ -36,9 +36,9 @@
    "z": 8,
    "w": 30,
    "d": 8,
-   "a": "#D5D8DF",
-   "b": "#CACDD5",
-   "garis": "#B5B9C3",
+   "a": "#5C5E6B",
+   "b": "#535563",
+   "garis": "#44465A",
    "petak": 1.5
   },
   {
@@ -83,60 +83,6 @@
    "w": 7,
    "d": 3,
    "warna": "biru"
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 0,
-   "x": 4,
-   "z": 9,
-   "w": 2.2,
-   "d": 4.6,
-   "rot": 0.5
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 0,
-   "x": 9,
-   "z": 8,
-   "w": 2.2,
-   "d": 4.6,
-   "rot": 0.5
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 0,
-   "x": -3,
-   "z": 8.5,
-   "w": 2.2,
-   "d": 4.6,
-   "rot": 0.5
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 0,
-   "x": 0,
-   "z": -8,
-   "w": 2.4,
-   "d": 5.0,
-   "rot": 0.5
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 0,
-   "x": 5,
-   "z": -3,
-   "w": 2.4,
-   "d": 5.0,
-   "rot": 0.5
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 0,
-   "x": 10,
-   "z": -8,
-   "w": 2.4,
-   "d": 5.0,
-   "rot": 0.5
   },
   {
    "jenis": "polos",
@@ -662,32 +608,32 @@
    "x": 0,
    "z": 8,
    "y": 3.0,
-   "kuat": 22,
-   "warna": "#FFE7C4",
+   "kuat": 14,
+   "warna": "#D98BFF",
    "lantai": 0
   },
   {
    "x": 3,
    "z": -3,
    "y": 3.0,
-   "kuat": 20,
-   "warna": "#FFE7C4",
+   "kuat": 14,
+   "warna": "#D98BFF",
    "lantai": 0
   },
   {
    "x": -5,
    "z": 3,
    "y": 3.0,
-   "kuat": 16,
-   "warna": "#CFE4FF",
+   "kuat": 20,
+   "warna": "#5FB4FF",
    "lantai": 1
   },
   {
    "x": 7,
    "z": -2,
    "y": 3.0,
-   "kuat": 16,
-   "warna": "#CFE4FF",
+   "kuat": 20,
+   "warna": "#5FB4FF",
    "lantai": 1
   }
  ],
@@ -750,7 +696,7 @@
  "plafon": [
   {
    "lantai": 0,
-   "warna": "#ECE8F0",
+   "warna": "#2E2838",
    "cermin": [],
    "sorot": true
   },
@@ -975,9 +921,9 @@
  "gayaDinding": [
   {
    "lantai": 0,
-   "bawah": "#E9E9EF",
-   "pita": "#C9CED8",
-   "atas": "#F2F2F6"
+   "bawah": "#8E8A9C",
+   "pita": "#5A5F70",
+   "atas": "#2E2838"
   },
   {
    "lantai": 1,

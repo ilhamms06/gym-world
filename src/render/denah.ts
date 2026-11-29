@@ -122,7 +122,8 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   kotak(scene, HX * 2 + 16.3, 0.18, HZ * 2 + 24.3, biru, 0, -0.2, 6);
 
   // Kaca jendela bercat: gambar kota kartun, tidak tembus pandang, jadi dari dalam tidak ada yang terlihat di luar gedung.
-  const jendela = new THREE.MeshBasicMaterial({ map: lukisKota() });
+  // Diredupkan: dari dalam gym yang gelap, pemandangan luar tidak boleh lebih terang dari neon.
+  const jendela = new THREE.MeshBasicMaterial({ map: lukisKota(), color: 0x4a5068 });
   /** Kotak kaca dengan lukisan kota yang berulang tiap ±6 m (tiga jendela). */
   const kaleng = (w: number, h: number, dd: number): THREE.BoxGeometry => {
     const g = new THREE.BoxGeometry(w, h, dd), uv = g.attributes.uv as THREE.BufferAttribute;
