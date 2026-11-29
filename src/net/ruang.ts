@@ -28,6 +28,12 @@ export interface OpsiRuang {
   saatEmote: (id: string, kode: EmoteKode) => void;
   /** Server menolak chat kita: 'terlalu cepat', 'terlalu banyak', atau isinya tidak lolos saring. */
   saatChatDitolak: (alasan: string) => void;
+  saatAntre: (alat: string, urutan: number) => void;
+  saatAntreBatal: (alat: string, alasan: string) => void;
+  saatGiliran: (alat: string, detik: number) => void;
+  saatSpot: (m: Extract<PesanServer, { t: 'spot' }>) => void;
+  saatSpotLepas: (alat: string, id: string) => void;
+  saatSpotOk: (m: Extract<PesanServer, { t: 'spotOk' }>) => void;
 }
 
 export interface Ruang {
@@ -35,6 +41,10 @@ export interface Ruang {
   id: string | null;
   /** alat yang sedang dipakai: idAlat -> idPemain */
   klaim: Map<string, string>;
+  /** alat kosong yang dicadangkan untuk pemain pertama di antrean: idAlat -> idPemain */
+  dipesan: Map<string, string>;
+  /** alat yang punya spotter: idAlat -> idPemain */
+  spotter: Map<string, string>;
   kirimPos(p: { x: number; y: number; z: number; yaw: number; pose: Extract<PoseKode, 'diam' | 'jalan' | 'lari'>; lv: number; lemak: number; otot: number }): void;
   minta(alat: string): void;
   /** Latihan tuntas: server memutuskan hadiahnya. */
@@ -43,6 +53,10 @@ export interface Ruang {
   batal(alat: string): void;
   chat(teks: string): void;
   emote(kode: EmoteKode): void;
+  antre(alat: string): void;
+  batalAntre(): void;
+  spot(alat: string): void;
+  lepasSpot(): void;
   tutup(): void;
 }
 
@@ -53,13 +67,17 @@ export function sambungRuang(o: OpsiRuang): Ruang {
   const http = o.wsUrl.replace(/^ws/, 'http');
   let ws: WebSocket | null = null, sengaja = false, percobaan = 0, timer = 0;
   const r: Ruang = {
-    id: null, klaim: new Map(),
+    id: null, klaim: new Map(), dipesan: new Map(), spotter: new Map(),
     kirimPos(p) { kirim({ t: 'pos', ...p }); },
     minta(alat) { kirim({ t: 'pakai', alat }); },
     selesai(alat) { kirim({ t: 'selesai', alat }); },
     batal(alat) { kirim({ t: 'batal', alat }); },
     chat(teks) { kirim({ t: 'chat', teks }); },
     emote(kode) { kirim({ t: 'emote', kode }); },
+    antre(alat) { kirim({ t: 'antre', alat }); },
+    batalAntre() { kirim({ t: 'batalAntre' }); },
+    spot(alat) { kirim({ t: 'spot', alat }); },
+    lepasSpot() { kirim({ t: 'lepasSpot' }); },
     tutup() { sengaja = true; clearTimeout(timer); ws?.close(1000, 'selesai'); ws = null; },
   };
   const kirim = (m: object): void => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
@@ -76,7 +94,7 @@ export function sambungRuang(o: OpsiRuang): Ruang {
       ws = sok;
       sok.onopen = async () => { sok.send(JSON.stringify({ t: 'hello', club: o.club, ...(await o.ambilHello()) })); };
       sok.onmessage = (e) => { try { terima(JSON.parse(String(e.data)) as PesanServer); } catch { /* pesan rusak diabaikan */ } };
-      sok.onclose = () => { if (ws === sok) { ws = null; r.id = null; r.klaim.clear(); putus(); } };
+      sok.onclose = () => { if (ws === sok) { ws = null; r.id = null; r.klaim.clear(); r.dipesan.clear(); r.spotter.clear(); putus(); } };
       sok.onerror = () => { /* onclose menyusul */ };
     } catch { putus(); }
   }
@@ -90,7 +108,7 @@ export function sambungRuang(o: OpsiRuang): Ruang {
 
   function terima(m: PesanServer): void {
     switch (m.t) {
-      case 'masuk': percobaan = 0; r.id = m.id; r.klaim = new Map(Object.entries(m.klaim)); o.saatStatus('online'); o.saatMasuk(m.id, m.pemain, m.saya); break;
+      case 'masuk': percobaan = 0; r.id = m.id; r.klaim = new Map(Object.entries(m.klaim)); r.dipesan.clear(); r.spotter.clear(); o.saatStatus('online'); o.saatMasuk(m.id, m.pemain, m.saya); break;
       case 'datang': o.saatDatang(m.pemain); break;
       case 'pergi': o.saatPergi(m.id); break;
       case 'snap': o.saatSnap(m.p); break;
@@ -102,6 +120,13 @@ export function sambungRuang(o: OpsiRuang): Ruang {
       case 'chat': o.saatChat(m.id, m.teks); break;
       case 'emote': o.saatEmote(m.id, m.kode); break;
       case 'chatDitolak': o.saatChatDitolak(m.alasan); break;
+      case 'antre': o.saatAntre(m.alat, m.urutan); break;
+      case 'antreBatal': o.saatAntreBatal(m.alat, m.alasan); break;
+      case 'giliran': o.saatGiliran(m.alat, m.detik); break;
+      case 'dipesan': if (m.id) r.dipesan.set(m.alat, m.id); else r.dipesan.delete(m.alat); break;
+      case 'spot': r.spotter.set(m.alat, m.id); o.saatSpot(m); break;
+      case 'spotLepas': r.spotter.delete(m.alat); o.saatSpotLepas(m.alat, m.id); break;
+      case 'spotOk': o.saatSpotOk(m); break;
       case 'galat':
         if (KODE_FATAL.has(m.kode)) { fatal = true; o.saatStatus('ditolak', m.pesan); } else o.saatStatus('putus', m.pesan);
         break;

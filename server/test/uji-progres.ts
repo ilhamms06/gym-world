@@ -8,6 +8,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CLUB } from '../../src/data/club';
+import { SOSIAL } from '../../src/data/sosial';
 import { pemainBaru, selesaiPakai, type Pemain } from '../../src/sim/state';
 import { mulaiSupabasePalsu } from './supabase-palsu';
 
@@ -34,7 +35,8 @@ async function siap(port: number): Promise<void> {
 const bersih = () => { for (const a of anak) a.kill('SIGTERM'); palsu.tutup(); };
 process.on('exit', bersih);
 
-const dasar = { SUPABASE_URL: `http://127.0.0.1:${PORT_SB}`, SUPABASE_ANON_KEY: KUNCI_ANON };
+// ORIGIN_DIIZINKAN dikosongkan: wrangler.toml memuat alamat produksi, dan klien Node tidak mengirim header Origin sama sekali.
+const dasar = { SUPABASE_URL: `http://127.0.0.1:${PORT_SB}`, SUPABASE_ANON_KEY: KUNCI_ANON, ORIGIN_DIIZINKAN: '' };
 nyalakan(PORT_RUANG, { ...dasar, SUPABASE_SERVICE_KEY: KUNCI_SERVICE, IZINKAN_TAMU: '0' });
 nyalakan(PORT_PROD, { ...dasar, SUPABASE_SERVICE_KEY: '', IZINKAN_TAMU: '0' });
 await Promise.all([siap(PORT_RUANG), siap(PORT_PROD)]);
@@ -66,13 +68,19 @@ async function keLantai2(c: ReturnType<typeof klien>, x: number, z: number): Pro
   await jalan(c, [6, -10.5], [x, z], H, H);
 }
 
+/** Pesan ke-`n` (mulai 1) yang cocok dengan `f`, menunggu sampai ada sebanyak itu. */
+async function ke(c: ReturnType<typeof klien>, f: (m: Pesan) => boolean, n: number): Promise<Pesan> {
+  await c.tunggu(() => c.pesan.filter(f).length >= n);
+  return c.pesan.filter(f)[n - 1] as Pesan;
+}
+
 const hasil: boolean[] = [];
 const cek = (nama: string, ok: boolean, info = '') => { hasil.push(ok); console.log((ok ? 'LULUS ' : 'GAGAL ') + nama + (info ? ' — ' + info : '')); };
 const bench = (id: string) => CLUB[0]!.alat.find((a) => a.id === id)!;
 const dekat = (a: number, b: number, e = 0.02) => Math.abs(a - b) <= e;
 
-const [U1, U2, U3] = [uuid(1), uuid(2), uuid(3)];
-for (const [i, id] of [U1, U2, U3].entries()) profil.set(id, { nama: `Uji${i + 1}`, penampilan });
+const [U1, U2, U3, U4] = [uuid(1), uuid(2), uuid(3), uuid(4)];
+for (const [i, id] of [U1, U2, U3, U4].entries()) profil.set(id, { nama: `Uji${i + 1}`, penampilan });
 // U2 kehabisan energi; U3 punya riwayat supaya jelas hasilnya ditambahkan, bukan dibuat ulang.
 progres.set(U2, { data: { ...pemainBaru('normal'), energi: 0 }, versi: 2, rev: 4 });
 progres.set(U3, { data: { ...pemainBaru('normal'), lv: 2, sesi: 3 }, versi: 2, rev: 7 });
@@ -123,6 +131,42 @@ try {
   cek('progres tertulis ke database dengan revisi naik', progres.get(U1)?.data.sesi === 1 && progres.get(U1)?.data.xp === ok.saya?.xp && progres.get(U1)?.rev === 1);
   await tidur(300);
   cek('log latihan ditulis server', log.length === 1 && log[0]?.user_id === U1 && log[0]?.jenis === 'bench' && log[0]?.xp === hh.xp);
+
+
+  /* 4. spotter: bonus XP untuk pengangkat dan XP kecil untuk spotter, hanya kalau spotter hadir cukup lama */
+  const sp = klien(PORT_RUANG, 'U4', `t-${U4}`);
+  await sp.hello();
+  await keLantai2(sp, -8, 2);
+  const dur = bench('bench1').durasi * 1000;
+  a.kirim({ t: 'pakai', alat: 'bench1' });
+  await a.tunggu((m) => m.t === 'klaim' && a.pesan.filter((x) => x.t === 'klaim').length === 4);
+  sp.kirim({ t: 'spot', alat: 'bench1' });
+  await sp.tunggu((m) => m.t === 'spot' && m.id === U4);
+  await tidur(dur * 0.8 + 400);
+  a.kirim({ t: 'selesai', alat: 'bench1' });
+  const dibantu = await a.tunggu((m) => m.t === 'selesaiOk' && m.sah === true && m.bonusSpotter === true);
+  const ref = structuredClone(ok.saya as Pemain), hb = selesaiPakai(ref, bench('bench1'), SOSIAL.bonusXpSpotter);
+  cek('spotter hadir: pengangkat dapat bonus XP', dibantu.hasil?.xp === hb.xp && hb.xp > ok.hasil.xp * 0.99, `+${dibantu.hasil?.xp} XP (tanpa spotter akan ${Math.round(hb.xp / (1 + SOSIAL.bonusXpSpotter))})`);
+  const hadiahSp = await sp.tunggu((m) => m.t === 'spotOk' && m.sah === true);
+  const xpSp = Math.max(1, Math.round(bench('bench1').xp * SOSIAL.xpSpotterRasio));
+  cek('spotter dapat XP kecil dan energinya terpakai', hadiahSp.hasil?.xp === xpSp && hadiahSp.saya?.energi <= 100 - SOSIAL.energiSpotter + 0.5 && hadiahSp.saya?.sesi === 0 && dekat(hadiahSp.saya?.kekuatan, 1, 1e-9));
+  await tidur(300); // log ditulis lewat waitUntil, sesudah balasan
+  cek('hadiah spotter tertulis ke database', progres.get(U4)?.data.xp === xpSp && progres.get(U4)?.rev === 1 && log.length === 2 && log.every((l) => l.user_id === U1), `log ${log.length}`);
+
+  // Spotter yang datang di detik terakhir tidak mendapat apa-apa, dan pengangkat tidak mendapat bonus.
+  await tidur(300);
+  const rev4 = progres.get(U4)?.rev;
+  a.kirim({ t: 'pakai', alat: 'bench1' });
+  await a.tunggu((m) => m.t === 'klaim' && a.pesan.filter((x) => x.t === 'klaim').length === 5);
+  await tidur(dur * 0.8 - 100);
+  sp.kirim({ t: 'spot', alat: 'bench1' });
+  await sp.tunggu((m) => m.t === 'spot' && sp.pesan.filter((x) => x.t === 'spot' && x.id === U4).length === 2);
+  await tidur(300);
+  a.kirim({ t: 'selesai', alat: 'bench1' });
+  const tanpaBonus = await ke(a, (m) => m.t === 'selesaiOk', 4);
+  const kosong = await ke(sp, (m) => m.t === 'spotOk', 2);
+  cek('spotter terlambat: tanpa bonus untuk siapa pun', tanpaBonus.sah === true && !tanpaBonus.bonusSpotter && kosong.sah === false && !kosong.hasil && progres.get(U4)?.rev === rev4);
+  sp.tutup();
 
   /* 5. akun terbuka di ruang lain menulis lebih dulu: server menghitung ulang di atasnya */
   c.kirim({ t: 'pakai', alat: 'bench3' });

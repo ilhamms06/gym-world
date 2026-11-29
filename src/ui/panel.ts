@@ -83,3 +83,14 @@ export function panelPemain(daftar: () => PemainDiRuang[], o: OpsiPanelPemain): 
   };
   gambar();
 }
+
+/** Pertanyaan singkat dengan beberapa tombol pilihan, misalnya "Jadi spotter" atau "Antre". */
+export function panelPilihan(judul: string, teks: string, pilihan: { label: string; aksi: () => void; sekunder?: boolean }[]): void {
+  const isi: HTMLElement[] = [el('p', 'catatan', teks)];
+  for (const p of pilihan) {
+    const b = el('button', p.sekunder ? 'tombol sekunder' : 'tombol', p.label);
+    b.onclick = () => { tutupPanel(); p.aksi(); };
+    isi.push(b);
+  }
+  buka(judul, isi);
+}

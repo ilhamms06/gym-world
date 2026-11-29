@@ -23,7 +23,8 @@ import { hapusBlokir, kirimLaporan, muatBlokir, punyaAkun, simpanBlokir } from '
 import { Kerumunan } from './render/kerumunan';
 import { Gelembung } from './render/gelembung';
 import { pasangIkon } from './ui/ikon';
-import { panelInventory, panelPemain, panelSetelan, panelTerbuka } from './ui/panel';
+import { panelInventory, panelPemain, panelPilihan, panelSetelan, panelTerbuka } from './ui/panel';
+import { JENIS_SPOTTER, SOSIAL } from './data/sosial';
 import { pasangSosial, tampilkanSosial } from './ui/sosial';
 import { gambarPeta, pasangPeta, pasangPotret, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
@@ -163,8 +164,18 @@ function terdekat(): Sasaran | null {
     const k = Math.hypot(a.x - pos.x, a.z - pos.z) / JARAK_PAKAI;
     if (k >= skor) continue;
     const pemakai = ruang?.klaim.get(a.id), lain = pemakai !== undefined && pemakai !== ruang?.id;
-    const ok = !lain && bisaPakai(P, a).ok;
-    skor = k; terbaik = { alat: a, label: lain ? `Dipakai ${kerumunan.nama(pemakai) ?? 'pemain lain'}` : ok ? `Pakai ${a.nama}` : 'Energi kurang', ok };
+    const pesan = ruang?.dipesan.get(a.id), dipesanLain = pesan !== undefined && pesan !== ruang?.id;
+    const ok = !lain && !dipesanLain && bisaPakai(P, a).ok;
+    let label: string, bisa = ok;
+    if (lain) {
+      const nama = kerumunan.nama(pemakai) ?? 'pemain lain';
+      const bisaSpot = JENIS_SPOTTER.includes(a.jenis) && !ruang?.spotter.has(a.id);
+      label = antre?.alat === a.id ? `Antre ke-${antre.urutan} · E batal` : bisaSpot ? `Dipakai ${nama} · E spotter atau antre` : `Dipakai ${nama} · E antre`;
+      bisa = true;
+    } else if (dipesanLain) label = `Dicadangkan untuk ${kerumunan.nama(pesan) ?? 'pemain lain'}`;
+    else if (pesan !== undefined) label = `Giliranmu! Pakai ${a.nama}`;
+    else label = ok ? `Pakai ${a.nama}` : 'Energi kurang';
+    skor = k; terbaik = { alat: a, label, ok: bisa };
   }
   if (lv === 0) for (const i of dunia.gedung.interaksi) {
     if (i.jenis === 'gerbang' && masuk) continue;
@@ -177,6 +188,7 @@ function terdekat(): Sasaran | null {
 masukan.saatAksi = () => {
   if (dialogAktif()) { lanjutDialog(); return; }
   if (pindaiAktif() || mode !== 'main') return;
+  if (spot) { berhentiSpot(); return; }
   if (pakai) { akhiriPakai('batal'); toast('Latihan dibatalkan.', 'r'); return; }
   const t = terdekat();
   if (!t) return;
@@ -188,15 +200,34 @@ masukan.saatAksi = () => {
   }
   const a = t.alat as DefAlat;
   const pemakai = ruang?.klaim.get(a.id);
-  if (pemakai && pemakai !== ruang?.id) { toast(`${a.nama} sedang dipakai ${kerumunan.nama(pemakai) ?? 'pemain lain'}.`, 'r'); return; }
+  if (pemakai && pemakai !== ruang?.id) { alatDipakaiOrangLain(a, pemakai); return; }
+  const pesan = ruang?.dipesan.get(a.id);
+  if (pesan && pesan !== ruang?.id) { toast(`${a.nama} dicadangkan untuk ${kerumunan.nama(pesan) ?? 'pemain yang antre'}.`, 'r'); return; }
   const ok = bisaPakai(P, a);
   if (!ok.ok) { toast(ok.alasan ?? '', 'r'); return; }
   const tp = titikPakai(a);
   efek.debu(pos.x, pos.z, 5, 0.7, pos.y);
   pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;
+  lupakanSosialAlat();
   ruang?.minta(a.id); // server memutuskan; kalau ditolak, latihan dibatalkan lewat saatDitolak
   pakai = { alat: a, t: 0, mulai: performance.now() };
 };
+
+/** Alat sedang dipakai orang lain: antre, atau di bench boleh jadi spotter. Server yang memutuskan semuanya. */
+function alatDipakaiOrangLain(a: DefAlat, pemakai: string): void {
+  if (!ruangOnline) return;
+  if (antre?.alat === a.id) { ruang?.batalAntre(); return; }
+  const nama = kerumunan.nama(pemakai) ?? 'pemain lain';
+  if (JENIS_SPOTTER.includes(a.jenis) && !ruang?.spotter.has(a.id)) {
+    panelPilihan(`${a.nama} sedang dipakai`, `${nama} sedang berlatih. Spotter mendapat XP kecil dan pengangkat mendapat bonus ${Math.round(SOSIAL.bonusXpSpotter * 100)}% XP; antre kalau mau menunggu gilirannya.`, [
+      { label: 'Jadi spotter', aksi: () => ruang?.spot(a.id) },
+      { label: 'Antre', aksi: () => ruang?.antre(a.id), sekunder: true },
+      { label: 'Batal', aksi: () => undefined, sekunder: true },
+    ]);
+    return;
+  }
+  ruang?.antre(a.id);
+}
 
 /** Latihan tuntas tanpa server yang menghitung (tamu, atau akun yang sedang terputus): dihitung di sini dan hanya berlaku lokal. */
 function selesaiLatihan(a: DefAlat): void {
@@ -225,9 +256,15 @@ let otoritasServer = false;
 let ruangOnline = false;
 /** Pemain yang kuhindari. Untuk akun disimpan di Supabase (tabel `blokir`); untuk tamu hanya selama sesi. */
 let diblokir = new Set<string>();
+/** Antre di alat yang dipakai orang lain (urutan dari server) dan tugas spotter. Semuanya dipegang server; ini cermin tampilannya. Giliran sendiri terbaca dari `ruang.dipesan`. */
+let antre: { alat: string; urutan: number } | null = null;
+let spot: { alat: string } | null = null;
+const namaAlat = (id: string): string => klub.alat.find((a) => a.id === id)?.nama ?? 'alat';
+function lupakanSosialAlat(): void { antre = null; spot = null; }
+function berhentiSpot(): void { ruang?.lepasSpot(); spot = null; }
 const ALASAN_CHAT: Record<string, string> = { 'terlalu cepat': 'Pelan-pelan, chat terlalu cepat.', 'terlalu banyak': 'Terlalu banyak chat. Tunggu sebentar.', 'kata kasar': 'Pesan ditolak: jaga bahasa.', 'tautan tidak boleh': 'Tautan tidak boleh dikirim.', 'nomor tidak boleh': 'Nomor telepon tidak boleh dikirim.', 'terlalu panjang': 'Pesan terlalu panjang.' };
 let tPosKirim = 0, posTerkirim = { x: 0, y: 0, z: 0, yaw: 0, pose: 'diam' };
-const ALASAN: Record<string, string> = { 'energi kurang': 'Energi kurang. Istirahat dulu.', sibuk: 'Tunggu sebentar, latihan sebelumnya sedang disimpan.', 'sedang dipakai': 'Alat sedang dipakai pemain lain.', 'terlalu jauh': 'Terlalu jauh dari alat.', 'beda lantai': 'Alat ada di lantai lain.', 'alat tidak ada': 'Alat tidak ditemukan.' };
+const ALASAN: Record<string, string> = { 'energi kurang': 'Energi kurang. Istirahat dulu.', sibuk: 'Tunggu sebentar, latihan sebelumnya sedang disimpan.', 'sedang dipakai': 'Alat sedang dipakai pemain lain.', 'terlalu jauh': 'Terlalu jauh dari alat.', 'beda lantai': 'Alat ada di lantai lain.', 'alat tidak ada': 'Alat tidak ditemukan.', dipesan: 'Alat dicadangkan untuk pemain yang antre.', 'sudah ada spotter': 'Sudah ada spotter di alat ini.', 'tidak bisa spotter': 'Alat ini tidak butuh spotter.', 'alat kosong': 'Alatnya sudah kosong. Pakai saja.', 'antrean penuh': 'Antrean penuh.', 'sedang sibuk': 'Selesaikan dulu yang sedang berjalan.' };
 
 function mulaiRuang(): void {
   if (!WS_URL || ruang) return;
@@ -243,7 +280,7 @@ function mulaiRuang(): void {
       tampilkanSosial(ruangOnline);
       if (st === 'online') tampilkanOnline(kerumunan.jumlah() + 1);
       else if (st === 'ditolak') { otoritasServer = false; tampilkanOnline(null); if (pesan) toast(pesan, 'r'); }
-      else if (st === 'putus') { otoritasServer = false; tampilkanOnline(1, true); kerumunan.bersihkan(); gelembung.bersihkan(); if (pesan) toast(pesan, 'r'); }
+      else if (st === 'putus') { otoritasServer = false; tampilkanOnline(1, true); kerumunan.bersihkan(); gelembung.bersihkan(); lupakanSosialAlat(); if (pesan) toast(pesan, 'r'); }
     },
     saatMasuk(_id, daftar, saya) {
       kerumunan.atur(daftar); kerumunan.aturSenyap(diblokir); tampilkanOnline(kerumunan.jumlah() + 1);
@@ -265,7 +302,38 @@ function mulaiRuang(): void {
       if (pakai?.alat.id === alat) { akhiriPakai('diam'); toast('Latihan terputus oleh server. Coba lagi.', 'r'); }
     },
     saatDitolak(alat, alasan) {
-      if (pakai?.alat.id === alat) { akhiriPakai('diam'); toast(ALASAN[alasan] ?? 'Alat tidak bisa dipakai sekarang.', 'r'); }
+      if (pakai?.alat.id === alat) { akhiriPakai('diam'); toast(ALASAN[alasan] ?? 'Alat tidak bisa dipakai sekarang.', 'r'); return; }
+      toast(ALASAN[alasan] ?? 'Tidak bisa sekarang.', 'r'); // antre atau spotter yang ditolak
+    },
+    saatAntre(alat, urutan) {
+      const baru = antre?.alat !== alat;
+      antre = { alat, urutan };
+      toast(baru ? `Antre ke-${urutan} untuk ${namaAlat(alat)}` : `Antrean maju: ke-${urutan}`, 'b');
+    },
+    saatAntreBatal(alat, alasan) {
+      if (antre?.alat === alat) antre = null;
+      if (alasan === 'terlalu jauh') toast('Kamu menjauh dari alat. Antrean dibatalkan.', 'r');
+      else if (alasan === 'kedaluwarsa') toast(`Giliranmu untuk ${namaAlat(alat)} lewat.`, 'r');
+    },
+    saatGiliran(alat, detik) {
+      antre = null;
+      teksKomik('GILIRANMU!');
+      toast(`${namaAlat(alat)} kosong. Pakai dalam ${detik} detik.`, 'b');
+    },
+    saatSpot(m) {
+      if (m.id !== ruang?.id) { kerumunan.taruhDi(m.id, m.x, m.y, m.z, m.yaw); return; }
+      spot = { alat: m.alat }; antre = null;
+      pos.set(m.x, m.y, m.z); yawBadan = m.yaw;
+      toast('Kamu jadi spotter. Gerak atau E untuk berhenti.', 'b');
+    },
+    saatSpotLepas(alat, id) { if (id === ruang?.id && spot?.alat === alat) spot = null; },
+    saatSpotOk(m) {
+      if (m.sah && m.hasil && m.saya) {
+        Object.assign(P, m.saya);
+        teksKomik(`+${m.hasil.xp} XP!`);
+        toast(`Spotter: +${m.hasil.xp} XP`, 'b');
+        if (m.hasil.naikLv) setTimeout(() => teksKomik(`LEVEL ${P.lv}!`, 'lv'), 700);
+      } else toast(m.sah ? 'Terima kasih sudah jadi spotter!' : 'Spotter selesai. Tidak ada hadiah kali ini.');
     },
     saatKoreksi(x, y, z) { pos.set(x, y, z); },
     saatSelesai(m) {
@@ -274,10 +342,11 @@ function mulaiRuang(): void {
       if (!m.hasil || !m.saya) { toast('Latihan gagal disimpan, tidak dihitung. Coba lagi.', 'r'); return; }
       Object.assign(P, m.saya);
       tampilkanHasil(m.hasil);
+      if (m.bonusSpotter) toast(`Bonus spotter: +${Math.round(SOSIAL.bonusXpSpotter * 100)}% XP`, 'b');
     },
   });
 }
-function akhiriRuang(): void { ruang?.tutup(); ruang = null; otoritasServer = false; ruangOnline = false; kerumunan.bersihkan(); gelembung.bersihkan(); tampilkanSosial(false); tampilkanOnline(null); }
+function akhiriRuang(): void { ruang?.tutup(); ruang = null; otoritasServer = false; ruangOnline = false; kerumunan.bersihkan(); gelembung.bersihkan(); lupakanSosialAlat(); tampilkanSosial(false); tampilkanOnline(null); }
 
 /** Kirim posisi sendiri ke server: saat bergerak atau ganti pose, dan sesekali sebagai tanda masih hidup. */
 function kirimPosisi(now: number, pose: string): void {
@@ -465,8 +534,9 @@ function loop(now: number): void {
       if (pakai.t >= pakai.alat.durasi || (now - pakai.mulai) / 1000 >= pakai.alat.durasi) { const a = pakai.alat; akhiriPakai('selesai'); if (!otoritasServer) selesaiLatihan(a); }
     }
   }
+  if (mode === 'main' && spot && mag > 0.4) berhentiSpot();
   const beku = dialogAktif() || pindaiAktif() || panelTerbuka();
-  if (mode === 'main' && !pakai && !beku) {
+  if (mode === 'main' && !pakai && !spot && !beku) {
     if (mag > 0.05) {
       const laju = masukan.lari ? 6.8 : 3.9;
       arahMaju.set(-Math.sin(kam.yaw), 0, -Math.cos(kam.yaw));
@@ -522,7 +592,8 @@ function loop(now: number): void {
     cincin.rotation.z = -al.rot;
     (cincin.material as THREE.MeshBasicMaterial).color.set(dekat.ok ? 0xffc83d : 0x6a739f);
   } else cincin.visible = false;
-  if (dekat) tampilkanPrompt(dekat.label, dekat.ok); else tampilkanPrompt(null);
+  if (spot) tampilkanPrompt('Kamu spotter · gerak atau E untuk berhenti', true);
+  else if (dekat) tampilkanPrompt(dekat.label, dekat.ok); else tampilkanPrompt(null);
   tampilkanProgres(pakai ? pakai.t / pakai.alat.durasi : null, pakai?.alat.nama);
 
   kirimPosisi(now, pose === 'lari' ? 'lari' : pose === 'jalan' ? 'jalan' : 'diam');

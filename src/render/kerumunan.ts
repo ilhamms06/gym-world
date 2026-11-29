@@ -107,6 +107,14 @@ export class Kerumunan {
     this.taruh(j);
   }
 
+  /** Taruh pemain di titik tetap tanpa alat, misalnya spotter berdiri di belakang bench. Siaran posisi baru melanjutkan dari sini. */
+  taruhDi(id: string, x: number, y: number, z: number, yaw: number): void {
+    const j = this.peta.get(id); if (!j) return;
+    j.catatan.length = 0; j.kec = 0; j.pose = 'diam';
+    j.x = x; j.y = y; j.z = z; j.yaw = yaw;
+    this.taruh(j);
+  }
+
   lepas(idAlat: string): void {
     for (const j of this.peta.values()) if (j.alat === idAlat) { pulihkanBagian(this.bagian.get(idAlat)); j.alat = null; j.pose = 'diam'; j.kec = 0; }
   }

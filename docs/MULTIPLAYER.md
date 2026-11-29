@@ -68,9 +68,18 @@ Butuh akun Cloudflare (gratis cukup untuk mulai; Durable Objects memakai penyimp
 - **Pembatas laju**: chat minimal 1,2 detik antar pesan dan 6 pesan per 20 detik; emote 0,8 detik. Chat yang ditolak dijawab `chatDitolak` dengan alasan; emote berlebih dibuang diam-diam.
 - **Blokir dan lapor**: panel "Pemain di sini". Blokir disimpan di tabel `blokir` (akun) dan ditegakkan di sisi penerima: pemainnya tidak digambar dan chat serta emotenya dibuang. Karena penegakan ada di penerima, tidak butuh migrasi dan pemain yang diblokir tidak bisa mengakalinya. Tamu hanya bisa memblokir selama sesi dan tidak bisa melapor (tabel `laporan` membutuhkan akun). Laporan ditulis klien ke tabel `laporan` (RLS: boleh ditulis, tidak terbaca klien).
 
+## Antre dan spotter (Fase 6, tahap 2)
+
+Semuanya diputuskan server; klien hanya mencerminkan. Angka ada di `src/data/sosial.ts`.
+
+- **Antre**: tekan E di alat yang sedang dipakai orang lain (jarak maksimal 6 m, lantai yang sama). Antrean per alat, maksimal 4 pemain, urutannya dikirim ke tiap yang antre (`antre`). Saat alat lepas, pemain pertama mendapat `giliran` dan alat **dicadangkan 12 detik** untuk dia: semua pemain diberi tahu (`dipesan`) dan server menolak yang menyerobot dengan alasan `dipesan`. Giliran yang lewat berpindah ke pemain berikutnya. Antrean batal sendiri kalau pemainnya menjauh lebih dari 9 m, memakai alat lain, berhenti, atau putus.
+- **Spotter** (hanya bench): di alat yang sedang dipakai orang lain, E membuka pilihan "Jadi spotter" atau "Antre". Server menaruh spotter di belakang kepala pengangkat (`titikSpotter` di `sim/tempat.ts`) dan mengunci posisinya seperti pengangkat. Satu spotter per alat. Spotter berhenti kalau bergerak, menekan E, pengangkat selesai atau batal, atau putus.
+- **Hadiah**: hanya kalau pengangkat menuntaskan latihan yang sah **dan** spotter sudah hadir setidaknya separuh durasi latihan (spotter yang datang di detik terakhir tidak dapat apa-apa). Pengangkat mendapat bonus 15% XP (`selesaiPakai(p, alat, bonusXp)`). Spotter akun mendapat XP sebesar 25% XP dasar alat dan membayar 5 energi (`hadiahSpotter`), tanpa stat dan tanpa perubahan tubuh. Spotter hanya boleh sekali jalan per sesi pengangkat dan tidak lebih menguntungkan per energi daripada mengangkat sendiri (diuji), supaya dua akun tidak bisa saling jadi mesin XP. Tulisan ke database memakai jalur yang sama dengan hadiah latihan (`tulisHadiah`, kunci revisi).
+- **Tamu** boleh antre dan jadi spotter, tapi tidak mendapat hadiah (tidak punya progres di server).
+
 ## Belum ada
 
-- Antre di alat dan spotter di bench (Fase 6, tahap 2).
+- Spotter hanya di bench dan belum punya animasi sendiri (berdiri diam di belakang kepala pengangkat); spotter belum dicatat di `log_latihan`; antrean belum terlihat oleh pemain lain (hanya yang antre yang tahu urutannya, semua tahu alat sedang dicadangkan).
 - Moderasi lanjutan: tinjauan laporan (moderator masih membaca tabel `laporan` lewat kunci service), pembisuan otomatis pemain yang sering dilaporkan, dan daftar kata yang bisa diubah tanpa deploy. Penyaring kata saat ini daftar pendek di `src/sim/saring.ts`: mudah dilewati, jadi bukan pagar terakhir.
 - NPC member pengisi, supaya gym sepi tetap terasa ramai (Fase 7).
 - Uji beban dengan banyak pemain dan uji di HP. Kapasitas 20 pemain adalah angka rancangan; belum diukur.

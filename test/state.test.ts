@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CLUB } from '../src/data/club';
 import { BENTUK_AWAL } from '../src/data/tubuh';
 import { migrasi } from '../src/sim/save';
-import { batasOtot, bisaPakai, ENERGI_MAKS, MAKS_SELANG_RAWAT, metabolisme, pemainBaru, pulih, rawat, selesaiPakai, xpUntuk } from '../src/sim/state';
+import { SOSIAL } from '../src/data/sosial';
+import { batasOtot, bisaPakai, ENERGI_MAKS, hadiahSpotter, MAKS_SELANG_RAWAT, metabolisme, pemainBaru, pulih, rawat, selesaiPakai, xpUntuk } from '../src/sim/state';
 
 const ALAT = CLUB[0]!.alat;
 
@@ -96,5 +97,37 @@ describe('rawat (waktu berjalan di server)', () => {
     a.energi = 10; b.energi = 10;
     rawat(a, 10, true); rawat(b, 10, false);
     expect(a.energi).toBeGreaterThan(b.energi);
+  });
+});
+
+describe('spotter', () => {
+  const bench = ALAT.find((a) => a.jenis === 'bench')!;
+  it('bonus XP pengangkat menambah XP tanpa mengubah energi dan stat', () => {
+    const a = pemainBaru(), b = pemainBaru();
+    const biasa = selesaiPakai(a, bench), dibantu = selesaiPakai(b, bench, SOSIAL.bonusXpSpotter);
+    expect(dibantu.xp).toBeGreaterThan(biasa.xp);
+    expect(dibantu.xp).toBe(Math.round(biasa.xp * (1 + SOSIAL.bonusXpSpotter)));
+    expect(b.energi).toBe(a.energi);
+    expect(b.kekuatan).toBe(a.kekuatan);
+  });
+  it('hadiah spotter memberi XP kecil, memakan energi, dan tidak menyentuh stat atau tubuh', () => {
+    const p = pemainBaru(), awal = { ...p };
+    const h = hadiahSpotter(p, bench, SOSIAL.xpSpotterRasio, SOSIAL.energiSpotter)!;
+    expect(h.xp).toBeGreaterThan(0);
+    expect(h.xp).toBeLessThan(bench.xp);
+    expect(p.energi).toBe(awal.energi - SOSIAL.energiSpotter);
+    expect(p.xp).toBe(awal.xp + h.xp);
+    expect([p.kekuatan, p.stamina, p.lemak, p.otot, p.sesi]).toEqual([awal.kekuatan, awal.stamina, awal.lemak, awal.otot, awal.sesi]);
+  });
+  it('tanpa energi cukup tidak ada hadiah dan tidak ada yang berubah', () => {
+    const p = pemainBaru(); p.energi = SOSIAL.energiSpotter - 1;
+    const sebelum = { ...p };
+    expect(hadiahSpotter(p, bench, SOSIAL.xpSpotterRasio, SOSIAL.energiSpotter)).toBeNull();
+    expect(p).toEqual(sebelum);
+  });
+  it('XP per energi spotter tidak lebih menguntungkan dari latihan sendiri', () => {
+    // XP per energi spotter tidak boleh melebihi XP per energi mengangkat: kalau melebihi, dua akun bisa saling jadi mesin XP.
+    const dari = (hadiah: number, energi: number) => hadiah / energi;
+    expect(dari(Math.round(bench.xp * SOSIAL.xpSpotterRasio), SOSIAL.energiSpotter)).toBeLessThanOrEqual(dari(bench.xp * (1 + SOSIAL.bonusXpSpotter), bench.energi) + 0.2);
   });
 });

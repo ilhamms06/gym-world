@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CLUB } from '../src/data/club';
-import { bolehPakai, BATAS_KLAIM, dalamJangkauan, JARAK_CHAT, KAPASITAS_RUANG, kodePose, MAKS_LAJU, periksaGerak, POSE_KODE, poseDariKode, sahLatihan, SkemaPesanKlien } from '../src/sim/protokol';
+import { bolehPakai, BATAS_KLAIM, dalamJangkauan, dekatAlat, JARAK_CHAT, KAPASITAS_RUANG, kodePose, MAKS_LAJU, periksaGerak, POSE_KODE, poseDariKode, sahLatihan, SkemaPesanKlien } from '../src/sim/protokol';
 import { PROFIL_BAKU } from '../src/sim/profil';
-import { titikPakai } from '../src/sim/tempat';
+import { titikPakai, titikSpotter } from '../src/sim/tempat';
 
 const klub = CLUB[0]!, G = klub.denah.gedung, H = G.tinggiLantai;
 const alat = (id: string) => klub.alat.find((a) => a.id === id)!;
@@ -105,5 +105,29 @@ describe('chat dan emote', () => {
     expect(dalamJangkauan(G, a, { x: JARAK_CHAT - 1, y: 0, z: 0 })).toBe(true);
     expect(dalamJangkauan(G, a, { x: JARAK_CHAT + 1, y: 0, z: 0 })).toBe(false);
     expect(dalamJangkauan(G, a, { x: 1, y: H, z: 0 })).toBe(false);
+  });
+});
+
+describe('antre dan spotter', () => {
+  it('skema menerima pesan yang benar dan menolak yang rusak', () => {
+    expect(SkemaPesanKlien.safeParse({ t: 'antre', alat: 'bench1' }).success).toBe(true);
+    expect(SkemaPesanKlien.safeParse({ t: 'antre' }).success).toBe(false);
+    expect(SkemaPesanKlien.safeParse({ t: 'batalAntre' }).success).toBe(true);
+    expect(SkemaPesanKlien.safeParse({ t: 'spot', alat: 'bench1' }).success).toBe(true);
+    expect(SkemaPesanKlien.safeParse({ t: 'spot', alat: 5 }).success).toBe(false);
+    expect(SkemaPesanKlien.safeParse({ t: 'lepasSpot' }).success).toBe(true);
+  });
+  it('dekatAlat memeriksa lantai dan jarak', () => {
+    const b = alat('bench1');
+    expect(dekatAlat(G, b, { x: b.x + 1, y: H, z: b.z }, 4).ok).toBe(true);
+    expect(dekatAlat(G, b, { x: b.x + 5, y: H, z: b.z }, 4)).toMatchObject({ ok: false, alasan: 'terlalu jauh' });
+    expect(dekatAlat(G, b, { x: b.x, y: 0, z: b.z }, 4)).toMatchObject({ ok: false, alasan: 'beda lantai' });
+  });
+  it('titik spotter ada di belakang kepala bench, di lantai alat, dan di luar alasnya', () => {
+    const b = alat('bench1'), t = titikSpotter(G, b), p = titikPakai(G, b);
+    expect(t.y).toBe(H);
+    expect(Math.hypot(t.x - b.x, t.z - b.z)).toBeGreaterThan(1.2);
+    expect(Math.hypot(t.x - p.x, t.z - p.z)).toBeGreaterThan(1.2);
+    expect(t.yaw).toBeCloseTo(p.yaw);
   });
 });

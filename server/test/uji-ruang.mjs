@@ -75,6 +75,38 @@ const tautan = await A.tunggu((m) => m.t === 'chatDitolak' && m.alasan !== 'terl
 cek('C di lantai lain tidak mendengar apa pun', !C.log.some((m) => m.t === 'chat' || m.t === 'emote'));
 C.ws.close();
 
+// ---------- spotter dan antre ----------
+const D = klien('Dewi'); await D.hello(); // di lantai 1: terlalu jauh dari bench di lantai 2
+D.kirim({ t: 'spot', alat: 'bench1' });
+const dTolakSpot = await D.tunggu((m) => m.t === 'ditolak' && m.alat === 'bench1'); cek('spotter dari lantai lain ditolak', dTolakSpot.alasan === 'beda lantai', dTolakSpot.alasan);
+D.log.length = 0; D.kirim({ t: 'antre', alat: 'bench1' });
+const dTolakAntre = await D.tunggu((m) => m.t === 'ditolak' && m.alat === 'bench1'); cek('antre dari lantai lain ditolak', dTolakAntre.alasan === 'beda lantai', dTolakAntre.alasan);
+D.ws.close();
+
+A.kirim({ t: 'spot', alat: 'bench1' });
+const sp = await B.tunggu((m) => m.t === 'spot' && m.id === mA.id);
+cek('B diberi tahu A jadi spotter di belakang kepala', sp.alat === 'bench1' && Math.abs(sp.x + 10) < 0.01 && Math.abs(sp.z + 1.35) < 0.01 && sp.y === H, `${sp.x},${sp.y},${sp.z}`);
+B.kirim({ t: 'selesai', alat: 'bench1' });
+await A.tunggu((m) => m.t === 'spotLepas' && m.id === mA.id); cek('spotter dilepas saat pengangkat selesai', true);
+const spOk = await A.tunggu((m) => m.t === 'spotOk'); cek('latihan tak sah tidak memberi apa pun ke spotter', spOk.sah === false && !spOk.hasil);
+await B.tunggu((m) => m.t === 'selesaiOk'); await tidur(100);
+
+B.kirim({ t: 'pakai', alat: 'bench1' });
+await A.tunggu((m) => m.t === 'klaim' && m.id === mB.id && m.alat === 'bench1' && A.log.filter((x) => x.t === 'klaim' && x.id === mB.id).length >= 1);
+A.log.length = 0;
+A.kirim({ t: 'antre', alat: 'bench1' });
+const aAntre = await A.tunggu((m) => m.t === 'antre'); cek('A masuk antrean urutan 1', aAntre.urutan === 1 && aAntre.alat === 'bench1');
+B.log.length = 0; A.log.length = 0;
+B.kirim({ t: 'batal', alat: 'bench1' });
+const giliran = await A.tunggu((m) => m.t === 'giliran'); cek('A dapat giliran saat alat lepas', giliran.alat === 'bench1' && giliran.detik > 0);
+const pesan = await B.tunggu((m) => m.t === 'dipesan' && m.id === mA.id); cek('semua tahu alat dicadangkan untuk A', pesan.alat === 'bench1');
+B.log.length = 0; B.kirim({ t: 'pakai', alat: 'bench1' });
+const dipesan = await B.tunggu((m) => m.t === 'ditolak' && m.alat === 'bench1'); cek('B tidak bisa menyerobot alat yang dicadangkan', dipesan.alasan === 'dipesan', dipesan.alasan);
+A.kirim({ t: 'pakai', alat: 'bench1' });
+await B.tunggu((m) => m.t === 'klaim' && m.id === mA.id && m.alat === 'bench1'); cek('A memakai alat gilirannya', true);
+await B.tunggu((m) => m.t === 'dipesan' && m.id === null); cek('cadangan dicabut setelah dipakai', true);
+A.kirim({ t: 'batal', alat: 'bench1' }); await B.tunggu((m) => m.t === 'lepas' && m.alat === 'bench1'); cek('alat lepas lagi', true);
+
 A.ws.close();
 await B.tunggu((m) => m.t === 'pergi' && m.id === mA.id); cek('B diberi tahu A pergi', true);
 B.ws.close();

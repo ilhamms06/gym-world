@@ -45,7 +45,13 @@ export type EmoteKode = (typeof EMOTE_KODE)[number];
 export const SkemaEmote = z.object({ t: z.literal('emote'), kode: z.enum(EMOTE_KODE) });
 /** Panjang mentah dibatasi longgar di sini; batas sebenarnya (MAKS_CHAT) dan isinya diperiksa `saringChat` di server. */
 export const SkemaChat = z.object({ t: z.literal('chat'), teks: z.string().min(1).max(400) });
-export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai, SkemaBatal, SkemaEmote, SkemaChat]);
+/** Antre di alat yang sedang dipakai orang lain, dan keluar dari antrean. */
+export const SkemaAntre = z.object({ t: z.literal('antre'), alat: z.string().min(1).max(40) });
+export const SkemaBatalAntre = z.object({ t: z.literal('batalAntre') });
+/** Jadi spotter di alat yang sedang dipakai orang lain, dan berhenti jadi spotter. */
+export const SkemaSpot = z.object({ t: z.literal('spot'), alat: z.string().min(1).max(40) });
+export const SkemaLepasSpot = z.object({ t: z.literal('lepasSpot') });
+export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai, SkemaBatal, SkemaEmote, SkemaChat, SkemaAntre, SkemaBatalAntre, SkemaSpot, SkemaLepasSpot]);
 export type PesanKlien = z.infer<typeof SkemaPesanKlien>;
 export type Hello = z.infer<typeof SkemaHello>;
 
@@ -65,12 +71,25 @@ export type PesanServer =
   | { t: 'lepas'; alat: string }
   | { t: 'ditolak'; alat: string; alasan: string }
   /** `sah` salah: latihan terlalu singkat. `hasil` dan `saya` ada untuk pemain akun saat hadiah tersimpan; `simpan` salah: gagal disimpan, tidak dihitung. */
-  | { t: 'selesaiOk'; alat: string; sah: boolean; simpan?: boolean; hasil?: Hasil; saya?: Pemain }
+  | { t: 'selesaiOk'; alat: string; sah: boolean; simpan?: boolean; hasil?: Hasil; saya?: Pemain; bonusSpotter?: boolean }
   | { t: 'koreksi'; x: number; y: number; z: number }
   /** Chat dan emote hanya sampai ke pemain di lantai yang sama dalam JARAK_CHAT, termasuk pengirimnya (teks sudah disaring). */
   | { t: 'chat'; id: string; teks: string }
   | { t: 'emote'; id: string; kode: EmoteKode }
   | { t: 'chatDitolak'; alasan: string }
+  /** Hanya untuk yang antre: urutan sekarang (1 = berikutnya), dikirim lagi tiap urutan berubah. */
+  | { t: 'antre'; alat: string; urutan: number }
+  /** Keluar dari antrean: 'batal', 'terlalu jauh', 'pindah' (memakai alat lain), atau 'kedaluwarsa' (giliran lewat). */
+  | { t: 'antreBatal'; alat: string; alasan: string }
+  /** Alatmu kosong dan dicadangkan untukmu selama `detik`. */
+  | { t: 'giliran'; alat: string; detik: number }
+  /** Untuk semua: alat dicadangkan untuk pemain `id`, atau tidak lagi (null). Mencegah pemain lain berjalan ke alat itu. */
+  | { t: 'dipesan'; alat: string; id: string | null }
+  /** Spotter mulai: dia berdiri di titik yang ditentukan server. */
+  | { t: 'spot'; alat: string; id: string; x: number; y: number; z: number; yaw: number }
+  | { t: 'spotLepas'; alat: string; id: string }
+  /** Untuk spotter saat tugasnya berakhir. `hasil` dan `saya` ada kalau akun dan latihan pengangkat sah. */
+  | { t: 'spotOk'; alat: string; sah: boolean; hasil?: { xp: number; naikLv: boolean }; saya?: Pemain }
   | { t: 'galat'; kode: 'penuh' | 'butuh-akun' | 'token' | 'profil' | 'club' | 'format' | 'laju' | 'server' | 'konfigurasi'; pesan: string };
 
 /* ---------- aturan ---------- */
@@ -102,6 +121,13 @@ export const JATAH_CHAT = { jumlah: 6, jendelaMs: 20_000 };
 /** Apakah `b` dalam jangkauan suara `a`? */
 export function dalamJangkauan(g: Gedung, a: Posisi, b: Posisi): boolean {
   return lantaiDari(g, a.y) === lantaiDari(g, b.y) && Math.hypot(a.x - b.x, a.z - b.z) <= JARAK_CHAT;
+}
+
+/** Cukup dekat dan di lantai yang sama dengan alat untuk antre atau jadi spotter? `batas` dalam meter. */
+export function dekatAlat(g: Gedung, alat: DefAlat, pos: Posisi, batas: number): { ok: true } | { ok: false; alasan: string } {
+  if (lantaiDari(g, pos.y) !== (alat.lantai ?? 0)) return { ok: false, alasan: 'beda lantai' };
+  if (Math.hypot(alat.x - pos.x, alat.z - pos.z) > batas) return { ok: false, alasan: 'terlalu jauh' };
+  return { ok: true };
 }
 
 /** Jarak terjauh dari alat untuk memulai memakainya (jarak pakai klien 2,1 m + toleransi). */

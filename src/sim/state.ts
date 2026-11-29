@@ -31,11 +31,11 @@ export function bisaPakai(p: Pemain, a: DefAlat): { ok: boolean; alasan?: string
 export interface Hasil { xp: number; stat: NamaStat; naikLv: boolean; dLemak: number; dOtot: number }
 
 /** Latihan selesai: energi terpakai, stat dan XP naik. Stat tinggi memberi bonus XP kecil. */
-export function selesaiPakai(p: Pemain, a: DefAlat): Hasil {
+export function selesaiPakai(p: Pemain, a: DefAlat, bonusXp = 0): Hasil {
   p.energi = Math.max(0, p.energi - a.energi);
   p.sesi += 1;
   p[a.stat] += 0.1 + 0.4 / p.lv;
-  const xp = Math.round(a.xp * (1 + (p.kekuatan + p.stamina) * 0.01));
+  const xp = Math.round(a.xp * (1 + (p.kekuatan + p.stamina) * 0.01) * (1 + bonusXp));
   p.xp += xp;
   let naikLv = false;
   while (p.xp >= xpUntuk(p.lv)) { p.xp -= xpUntuk(p.lv); p.lv += 1; naikLv = true; }
@@ -46,6 +46,17 @@ export function selesaiPakai(p: Pemain, a: DefAlat): Hasil {
   p.lemak = jepit(p.lemak + t.lemak);
   p.otot = jepit(p.otot + t.otot * Math.max(0, 1 - p.otot / batasOtot(p.lv)));
   return { xp, stat: a.stat, naikLv, dLemak: p.lemak - lemak0, dOtot: p.otot - otot0 };
+}
+
+/** Hadiah spotter: XP kecil dengan biaya energi, tanpa stat dan tanpa perubahan tubuh. Server memanggilnya pada salinan, seperti `selesaiPakai`. */
+export function hadiahSpotter(p: Pemain, a: DefAlat, rasio: number, energi: number): { xp: number; naikLv: boolean } | null {
+  if (p.energi < energi) return null;
+  p.energi -= energi;
+  const xp = Math.max(1, Math.round(a.xp * rasio));
+  p.xp += xp;
+  let naikLv = false;
+  while (p.xp >= xpUntuk(p.lv)) { p.xp -= xpUntuk(p.lv); p.lv += 1; naikLv = true; }
+  return { xp, naikLv };
 }
 
 /** Energi pulih pelan; lebih cepat saat diam. Stamina tinggi mempercepat pemulihan. */

@@ -19,3 +19,12 @@ export function titikPakai(g: Gedung, a: DefAlat): { x: number; y: number; z: nu
   const [ox, oy, oz] = t.off;
   return { x: a.x + ox * c + oz * s, y: a.lantai ? g.tinggiLantai : 0, z: a.z - ox * s + oz * c, yaw: a.rot + t.hadap, naik: oy };
 }
+
+/**
+ * Tempat berdiri spotter: di belakang kepala pengangkat. Di bench, pengangkat berbaring dengan kepala ke arah -Z lokal dan
+ * kaki ke +Z (lihat pose bench di `render/gerakan.ts`), jadi spotter berdiri di -Z menghadap +Z, searah pengangkat.
+ */
+export function titikSpotter(g: Gedung, a: DefAlat): { x: number; y: number; z: number; yaw: number } {
+  const c = Math.cos(a.rot), s = Math.sin(a.rot), oz = -1.35;
+  return { x: a.x + oz * s, y: a.lantai ? g.tinggiLantai : 0, z: a.z + oz * c, yaw: a.rot };
+}
