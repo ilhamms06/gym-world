@@ -68,7 +68,8 @@ Acuan: gambar dari pemilik (2026-11-30). Hanya HUD dan menu; adegan 3D dan avata
 
 ## Bentuk dan grafis
 
-- Cel-shaded kartun tetap: `MeshToonMaterial` dengan gradien 4 tingkat dan outline inverted hull.
+- Sejak 2026-11-30: PBR lembut seperti mainan, mengikuti gambar acuan pemilik. `MeshStandardMaterial` lewat `bahan()`, cahaya isi dari lingkungan ruangan, matahari hangat dengan bayangan halus, tone mapping ACES (exposure 0,92), tanpa garis tepi. Rangka alat berkrom (`PALET.krom`), dinding atas krem (`PALET.krem`), lantai karet kasar. Mata avatar lebih kecil dan mengilap dengan titik kilau. Sebelumnya: cel-shaded toon dengan gradien 4 tingkat dan garis tepi inverted hull (masih bisa dinyalakan lewat `GARIS_TEPI`).
+- HP: resolusi dibatasi 1,5x dan peta bayangan 1024 supaya PBR tetap ringan.
 - Benda yang disentuh pemain membulat: `kotak()` di `render/bahan.ts` memakai `RoundedBoxGeometry` (1 segmen, radius sampai 7 cm) dan membagi geometri per ukuran. Balok di atas 8 m (dinding, lantai) tetap tajam.
 - Tidak memakai hitam murni.
 

@@ -8,6 +8,8 @@ export const PALET = {
   putih: 0xf2f5ff, arang: 0x2a2f3d, hitam: 0x181b26,
   karet: 0x30343f, karetTerang: 0x3a3f4c, karetGelap: 0x1e2129,
   jingga: 0xff8a2e, lavender: 0xc4bfff, logam: 0xc7d0ea, kayu: 0xc98f55, hijau: 0x3fc27a,
+  /** Sejak gaya PBR (2026-11-30): rangka alat berkrom dan dinding atas krem, mengikuti gambar acuan pemilik. */
+  krom: 0xd3d9e3, krem: 0xefe8dc,
 } as const;
 
 /** 0x2d5be3 -> '#2d5be3', untuk gambar kanvas. */

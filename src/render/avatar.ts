@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { GayaBaju, GayaCelana, GayaRambut, GayaSepatu, Profil } from '../sim/profil';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PALET } from '../data/palet';
-import { bahan, gradien, tekstur } from './bahan';
+import { bahan, tekstur } from './bahan';
 
 export type Ekspresi = 'senyum' | 'usaha' | 'kaget' | 'netral';
 
@@ -306,7 +306,10 @@ const logoFtl = (): THREE.CanvasTexture => texLogo ??= tekstur(128, 64, (c) => {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#F6F8FF'; c.fillText('FTL', 64, 34);
 });
 const matPipi = new THREE.MeshBasicMaterial({ color: 0xff7f8a, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-const matMata = new THREE.MeshBasicMaterial({ color: 0x20172a });
+// Mata mengilap (gaya PBR): pantulan lingkungan memberi kilau alami, ditambah titik kilau putih supaya tetap hidup dari jauh.
+const matMata = new THREE.MeshStandardMaterial({ color: 0x1a1424, roughness: 0.15, metalness: 0 });
+const matKilau = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const geoKilau = new THREE.SphereGeometry(0.022, 8, 6);
 
 /* ---------- penggabungan mesh ---------- */
 /** Slot warna di atribut `slot`: warna sebenarnya datang dari palet per avatar, jadi geometri tetap bisa dibagi. */
@@ -427,9 +430,9 @@ const geometriKaki = (celana: GayaCelana, sepatu: GayaSepatu) => ambilGabungan(`
   return p;
 }, { pivotY: -0.36, zona: 0.05, arah: 1 });
 
-/** Satu bahan toon per avatar; warna dibaca dari palet lewat atribut `slot`. Program shader dibagi semua avatar. */
-function bahanAvatar(pr: Profil): THREE.MeshToonMaterial {
-  const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradien });
+/** Satu bahan per avatar; warna dibaca dari palet lewat atribut `slot`. Program shader dibagi semua avatar. Kain dan kulit sama-sama kasar dan tidak berlogam. */
+function bahanAvatar(pr: Profil): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0 });
   const palet = [pr.kulit, pr.baju, pr.celana, pr.sepatu, pr.rambut, PALET.putih].map((c) => new THREE.Color(c));
   m.onBeforeCompile = (sh) => {
     sh.uniforms.palet = { value: palet };
@@ -440,7 +443,7 @@ function bahanAvatar(pr: Profil): THREE.MeshToonMaterial {
       .replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;');
   };
-  m.customProgramCacheKey = () => 'avatar-palet';
+  m.customProgramCacheKey = () => 'avatar-palet-pbr';
   return m;
 }
 
@@ -493,7 +496,11 @@ export function buatAvatar(pr: Profil): Avatar {
   const mata: THREE.Mesh[] = [];
   for (const sx of [-1, 1]) {
     const m = new THREE.Mesh(g.mata, matMata);
-    m.position.set(sx * 0.135, -0.035, 0.3); m.scale.set(1, 1.4, 0.55); m.userData.sy = 1.4; m.userData.tanpaGaris = true;
+    // Lebih kecil dari gaya kartun sebelumnya, mengikuti gambar acuan: mata kecil bulat di wajah yang lebih lebar.
+    m.position.set(sx * 0.125, -0.03, 0.3); m.scale.set(0.72, 0.95, 0.55); m.userData.sy = 0.95; m.userData.tanpaGaris = true;
+    const k = new THREE.Mesh(geoKilau, matKilau);
+    k.position.set(-0.025, 0.03, 0.06); k.userData.tanpaGaris = true;
+    m.add(k);
     kepala.add(m); mata.push(m);
   }
   const pipi: THREE.Mesh[] = [];

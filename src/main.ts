@@ -1,5 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { DefAlat } from './data/alat';
 import { CLUB, type Club } from './data/club';
 import { buatAvatar, terapkanTubuh, type Avatar } from './render/avatar';
@@ -33,10 +34,14 @@ import { layarClub, layarDaftar, layarKarakter, sembunyiLayar } from './ui/layar
 
 const kanvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas: kanvas, antialias: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+/** HP: bahan PBR dan bayangan halus lebih berat, jadi resolusi dan peta bayangan diturunkan sedikit. */
+const HP = matchMedia('(pointer:coarse)').matches;
+renderer.setPixelRatio(Math.min(HP ? 1.5 : 2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.NoToneMapping; // toon butuh warna datar yang jenuh, bukan kurva film
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Gaya PBR (2026-11-30): kurva film supaya cahaya terang tidak terbakar dan bayangan lembut.
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.92;
 
 const kamera = new THREE.PerspectiveCamera(50, 1, 0.1, 320);
 type Mode = 'daftar' | 'karakter' | 'club' | 'main';
@@ -53,6 +58,14 @@ await Promise.race([
   new Promise((r) => setTimeout(r, 2000)),
 ]).catch(() => undefined);
 const dunia = buatDunia(klub);
+// Pantulan dan cahaya isi dari ruangan tiruan: yang membuat logam dan cat terlihat seperti di dalam gedung, bukan di ruang hampa.
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  dunia.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  dunia.scene.environmentIntensity = 0.45;
+  pmrem.dispose();
+  if (HP) dunia.cahaya.shadow.mapSize.set(1024, 1024);
+}
 let profilAktif: Profil = S.profil ?? PROFIL_BAKU;
 
 function pasangAvatar(pr: Profil): Avatar {

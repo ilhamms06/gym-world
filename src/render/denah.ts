@@ -59,7 +59,7 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   const lantaiGrup = (l: 0 | 1): THREE.Group => (l === 1 ? atas : akar);
 
   const kaca = new THREE.MeshStandardMaterial({ color: 0xa8d8ff, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide });
-  const putih = bahan(PALET.putih), biru = bahan(PALET.biru), pita = bahan(PALET.jingga), list = bahan(PALET.biruMuda), dinding = bahan(PALET.biruPucat), gelap = bahan(PALET.arang), logam = bahan(PALET.logam);
+  const putih = bahan(PALET.putih), biru = bahan(PALET.biru), pita = bahan(PALET.jingga), list = bahan(PALET.biruMuda), dinding = bahan(PALET.krem), gelap = bahan(PALET.arang), logam = bahan(PALET.logam);
 
   /* ---------- panggung ---------- */
   // Gedung berdiri di atas lempengan; di luarnya hanya langit. Lebih lebar di depan, tempat pemain berdiri saat membuat karakter.
@@ -100,7 +100,7 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
       });
       lantaiGrup(s.lantai).add(datar(s.w, s.d, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }), s.x, y, s.z));
     } else {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.d), new THREE.MeshBasicMaterial({ map: texCahaya, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.d), new THREE.MeshBasicMaterial({ map: texCahaya, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
       m.rotation.x = -Math.PI / 2; m.rotation.z = s.rot; m.position.set(s.x, y, s.z);
       lantaiGrup(s.lantai).add(m);
     }

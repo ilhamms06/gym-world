@@ -1,25 +1,36 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-/** Gradien 4 tingkat: bayangan berundak seperti gambar tangan, bukan halus seperti foto. */
-export const gradien = (() => {
-  const t = new THREE.DataTexture(new Uint8Array([125, 175, 218, 250]), 4, 1, THREE.RedFormat);
-  t.minFilter = t.magFilter = THREE.NearestFilter;
-  t.generateMipmaps = false; t.needsUpdate = true;
-  return t;
-})();
+import { PALET } from '../data/palet';
 
-const cache = new Map<string, THREE.MeshToonMaterial>();
-/** Bahan toon berbagi: warna sama memakai satu material. Parameter kasar/logam dibiarkan demi kompatibilitas pemanggil lama. */
-export function bahan(warna: number | string, _kasar = 0, _logam = 0): THREE.MeshToonMaterial {
-  const k = String(warna);
-  let m = cache.get(k);
-  if (!m) { m = new THREE.MeshToonMaterial({ color: warna, gradientMap: gradien }); cache.set(k, m); }
-  return m;
+/**
+ * Bahan PBR (sejak 2026-11-30, menggantikan toon bergradien): permukaan diterangi lingkungan ruangan dan cahaya lembut,
+ * mengikuti gambar acuan pemilik. Semua bahan dunia lewat sini, jadi gaya bisa diganti di satu tempat.
+ * Kekasaran dan kelogaman diambil dari tabel per warna palet; pemanggil boleh menimpanya.
+ */
+const SIFAT = new Map<number, { kasar: number; logam: number }>([
+  [PALET.krom, { kasar: 0.22, logam: 0.95 }],
+  [PALET.logam, { kasar: 0.28, logam: 0.9 }],
+  [PALET.hitam, { kasar: 0.45, logam: 0.55 }],
+  [PALET.arang, { kasar: 0.55, logam: 0.3 }],
+  [PALET.karet, { kasar: 0.95, logam: 0 }], [PALET.karetTerang, { kasar: 0.95, logam: 0 }], [PALET.karetGelap, { kasar: 0.95, logam: 0 }],
+  [PALET.biru, { kasar: 0.55, logam: 0 }], [PALET.biruTua, { kasar: 0.55, logam: 0 }],
+]);
+
+const cache = new Map<string, THREE.MeshStandardMaterial>();
+/** Bahan berbagi: warna (dan sifat) sama memakai satu material, supaya penggabungan per bahan tetap efektif. */
+export function bahan(warna: number | string, kasar?: number, logam?: number): THREE.MeshStandardMaterial {
+  const baku = typeof warna === 'number' ? SIFAT.get(warna) : undefined;
+  const r = kasar ?? baku?.kasar ?? 0.78, m = logam ?? baku?.logam ?? 0;
+  const k = `${String(warna)}|${r}|${m}`;
+  let b = cache.get(k);
+  if (!b) { b = new THREE.MeshStandardMaterial({ color: warna, roughness: r, metalness: m }); cache.set(k, b); }
+  return b;
 }
 
-export function toon(opsi: THREE.MeshToonMaterialParameters): THREE.MeshToonMaterial {
-  return new THREE.MeshToonMaterial({ gradientMap: gradien, ...opsi });
+/** Bahan bertekstur (lantai ubin, papan): kasar seperti lantai sungguhan. Namanya dipertahankan supaya pemanggil lama tidak berubah. */
+export function toon(opsi: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...opsi });
 }
 
 export function tekstur(w: number, h: number, gambar: (x: CanvasRenderingContext2D) => void): THREE.CanvasTexture {

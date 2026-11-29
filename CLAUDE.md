@@ -32,7 +32,7 @@ Jalankan `npm run build` dan `npm test` sebelum menyatakan pekerjaan selesai.
 
 ## Gaya grafis
 
-Cel-shaded kartun: semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts` (MeshToonMaterial + gradien 4 tingkat), tanpa tone mapping. Garis tepi dibuat `garis()` (`src/render/garis.ts`, inverted hull) yang dipanggil sekali per akar objek setelah selesai dirakit; tandai `userData.tanpaGaris` untuk mengecualikan. Jangan pakai MeshStandardMaterial untuk objek solid. `kotak()` (`render/bahan.ts`) membuat balok bertepi bulat dengan geometri ber-cache; balok di atas 8 m tetap tajam. Warna dunia diambil dari `PALET` (`data/palet.ts`), jangan menulis hex baru di render untuk warna yang sudah ada di sana. Efek debu di `efek.ts`; teks komik dan HUD ada di `src/ui/hud.ts`.
+PBR lembut seperti mainan (sejak 2026-11-30, mengikuti gambar acuan pemilik): semua bahan lewat `bahan()`/`toon()` di `src/render/bahan.ts` (`MeshStandardMaterial`; kekasaran dan kelogaman per warna palet di tabel `SIFAT`, boleh ditimpa pemanggil). Cahaya: lingkungan ruangan (PMREM dari `RoomEnvironment`, dipasang di `main.ts`), hemisfer hangat, matahari dengan bayangan halus, tone mapping ACES. Garis tepi `garis()` (`src/render/garis.ts`) dimatikan lewat `GARIS_TEPI = false`; panggilannya dibiarkan supaya gaya toon bisa dinyalakan lagi. Jangan membuat material langsung dengan `new THREE.Mesh...Material` untuk benda dunia; lewat `bahan()` supaya penggabungan per bahan tetap jalan.
 
 ## Peta folder
 

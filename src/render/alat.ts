@@ -5,7 +5,7 @@ import { PALET } from '../data/palet';
 import { bahan, kotak, silinder } from './bahan';
 import { mandiri } from './gabung';
 
-const GELAP = () => bahan(PALET.arang);
+const GELAP = () => bahan(PALET.krom); // rangka alat berkrom (gaya PBR); namanya dipertahankan supaya model tidak berubah
 const LOGAM = () => bahan(PALET.logam);
 const HITAM = () => bahan(PALET.hitam);
 const BIRU = () => bahan(PALET.biru);

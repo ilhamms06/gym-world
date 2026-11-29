@@ -63,7 +63,11 @@ function bahanGarisAtribut(warna: number): THREE.MeshBasicMaterial {
 const DATAR = new Set(['PlaneGeometry', 'CircleGeometry', 'RingGeometry']);
 
 /** Pasang garis tepi ke semua mesh di bawah `akar`. Tebal otomatis mengikuti ukuran bagian. */
+/** Garis tepi kartun dimatikan sejak gaya PBR (2026-11-30). Kodenya disimpan supaya bisa dinyalakan lagi untuk gaya toon. */
+export const GARIS_TEPI = false;
+
 export function garis(akar: THREE.Object3D, warna = 0x1b2352, skala = 1): void {
+  if (!GARIS_TEPI) return;
   const daftar: THREE.Mesh[] = [];
   akar.traverse((o) => {
     const m = o as THREE.Mesh;

@@ -1,0 +1,3167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Virtual Gym 3D — Playful Glossy UI & PBR Three.js</title>
+  <!-- Google Font Fredoka untuk nuansa playful & bold -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141824;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* ================= LAYER HUD OVERLAY ================= */
+    #game-ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: 16px 20px;
+      z-index: 10;
+    }
+
+    button, input, .profile-card, .minimap-frame, .online-pill,
+    .modal-box, .floating-panel, .mobile-controls {
+      pointer-events: auto;
+    }
+
+    /* Outline teks tebal khas game kasual 3D */
+    .stroke-text {
+      color: #ffffff;
+      text-shadow:
+        -1.5px -1.5px 0 #1b1738,
+         1.5px -1.5px 0 #1b1738,
+        -1.5px  1.5px 0 #1b1738,
+         1.5px  1.5px 0 #1b1738,
+         0px    2.5px 0 rgba(15, 12, 35, 0.5);
+    }
+
+    /* ================= KIRI ATAS: PROFIL & STATS ================= */
+    .hud-top-left {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .profile-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar-ring {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #93c5fd 0%, #3b82f6 55%, #1d4ed8 100%);
+      border: 3.5px solid #f1f5f9;
+      box-shadow:
+        0 5px 0 #1e293b,
+        0 8px 18px rgba(0, 0, 0, 0.45),
+        inset 0 5px 7px rgba(255, 255, 255, 0.7),
+        inset 0 -4px 6px rgba(15, 23, 42, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .avatar-ring::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 12px;
+      right: 12px;
+      height: 16px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.65), rgba(255,255,255,0));
+      pointer-events: none;
+    }
+
+    .crown-badge {
+      position: absolute;
+      bottom: -6px;
+      right: -5px;
+      font-size: 21px;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+      animation: crownBob 2.6s ease-in-out infinite;
+    }
+
+    @keyframes crownBob {
+      0%, 100% { transform: translateY(0) rotate(-7deg); }
+      50% { transform: translateY(-3px) rotate(6deg); }
+    }
+
+    .bars-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-track {
+      width: 168px;
+      height: 19px;
+      background: linear-gradient(180deg, #1e293b 0%, #334155 100%);
+      border-radius: 999px;
+      border: 2.5px solid #e2e8f0;
+      padding: 2px;
+      box-shadow:
+        0 3.5px 0 #0f172a,
+        0 5px 10px rgba(0, 0, 0, 0.35),
+        inset 0 3px 5px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+    }
+
+    .xp-track {
+      width: 212px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      position: relative;
+      box-shadow:
+        inset 0 4px 4px rgba(255, 255, 255, 0.55),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+      transition: width 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .hp-fill {
+      background: linear-gradient(180deg, #fb923c 0%, #f97316 55%, #c2410c 100%);
+    }
+
+    .xp-fill {
+      background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #ca8a04 100%);
+    }
+
+    .level-pill {
+      background: linear-gradient(180deg, #64748b 0%, #334155 55%, #1e293b 100%);
+      border: 2.5px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 2px 11px;
+      font-size: 13px;
+      box-shadow: 0 3.5px 0 #0f172a, inset 0 2px 3px rgba(255,255,255,0.4);
+    }
+
+    .stats-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 2px;
+    }
+
+    .stat-pill {
+      position: relative;
+      width: 192px;
+      height: 36px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.92);
+      padding: 0 14px 0 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow:
+        0 4.5px 0 rgba(15, 23, 42, 0.8),
+        0 7px 14px rgba(0, 0, 0, 0.3),
+        inset 0 5px 6px rgba(255, 255, 255, 0.5),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      overflow: hidden;
+    }
+
+    .stat-pill::before {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 10px;
+      right: 10px;
+      height: 11px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.42), rgba(255,255,255,0));
+      pointer-events: none;
+    }
+
+    .stat-pill.bump {
+      transform: scale(1.1) translateX(6px);
+    }
+
+    .stat-blue    { background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 55%, #0369a1 100%); }
+    .stat-cyan    { background: linear-gradient(180deg, #22d3ee 0%, #06b6d4 55%, #0e7490 100%); }
+    .stat-purple  { background: linear-gradient(180deg, #a855f7 0%, #9333ea 55%, #6b21a8 100%); }
+    .stat-magenta { background: linear-gradient(180deg, #d946ef 0%, #a21caf 55%, #701a75 100%); }
+
+    .stat-icon { font-size: 18px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35)); }
+    .stat-label { font-size: 13px; letter-spacing: 0.4px; flex: 1; }
+    .stat-val { font-size: 15px; }
+
+    /* ================= TENGAH ATAS: STATUS ONLINE ================= */
+    .hud-top-center {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .online-pill {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 20px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #4ade80 0%, #22c55e 55%, #15803d 100%);
+      border: 2.5px solid #dcfce7;
+      font-size: 14.5px;
+      box-shadow:
+        0 4.5px 0 #14532d,
+        0 7px 14px rgba(0, 0, 0, 0.35),
+        inset 0 4px 5px rgba(255, 255, 255, 0.55);
+      cursor: pointer;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .online-pill:hover { transform: scale(1.05); }
+
+    .online-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #d9f99d;
+      border: 2px solid #14532d;
+      box-shadow: 0 0 10px #bef264;
+      animation: pulseOnline 1.7s infinite;
+    }
+
+    @keyframes pulseOnline {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.85; }
+    }
+
+    /* ================= KANAN ATAS: MINIMAP RADAR ================= */
+    .hud-top-right {
+      position: absolute;
+      top: 16px;
+      right: 20px;
+    }
+
+    .minimap-frame {
+      width: 114px;
+      height: 114px;
+      border-radius: 50%;
+      padding: 8px;
+      background: linear-gradient(145deg, #f1f5f9 0%, #94a3b8 48%, #475569 100%);
+      border: 3px solid #1e293b;
+      box-shadow:
+        0 6px 0 #0f172a,
+        0 10px 22px rgba(0, 0, 0, 0.48),
+        inset 0 3px 5px rgba(255, 255, 255, 0.75);
+    }
+
+    .minimap-radar {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle, #166534 0%, #065f46 58%, #022c22 100%);
+      border: 2.5px solid #34d399;
+      overflow: hidden;
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.6);
+    }
+
+    .radar-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(110, 231, 183, 0.22) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(110, 231, 183, 0.22) 1px, transparent 1px);
+      background-size: 13px 13px;
+    }
+
+    .radar-ring {
+      position: absolute;
+      inset: 18%;
+      border-radius: 50%;
+      border: 1px dashed rgba(110, 231, 183, 0.32);
+    }
+
+    .radar-equip {
+      position: absolute;
+      width: 6px;
+      height: 5px;
+      background: #93c5fd;
+      border: 1px solid #1e3a8a;
+      border-radius: 1.5px;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+    }
+
+    .player-marker {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      z-index: 4;
+    }
+
+    .player-cone {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 28px;
+      height: 28px;
+      transform: translate(-50%, -100%);
+      background: conic-gradient(from -32deg at 50% 100%, rgba(250, 204, 21, 0.55) 0deg, rgba(250, 204, 21, 0.55) 64deg, transparent 64deg);
+      clip-path: polygon(50% 100%, 5% 0%, 95% 0%);
+      pointer-events: none;
+    }
+
+    .player-dot {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 10px;
+      height: 10px;
+      background: #f43f5e;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 8px #fb7185;
+    }
+
+    /* ================= TENGAH BAWAH: PROMPT & SOCIAL ================= */
+    .hud-bottom-center {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: max-content;
+    }
+
+    .interact-prompt {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 7px 22px 7px 9px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 60%, #cbd5e1 100%);
+      border: 3.5px solid #334155;
+      cursor: pointer;
+      box-shadow:
+        0 6px 0 #1e293b,
+        0 12px 24px rgba(0, 0, 0, 0.45),
+        inset 0 4px 5px #ffffff;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      animation: promptBounce 1.9s ease-in-out infinite;
+    }
+
+    .interact-prompt.workout-active {
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 65%, #d97706 100%);
+      border-color: #ffffff;
+      box-shadow:
+        0 6px 0 #92400e,
+        0 12px 24px rgba(0, 0, 0, 0.45),
+        inset 0 4px 5px rgba(255, 255, 255, 0.7);
+      animation: none;
+    }
+
+    .interact-prompt.hidden {
+      opacity: 0;
+      transform: translateY(16px) scale(0.84);
+      pointer-events: none;
+      animation: none;
+    }
+
+    @keyframes promptBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .interact-prompt:hover {
+      animation: none;
+      transform: scale(1.06);
+    }
+
+    .interact-prompt:active {
+      transform: translateY(4px) scale(0.95);
+      box-shadow: 0 2px 0 #1e293b;
+    }
+
+    .key-cap {
+      background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 55%, #d97706 100%);
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 17px;
+      padding: 4px 12px;
+      border-radius: 10px;
+      border: 2.5px solid #fffbeb;
+      box-shadow: 0 3px 0 #92400e, inset 0 2px 2px rgba(255,255,255,0.65);
+    }
+
+    .interact-text {
+      font-size: 17px;
+    }
+
+    .social-dock {
+      display: flex;
+      gap: 14px;
+    }
+
+    .circle-btn {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 3.5px solid #ffffff;
+      font-size: 24px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 5.5px 0 rgba(15, 23, 42, 0.85),
+        0 9px 18px rgba(0, 0, 0, 0.4),
+        inset 0 6px 7px rgba(255, 255, 255, 0.6),
+        inset 0 -4px 6px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+      overflow: hidden;
+    }
+
+    .circle-btn::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 10px;
+      right: 10px;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0));
+      pointer-events: none;
+    }
+
+    .circle-btn:hover { transform: translateY(-4px) scale(1.08); }
+    .circle-btn:active { transform: translateY(3px) scale(0.94); }
+
+    .btn-sky    { background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 55%, #1d4ed8 100%); }
+    .btn-gold   { background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #ca8a04 100%); }
+    .btn-violet { background: linear-gradient(180deg, #c084fc 0%, #a855f7 55%, #6d28d9 100%); }
+
+    /* ================= SUDUT BAWAH: INVENTORY & SETTINGS ================= */
+    .hud-bottom-left {
+      position: absolute;
+      bottom: 16px;
+      left: 20px;
+    }
+
+    .hud-bottom-right {
+      position: absolute;
+      bottom: 16px;
+      right: 20px;
+    }
+
+    .corner-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .corner-btn:hover { transform: scale(1.09); }
+    .corner-btn:active { transform: translateY(3px) scale(0.94); }
+
+    .corner-icon {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 3.5px solid #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      box-shadow:
+        0 5.5px 0 #1e293b,
+        0 9px 18px rgba(0, 0, 0, 0.42),
+        inset 0 6px 7px rgba(255, 255, 255, 0.55),
+        inset 0 -4px 6px rgba(0, 0, 0, 0.28);
+      overflow: hidden;
+    }
+
+    .corner-icon::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 10px;
+      right: 10px;
+      height: 15px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.52), rgba(255,255,255,0));
+      pointer-events: none;
+    }
+
+    .btn-blue .corner-icon   { background: linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1e40af 100%); }
+    .btn-indigo .corner-icon { background: linear-gradient(180deg, #818cf8 0%, #4f46e5 55%, #312e81 100%); }
+
+    .corner-label {
+      font-size: 12px;
+      letter-spacing: 0.6px;
+    }
+
+    /* ================= PANEL CHAT & ONLINE PLAYERS ================= */
+    .floating-panel {
+      position: fixed;
+      bottom: 94px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.92);
+      width: 320px;
+      max-width: 90vw;
+      background: linear-gradient(180deg, rgba(248,250,252,0.96) 0%, rgba(226,232,240,0.96) 100%);
+      border: 3.5px solid #334155;
+      border-radius: 22px;
+      padding: 12px 14px;
+      box-shadow: 0 8px 0 #1e293b, 0 16px 32px rgba(0,0,0,0.45);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 25;
+      opacity: 0;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .floating-panel.open {
+      display: flex;
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #1e293b;
+      font-size: 15px;
+      border-bottom: 2px solid #cbd5e1;
+      padding-bottom: 6px;
+    }
+
+    .mini-close {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      background: linear-gradient(180deg, #f87171, #dc2626);
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #7f1d1d;
+    }
+
+    .chat-messages {
+      max-height: 125px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 13px;
+      color: #1e293b;
+      padding-right: 4px;
+    }
+
+    .chat-line {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 5px 9px;
+      line-height: 1.3;
+    }
+
+    .chat-line b { color: #2563eb; }
+
+    .chat-form {
+      display: flex;
+      gap: 6px;
+    }
+
+    .chat-input {
+      flex: 1;
+      border: 2px solid #94a3b8;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      outline: none;
+      color: #0f172a;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .chat-input:focus { border-color: #3b82f6; }
+
+    .chat-send {
+      border: 2px solid #ffffff;
+      border-radius: 999px;
+      padding: 5px 14px;
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #075985;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 8px 11px;
+      color: #1e293b;
+      font-size: 13.5px;
+    }
+
+    .player-status-badge {
+      background: linear-gradient(180deg, #4ade80, #16a34a);
+      color: #ffffff;
+      font-size: 11px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1.5px solid #dcfce7;
+    }
+
+    /* ================= FLOATING 3D REP POPUPS & TOAST ================= */
+    #float-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      overflow: hidden;
+    }
+
+    .rep-popup {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 2.5px solid #ffffff;
+      font-size: 15px;
+      white-space: nowrap;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.7), 0 8px 16px rgba(0, 0, 0, 0.35);
+      animation: floatUpPop 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .rep-popup.str { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+    .rep-popup.xp  { background: linear-gradient(180deg, #fde047, #eab308); }
+    .rep-popup.lvl { background: linear-gradient(180deg, #f472b6, #db2777); font-size: 17px; }
+
+    @keyframes floatUpPop {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.6); }
+      18% { opacity: 1; transform: translate(-50%, -65%) scale(1.08); }
+      100% { opacity: 0; transform: translate(-50%, -185%) scale(0.95); }
+    }
+
+    #toast-container {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    .toast-msg {
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+      border: 2.5px solid #ffffff;
+      border-radius: 999px;
+      padding: 6px 18px;
+      font-size: 14px;
+      box-shadow: 0 4px 0 #92400e, 0 8px 16px rgba(0,0,0,0.35);
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(-10px) scale(0.8); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ================= MODAL POPUPS (INVENTORY & SETTINGS) ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.active { display: flex; }
+
+    .modal-box {
+      width: 92%;
+      max-width: 410px;
+      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+      border: 4px solid #334155;
+      border-radius: 28px;
+      padding: 20px;
+      box-shadow:
+        0 10px 0 #1e293b,
+        0 24px 40px rgba(0, 0, 0, 0.55),
+        inset 0 4px 6px #ffffff;
+      animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 22px;
+      color: #1e293b;
+    }
+
+    .close-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+      border: 3px solid #ffffff;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      box-shadow: 0 3.5px 0 #7f1d1d;
+    }
+
+    .inv-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .inv-slot {
+      position: relative;
+      background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 100%);
+      border: 3px solid #94a3b8;
+      border-radius: 18px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #64748b, inset 0 3px 4px #ffffff;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+      text-align: center;
+    }
+
+    .inv-slot:hover {
+      transform: translateY(-3px) scale(1.04);
+      border-color: #3b82f6;
+    }
+
+    .inv-slot.equipped {
+      background: linear-gradient(180deg, #dbeafe 0%, #93c5fd 100%);
+      border-color: #2563eb;
+      box-shadow: 0 4px 0 #1d4ed8, inset 0 3px 4px #ffffff;
+    }
+
+    .inv-slot .item-emoji { font-size: 30px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.25)); }
+    .inv-slot .item-name { font-size: 12.5px; color: #0f172a; line-height: 1.2; }
+    .inv-slot .item-sub { font-size: 11px; color: #1d4ed8; font-weight: 700; }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #ffffff;
+      padding: 11px 15px;
+      border-radius: 16px;
+      border: 2.5px solid #cbd5e1;
+      margin-bottom: 10px;
+      color: #1e293b;
+      font-size: 14.5px;
+      box-shadow: 0 3px 0 #cbd5e1;
+    }
+
+    .toggle-pill {
+      padding: 5px 15px;
+      border-radius: 999px;
+      border: 2.5px solid #ffffff;
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      color: #ffffff;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #14532d;
+      min-width: 72px;
+    }
+
+    .toggle-pill.off {
+      background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+      box-shadow: 0 3px 0 #334155;
+    }
+
+    .controls-guide {
+      background: #f1f5f9;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 11px 14px;
+      color: #334155;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .controls-guide b {
+      background: #e2e8f0;
+      border: 1.5px solid #94a3b8;
+      border-radius: 6px;
+      padding: 1px 6px;
+      color: #0f172a;
+      font-size: 12px;
+    }
+
+    /* ================= MOBILE TOUCH CONTROLS ================= */
+    .mobile-controls {
+      display: none;
+      position: absolute;
+      bottom: 98px;
+      left: 20px;
+      right: 20px;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .mobile-dpad {
+      position: relative;
+      width: 114px;
+      height: 114px;
+      pointer-events: auto;
+    }
+
+    .dpad-btn {
+      position: absolute;
+      width: 37px;
+      height: 37px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2.5px solid #1e293b;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 #1e293b;
+      color: #1e293b;
+    }
+
+    .dpad-up    { top: 0; left: 38px; }
+    .dpad-down  { bottom: 0; left: 38px; }
+    .dpad-left  { top: 38px; left: 0; }
+    .dpad-right { top: 38px; right: 0; }
+
+    .mobile-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .mob-act-btn {
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 2.5px solid #fff;
+      background: linear-gradient(180deg, #fb923c, #ea580c);
+      color: #fff;
+      font-size: 13px;
+      box-shadow: 0 4px 0 #9a3412;
+    }
+
+    @media (max-width: 768px) {
+      .progress-track { width: 112px; height: 15px; }
+      .xp-track { width: 150px; }
+      .stat-pill { width: 162px; height: 31px; }
+      .minimap-frame { width: 88px; height: 88px; padding: 6px; }
+      .mobile-controls { display: flex; }
+      .avatar-ring { width: 56px; height: 56px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Three.js Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Layer Floating Rep Feedback (+Kekuatan, +XP) -->
+  <div id="float-layer"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container"></div>
+
+  <!-- ================= PLAYFUL GLOSSY 3D HUD OVERLAY ================= -->
+  <div id="game-ui">
+
+    <!-- KIRI ATAS: Profil & Statistik -->
+    <div class="hud-top-left">
+      <div class="profile-card">
+        <div class="avatar-ring">
+          <!-- Stylized SVG Portrait sesuai karakter 3D -->
+          <svg width="48" height="48" viewBox="0 0 64 64">
+            <circle cx="32" cy="35" r="19" fill="#f1c28b" stroke="#2c1d14" stroke-width="2"/>
+            <path d="M13 31 C13 13, 51 13, 51 31 C45 23, 38 25, 32 23 C25 25, 19 23, 13 31 Z" fill="#231915"/>
+            <ellipse cx="25" cy="35" rx="2.6" ry="3.1" fill="#181210"/>
+            <ellipse cx="39" cy="35" rx="2.6" ry="3.1" fill="#181210"/>
+            <circle cx="24.2" cy="33.8" r="1" fill="#ffffff"/>
+            <circle cx="38.2" cy="33.8" r="1" fill="#ffffff"/>
+            <path d="M27.5 43 Q32 46.5 36.5 43" stroke="#7c4a32" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            <path d="M15 59 C16 49, 48 49, 49 59 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="2"/>
+          </svg>
+          <span class="crown-badge">👑</span>
+        </div>
+
+        <div class="bars-wrapper">
+          <div class="bar-row">
+            <div class="progress-track">
+              <div class="progress-fill hp-fill" id="energy-bar" style="width: 85%;"></div>
+            </div>
+            <span class="level-pill stroke-text" id="level-text">Lv. 3</span>
+          </div>
+          <div class="progress-track xp-track">
+            <div class="progress-fill xp-fill" id="xp-bar" style="width: 65%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-stack">
+        <div class="stat-pill stat-blue" id="pill-strength">
+          <span class="stat-icon">💪</span>
+          <span class="stat-label stroke-text">KEKUATAN</span>
+          <span class="stat-val stroke-text" id="val-strength">67</span>
+        </div>
+        <div class="stat-pill stat-cyan" id="pill-stamina">
+          <span class="stat-icon">⚡</span>
+          <span class="stat-label stroke-text">STAMINA</span>
+          <span class="stat-val stroke-text" id="val-stamina">19</span>
+        </div>
+        <div class="stat-pill stat-purple" id="pill-fat">
+          <span class="stat-icon">🔥</span>
+          <span class="stat-label stroke-text">LEMAK</span>
+          <span class="stat-val stroke-text" id="val-fat">47%</span>
+        </div>
+        <div class="stat-pill stat-magenta" id="pill-muscle">
+          <span class="stat-icon">❤️</span>
+          <span class="stat-label stroke-text">OTOT</span>
+          <span class="stat-val stroke-text" id="val-muscle">14%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TENGAH ATAS: Online Status -->
+    <div class="hud-top-center">
+      <div class="online-pill" id="online-pill-btn">
+        <span class="online-dot"></span>
+        <span class="stroke-text">1 online</span>
+      </div>
+    </div>
+
+    <!-- KANAN ATAS: Minimap Radar dengan Facing Cone -->
+    <div class="hud-top-right">
+      <div class="minimap-frame">
+        <div class="minimap-radar" id="minimap-radar">
+          <div class="radar-grid"></div>
+          <div class="radar-ring"></div>
+          <div class="player-marker" id="player-marker">
+            <div class="player-cone"></div>
+            <div class="player-dot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kontrol Sentuh Mobile -->
+    <div class="mobile-controls">
+      <div class="mobile-dpad">
+        <button class="dpad-btn dpad-up" data-key="KeyW">▲</button>
+        <button class="dpad-btn dpad-down" data-key="KeyS">▼</button>
+        <button class="dpad-btn dpad-left" data-key="KeyA">◀</button>
+        <button class="dpad-btn dpad-right" data-key="KeyD">▶</button>
+      </div>
+      <div class="mobile-actions">
+        <button class="mob-act-btn stroke-text" id="mob-jump">LOMPAT</button>
+      </div>
+    </div>
+
+    <!-- TENGAH BAWAH: Prompt Interaksi & Social Dock -->
+    <div class="hud-bottom-center">
+      <button class="interact-prompt hidden" id="interact-btn">
+        <span class="key-cap">E</span>
+        <span class="interact-text stroke-text" id="interact-label">Pakai Smith machine</span>
+      </button>
+
+      <div class="social-dock">
+        <button class="circle-btn btn-sky" id="btn-chat" title="Chat Gym">💬</button>
+        <button class="circle-btn btn-gold" id="btn-emote" title="Emote Pose">😄</button>
+        <button class="circle-btn btn-violet" id="btn-friends" title="Pemain Online">👥</button>
+      </div>
+    </div>
+
+    <!-- KIRI BAWAH: Inventory -->
+    <div class="hud-bottom-left">
+      <button class="corner-btn btn-blue" id="btn-inventory">
+        <span class="corner-icon">🎒</span>
+        <span class="corner-label stroke-text">INVENTORY</span>
+      </button>
+    </div>
+
+    <!-- KANAN BAWAH: Settings -->
+    <div class="hud-bottom-right">
+      <button class="corner-btn btn-indigo" id="btn-settings">
+        <span class="corner-icon">⚙️</span>
+        <span class="corner-label stroke-text">SETTINGS</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Panel Chat Toggle -->
+  <div class="floating-panel" id="panel-chat">
+    <div class="panel-header">
+      <span>💬 Gym Chat</span>
+      <button class="mini-close" data-close-panel="panel-chat">✕</button>
+    </div>
+    <div class="chat-messages" id="chat-messages">
+      <div class="chat-line"><b>Coach Bot:</b> Selamat datang di Virtual Gym! Dekati alat & tekan <b>E</b> untuk latihan.</div>
+    </div>
+    <form class="chat-form" id="chat-form">
+      <input class="chat-input" id="chat-input" type="text" placeholder="Ketik pesan..." maxlength="70" autocomplete="off" />
+      <button class="chat-send stroke-text" type="submit">Kirim</button>
+    </form>
+  </div>
+
+  <!-- Panel Online Players -->
+  <div class="floating-panel" id="panel-friends">
+    <div class="panel-header">
+      <span>👥 Pemain Online (1)</span>
+      <button class="mini-close" data-close-panel="panel-friends">✕</button>
+    </div>
+    <div class="player-row">
+      <span>🧑🏻 <b>Kamu</b> (Lv. <span id="panel-lv">3</span>)</span>
+      <span class="player-status-badge" id="panel-activity">Di Gym</span>
+    </div>
+  </div>
+
+  <!-- Modal Inventory -->
+  <div class="modal-backdrop" id="modal-inventory">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">🎒 Tas Gym (Inventory)</h3>
+        <button class="close-btn" data-close="modal-inventory">✕</button>
+      </div>
+      <div class="inv-grid">
+        <div class="inv-slot" id="item-shake">
+          <span class="item-emoji">🥤</span>
+          <span class="item-name">Protein Shake</span>
+          <span class="item-sub">+25 Stamina</span>
+        </div>
+        <div class="inv-slot" id="item-wraps">
+          <span class="item-emoji">🥊</span>
+          <span class="item-name">Wrist Wraps</span>
+          <span class="item-sub" id="wraps-status">+1 Kekuatan/Rep</span>
+        </div>
+        <div class="inv-slot" id="item-belt">
+          <span class="item-emoji">🥋</span>
+          <span class="item-name">Lifting Belt</span>
+          <span class="item-sub" id="belt-status">Hemat Stamina</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Settings -->
+  <div class="modal-backdrop" id="modal-settings">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">⚙️ Pengaturan & Kontrol</h3>
+        <button class="close-btn" data-close="modal-settings">✕</button>
+      </div>
+      <div class="setting-row">
+        <span>Bayangan Halus (PCF Soft)</span>
+        <button class="toggle-pill" id="toggle-shadows">ON</button>
+      </div>
+      <div class="setting-row">
+        <span>Refleksi PBR (RoomEnv)</span>
+        <button class="toggle-pill" id="toggle-pbr">ON</button>
+      </div>
+      <div class="setting-row">
+        <span>Mode Kamera</span>
+        <button class="toggle-pill" id="toggle-cam">FOLLOW</button>
+      </div>
+      <div class="controls-guide">
+        <b>WASD</b> / <b>Panah</b> : Jalan &nbsp;•&nbsp; <b>Shift</b> : Lari<br>
+        <b>Space</b> : Lompat &nbsp;•&nbsp; <b>E</b> : Mulai / Selesai Latihan<br>
+        <b>Drag Mouse</b> : Putar Kamera &nbsp;•&nbsp; <b>Scroll</b> : Zoom
+      </div>
+    </div>
+  </div>
+
+  <!-- ES Module Import Map Three.js (r164 mendukung scene.environmentIntensity & RoomEnvironment) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // ==================== 1. STATE GAME & PENGATURAN ====================
+    const state = {
+      level: 3,
+      xp: 65,
+      energy: 85,
+      strength: 67,
+      stamina: 19,
+      fat: 47,
+      muscle: 14,
+      wristWrapsEquipped: false,
+      liftingBeltEquipped: false,
+      // Status animasi & interaksi
+      mode: 'free', // 'free' | 'workout' | 'emote'
+      activeMachine: null,
+      nearMachine: null,
+      workoutTime: 0,
+      repCount: 0,
+      lastCycleIndex: 0,
+      // Emote
+      emoteIndex: 0,
+      emoteTimer: 0,
+      // Jump fisika
+      jumpY: 0,
+      jumpVel: 0,
+      isGrounded: true,
+      // Kamera & Grafik
+      cameraFollow: true,
+      shadowsEnabled: true,
+      pbrEnabled: true
+    };
+
+    const keys = {};
+    const machines = [];
+    const colliders = [];
+
+    // ==================== 2. RENDERER, SCENE & PBR ENVIRONMENT ====================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9bd0ff);
+
+    const camera = new THREE.PerspectiveCamera(47, window.innerWidth / window.innerHeight, 0.1, 100);
+    // Framing elevated angled view mirip referensi: bench kiri, smith belakang, cable kanan, plate machine depan kanan
+    camera.position.set(-0.6, 4.35, 8.3);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // PMREM RoomEnvironment untuk refleksi PBR autentik pada besi chrome, kulit sintetis, & matras karet
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnvTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = roomEnvTexture;
+    scene.environmentIntensity = 0.55;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.minPolarAngle = 0.25;
+    controls.minDistance = 3.5;
+    controls.maxDistance = 15.5;
+    controls.target.set(0.2, 1.25, -1.4);
+
+    // ==================== 3. PENCAHAYAAN MODERN ====================
+    const hemiLight = new THREE.HemisphereLight(0xddeeff, 0x2a2520, 0.65);
+    hemiLight.position.set(0, 14, 0);
+    scene.add(hemiLight);
+
+    // Cahaya matahari hangat masuk dari jendela panorama belakang & kanan
+    const dirLight = new THREE.DirectionalLight(0xfff4e0, 1.45);
+    dirLight.position.set(11, 15, -11);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 42;
+    const shadowBound = 14.5;
+    dirLight.shadow.camera.left = -shadowBound;
+    dirLight.shadow.camera.right = shadowBound;
+    dirLight.shadow.camera.top = shadowBound;
+    dirLight.shadow.camera.bottom = -shadowBound;
+    dirLight.shadow.bias = -0.00045;
+    dirLight.shadow.normalBias = 0.02;
+    scene.add(dirLight);
+
+    // ==================== 4. GENERATOR TEKSTUR PROSEDURAL CANVAS ====================
+    function createRubberMatMaps() {
+      const size = 512;
+      const diffCanvas = document.createElement('canvas');
+      const bumpCanvas = document.createElement('canvas');
+      const roughCanvas = document.createElement('canvas');
+      diffCanvas.width = bumpCanvas.width = roughCanvas.width = size;
+      diffCanvas.height = bumpCanvas.height = roughCanvas.height = size;
+
+      const dCtx = diffCanvas.getContext('2d');
+      const bCtx = bumpCanvas.getContext('2d');
+      const rCtx = roughCanvas.getContext('2d');
+
+      // Warna dasar arang/charcoal gelap
+      dCtx.fillStyle = '#33363e';
+      dCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#c4c4c4'; // ~0.77 roughness dasar
+      rCtx.fillRect(0, 0, size, size);
+
+      // Bintik-bintik halus tekstur karet gym
+      for (let i = 0; i < 11000; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const w = Math.random() > 0.7 ? 3 : 2;
+        const bright = Math.random();
+        if (bright > 0.65) {
+          dCtx.fillStyle = '#41454f';
+          bCtx.fillStyle = '#a8a8a8';
+          rCtx.fillStyle = '#9e9e9e'; // sedikit specular sheen
+        } else if (bright > 0.3) {
+          dCtx.fillStyle = '#2b2e35';
+          bCtx.fillStyle = '#606060';
+          rCtx.fillStyle = '#d4d4d4';
+        } else {
+          dCtx.fillStyle = '#4c4f58';
+          bCtx.fillStyle = '#b8b8b8';
+          rCtx.fillStyle = '#b0b0b0';
+        }
+        dCtx.fillRect(x, y, w, w);
+        bCtx.fillRect(x, y, w, w);
+        rCtx.fillRect(x, y, w, w);
+      }
+
+      // Garis sambungan kotak ubin matras (bevel seam gelap)
+      dCtx.strokeStyle = '#1b1d22';
+      dCtx.lineWidth = 7;
+      dCtx.strokeRect(0, 0, size, size);
+
+      bCtx.strokeStyle = '#1a1a1a';
+      bCtx.lineWidth = 8;
+      bCtx.strokeRect(0, 0, size, size);
+
+      rCtx.strokeStyle = '#f0f0f0';
+      rCtx.lineWidth = 7;
+      rCtx.strokeRect(0, 0, size, size);
+
+      const makeTex = (canvas, isColor = false) => {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(14, 11);
+        tex.anisotropy = 8;
+        if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      };
+
+      return {
+        map: makeTex(diffCanvas, true),
+        bumpMap: makeTex(bumpCanvas, false),
+        roughnessMap: makeTex(roughCanvas, false)
+      };
+    }
+
+    function createCityPanoramaTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1280;
+      c.height = 320;
+      const ctx = c.getContext('2d');
+
+      // Langit siang hari biru jernih
+      const sky = ctx.createLinearGradient(0, 0, 0, 320);
+      sky.addColorStop(0, '#60b6f7');
+      sky.addColorStop(0.55, '#bae6fd');
+      sky.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1280, 320);
+
+      // Awan lembut
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      const clouds = [[110, 68, 1.0], [340, 52, 1.2], [620, 74, 0.95], [890, 56, 1.15], [1140, 72, 1.0]];
+      clouds.forEach(([cx, cy, s]) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 20 * s, cy - 8 * s, 24 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 44 * s, cy - 2 * s, 21 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 60 * s, cy + 5 * s, 15 * s, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Siluet gedung-gedung kota lapis belakang
+      for (let x = 0; x < 1280; x += 52) {
+        const h = 85 + ((x * 47) % 105);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(x, 265 - h, 44, h);
+      }
+
+      // Gedung lapis depan + jendela rapi
+      for (let x = 14; x < 1280; x += 64) {
+        const h = 75 + ((x * 29) % 95);
+        const w = 44;
+        ctx.fillStyle = (x % 128 === 14) ? '#94a3b8' : '#b4c2d4';
+        ctx.fillRect(x, 265 - h, w, h);
+
+        ctx.fillStyle = '#eef6ff';
+        for (let wy = 265 - h + 10; wy < 252; wy += 14) {
+          for (let wx = x + 6; wx < x + w - 8; wx += 11) {
+            ctx.fillRect(wx, wy, 6, 8);
+          }
+        }
+      }
+
+      // Pepohonan hijau & taman di bawah
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(0, 262, 1280, 58);
+      for (let tx = 16; tx < 1280; tx += 36) {
+        const r = 16 + (tx % 9);
+        ctx.fillStyle = (tx % 72 === 16) ? '#22c55e' : '#34d399';
+        ctx.beginPath();
+        ctx.arc(tx, 260, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.repeat.set(1.6, 1);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createBannerTexture(text) {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 110;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1e2028';
+      ctx.fillRect(0, 0, 1024, 110);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 40px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 512, 57);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createGymPosterTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 384;
+      const ctx = c.getContext('2d');
+
+      // Background navy gelap
+      ctx.fillStyle = '#1e2942';
+      ctx.fillRect(0, 0, 256, 384);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 248, 376);
+
+      // Ikon Dumbbell Putih
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(72, 106, 112, 14);
+      ctx.fillRect(54, 86, 20, 54);
+      ctx.fillRect(182, 86, 20, 54);
+      ctx.fillRect(42, 95, 10, 36);
+      ctx.fillRect(204, 95, 10, 36);
+
+      // Teks "STRONGER EVERYDAY"
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 28px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('STRONGER', 128, 210);
+      ctx.fillStyle = '#fb923c';
+      ctx.font = '700 24px Fredoka, sans-serif';
+      ctx.fillText('EVERYDAY', 128, 242);
+
+      // Garis kurva aksen oranye
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(64, 295);
+      ctx.quadraticCurveTo(128, 275, 192, 295);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createContactShadowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 58);
+      g.addColorStop(0, 'rgba(10, 10, 15, 0.58)');
+      g.addColorStop(0.55, 'rgba(10, 10, 15, 0.28)');
+      g.addColorStop(1, 'rgba(10, 10, 15, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ==================== 5. INTERIOR GYM LENGKAP ====================
+    const gymGroup = new THREE.Group();
+    scene.add(gymGroup);
+
+    // A. Lantai Matras Karet PBR
+    const matMaps = createRubberMatMaps();
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: matMaps.map,
+      bumpMap: matMaps.bumpMap,
+      bumpScale: 0.018,
+      roughnessMap: matMaps.roughnessMap,
+      roughness: 0.85,
+      metalness: 0.08,
+      envMapIntensity: 0.65
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(25, 20), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    gymGroup.add(floor);
+
+    // B. Garis Oranye Zona Free-Weight
+    const orangeZoneMat = new THREE.MeshStandardMaterial({
+      color: 0xea7220,
+      roughness: 0.52,
+      metalness: 0.05
+    });
+    const addZoneBar = (w, d, x, z) => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.014, d), orangeZoneMat);
+      bar.position.set(x, 0.007, z);
+      bar.receiveShadow = true;
+      gymGroup.add(bar);
+    };
+    addZoneBar(12.2, 0.24, -5.0, 1.55);   // Garis depan
+    addZoneBar(0.24, 5.7, 1.0, -1.2);     // Garis samping kanan zona
+    addZoneBar(12.2, 0.24, -5.0, -3.95);  // Garis belakang zona
+
+    // C. Dinding Bawah Royal Blue + Trim Oranye + Jendela Panorama + Dinding Atas Warm Beige
+    const wallBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.55 });
+    const trimOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+    const wallWarmBeigeMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.88 });
+    const frameDarkMat = new THREE.MeshStandardMaterial({ color: 0x263248, metalness: 0.35, roughness: 0.45 });
+    const skylineMat = new THREE.MeshBasicMaterial({ map: createCityPanoramaTexture() });
+
+    // -- Dinding Belakang (Z = -8.5)
+    const backBlue = new THREE.Mesh(new THREE.BoxGeometry(25, 1.15, 0.3), wallBlueMat);
+    backBlue.position.set(0, 0.575, -8.5);
+    backBlue.receiveShadow = true;
+    gymGroup.add(backBlue);
+
+    const backTrim = new THREE.Mesh(new THREE.BoxGeometry(25, 0.14, 0.34), trimOrangeMat);
+    backTrim.position.set(0, 1.22, -8.5);
+    gymGroup.add(backTrim);
+
+    const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(24.8, 2.25), skylineMat);
+    backGlass.position.set(0, 2.4, -8.36);
+    gymGroup.add(backGlass);
+
+    // Kusen vertikal jendela belakang
+    for (let x = -11.5; x <= 11.5; x += 2.3) {
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.25, 0.14), frameDarkMat);
+      mullion.position.set(x, 2.4, -8.32);
+      gymGroup.add(mullion);
+    }
+    const backTopFrame = new THREE.Mesh(new THREE.BoxGeometry(25, 0.12, 0.22), frameDarkMat);
+    backTopFrame.position.set(0, 3.52, -8.34);
+    gymGroup.add(backTopFrame);
+
+    const backUpperWall = new THREE.Mesh(new THREE.BoxGeometry(25, 2.45, 0.3), wallWarmBeigeMat);
+    backUpperWall.position.set(0, 4.78, -8.45);
+    backUpperWall.receiveShadow = true;
+    gymGroup.add(backUpperWall);
+
+    // -- Dinding Kanan (X = +11)
+    const rightBlue = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.15, 20), wallBlueMat);
+    rightBlue.position.set(11, 0.575, 1.2);
+    rightBlue.receiveShadow = true;
+    gymGroup.add(rightBlue);
+
+    const rightTrim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 20), trimOrangeMat);
+    rightTrim.position.set(11, 1.22, 1.2);
+    gymGroup.add(rightTrim);
+
+    const rightGlass = new THREE.Mesh(new THREE.PlaneGeometry(19.8, 2.25), skylineMat);
+    rightGlass.rotation.y = -Math.PI / 2;
+    rightGlass.position.set(10.86, 2.4, 1.2);
+    gymGroup.add(rightGlass);
+
+    for (let z = -7.5; z <= 9.5; z += 2.4) {
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.25, 0.08), frameDarkMat);
+      mullion.position.set(10.82, 2.4, z);
+      gymGroup.add(mullion);
+    }
+    const rightTopFrame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 20), frameDarkMat);
+    rightTopFrame.position.set(10.84, 3.52, 1.2);
+    gymGroup.add(rightTopFrame);
+
+    const rightUpperWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.45, 20), wallWarmBeigeMat);
+    rightUpperWall.position.set(10.95, 4.78, 1.2);
+    rightUpperWall.receiveShadow = true;
+    gymGroup.add(rightUpperWall);
+
+    // -- Plafon Warm Off-White Matte + Recessed LED Panels + PointLights Hangat
+    const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd5, roughness: 0.92 });
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(26, 22), ceilingMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, 5.95, 0.5);
+    gymGroup.add(ceiling);
+
+    const ledPanelMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff0d4,
+      emissiveIntensity: 2.2,
+      roughness: 0.2
+    });
+    const ledFrameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.4, roughness: 0.5 });
+
+    const ledCoords = [[-4.8, -3.6], [2.4, -3.6], [7.2, -3.6], [-4.8, 1.8], [2.6, 1.8], [7.2, 1.8]];
+    ledCoords.forEach(([lx, lz], idx) => {
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.09, 0.62), ledFrameMat);
+      housing.position.set(lx, 5.91, lz);
+      gymGroup.add(housing);
+
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.06, 0.46), ledPanelMat);
+      glow.position.set(lx, 5.88, lz);
+      gymGroup.add(glow);
+
+      // Tambahkan PointLight hangat pada 4 titik strategis agar performa tetap 60fps
+      if (idx === 0 || idx === 1 || idx === 3 || idx === 4) {
+        const pt = new THREE.PointLight(0xffe7c4, 9.5, 14.5, 1.6);
+        pt.position.set(lx, 5.5, lz);
+        gymGroup.add(pt);
+      }
+    });
+
+    // D. Fitur Dinding Belakang: Panel Slate-Blue + Banner Motivasi + Poster Dumbbell
+    const slatePanel = new THREE.Mesh(
+      new THREE.BoxGeometry(9.6, 1.65, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x6f84a8, roughness: 0.68 })
+    );
+    slatePanel.position.set(-2.6, 2.05, -8.2);
+    slatePanel.receiveShadow = true;
+    gymGroup.add(slatePanel);
+
+    const quoteBanner = new THREE.Mesh(
+      new THREE.BoxGeometry(9.6, 0.48, 0.18),
+      new THREE.MeshStandardMaterial({ map: createBannerTexture('RUN THE DAY BEFORE IT RUNS YOU'), roughness: 0.4 })
+    );
+    quoteBanner.position.set(-2.6, 3.05, -8.18);
+    gymGroup.add(quoteBanner);
+
+    const gymPoster = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 1.72, 0.08),
+      new THREE.MeshStandardMaterial({ map: createGymPosterTexture(), roughness: 0.45 })
+    );
+    gymPoster.position.set(3.45, 2.32, -8.22);
+    gymGroup.add(gymPoster);
+
+    // ==================== 6. MATERIAL & ALAT-ALAT GYM 3D ====================
+    const chromeMat = new THREE.MeshStandardMaterial({
+      color: 0xe5e9f0,
+      metalness: 0.82,
+      roughness: 0.22,
+      envMapIntensity: 1.15
+    });
+    const whiteMetalMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.35,
+      roughness: 0.32
+    });
+    const darkSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x2c323d,
+      metalness: 0.55,
+      roughness: 0.42
+    });
+    const rubberPlateMat = new THREE.MeshStandardMaterial({
+      color: 0x22262e,
+      metalness: 0.18,
+      roughness: 0.68
+    });
+    const blueLeatherMat = new THREE.MeshStandardMaterial({
+      color: 0x2d66e5,
+      roughness: 0.38,
+      metalness: 0.06,
+      envMapIntensity: 0.85
+    });
+    const bluePlateMat = new THREE.MeshStandardMaterial({
+      color: 0x3b73f0,
+      roughness: 0.35,
+      metalness: 0.2,
+      envMapIntensity: 0.9
+    });
+    const orangePlateAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xf97316,
+      roughness: 0.38,
+      metalness: 0.15
+    });
+
+    // Helper: Indikator Cincin Emas di lantai saat pemain mendekati alat
+    const activeRingGeo = new THREE.RingGeometry(0.75, 0.94, 40);
+    const activeRingMat = new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide
+    });
+    const floorIndicatorRing = new THREE.Mesh(activeRingGeo, activeRingMat);
+    floorIndicatorRing.rotation.x = -Math.PI / 2;
+    floorIndicatorRing.position.y = 0.018;
+    floorIndicatorRing.visible = false;
+    scene.add(floorIndicatorRing);
+
+    // A. TWO BENCH PRESS STATIONS (Zona Oranye Kiri-Tengah)
+    function createBenchPress(x, z, id) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+
+      // Rangka kaki bench
+      const baseBar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 1.55), darkSteelMat);
+      baseBar.position.set(0, 0.03, 0.1);
+      baseBar.receiveShadow = true;
+      group.add(baseBar);
+
+      const postFront = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 12), darkSteelMat);
+      postFront.position.set(0, 0.24, 0.65);
+      postFront.castShadow = true;
+      group.add(postFront);
+
+      const postRear = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 12), darkSteelMat);
+      postRear.position.set(0, 0.24, -0.35);
+      postRear.castShadow = true;
+      group.add(postRear);
+
+      // Bantalan kulit sintetis biru yang membulat rapi
+      const padBase = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.11, 1.38), blueLeatherMat);
+      padBase.position.set(0, 0.49, 0.16);
+      padBase.castShadow = true;
+      padBase.receiveShadow = true;
+      group.add(padBase);
+
+      // Tiang rack chrome kiri & kanan + kait pengaman
+      [-0.68, 0.68].forEach(px => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.56), darkSteelMat);
+        foot.position.set(px, 0.025, -0.45);
+        group.add(foot);
+
+        const upright = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.24, 14), chromeMat);
+        upright.position.set(px, 0.62, -0.45);
+        upright.castShadow = true;
+        group.add(upright);
+
+        const hook = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.14), darkSteelMat);
+        hook.position.set(px, 1.18, -0.42);
+        group.add(hook);
+      });
+
+      // Barbell & Plate Beban (bisa naik-turun saat dipakai!)
+      const barGroup = new THREE.Group();
+      barGroup.position.set(0, 1.22, -0.4);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.25, 16), chromeMat);
+      shaft.rotation.z = Math.PI / 2;
+      shaft.castShadow = true;
+      barGroup.add(shaft);
+
+      [-0.86, 0.86].forEach(wx => {
+        const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.055, 24), rubberPlateMat);
+        p1.rotation.z = Math.PI / 2;
+        p1.position.x = wx;
+        p1.castShadow = true;
+        barGroup.add(p1);
+
+        const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.045, 24), rubberPlateMat);
+        p2.rotation.z = Math.PI / 2;
+        p2.position.x = wx + (wx > 0 ? 0.055 : -0.055);
+        p2.castShadow = true;
+        barGroup.add(p2);
+      });
+      group.add(barGroup);
+      gymGroup.add(group);
+
+      colliders.push({ minX: x - 1.1, maxX: x + 1.1, minZ: z - 0.85, maxZ: z + 0.95 });
+      machines.push({
+        id,
+        type: 'bench',
+        name: 'Bench Press',
+        position: new THREE.Vector3(x, 0, z + 0.35),
+        interactPoint: new THREE.Vector3(x, 0, z + 1.15),
+        workoutPos: new THREE.Vector3(x, 0, z + 0.22),
+        workoutRotY: 0,
+        radius: 1.65,
+        barGroup,
+        baseBarY: 1.22,
+        baseBarZ: -0.4
+      });
+    }
+
+    createBenchPress(-5.3, -1.35, 'bench-1');
+    createBenchPress(-1.85, -1.35, 'bench-2');
+
+    // B. TWO SMITH MACHINES (Belakang-Tengah)
+    function createSmithMachine(x, z, id) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+
+      // Platform karet gelap
+      const platform = new THREE.Mesh(
+        new THREE.BoxGeometry(2.35, 0.05, 1.85),
+        new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.85 })
+      );
+      platform.position.set(0, 0.025, 0.15);
+      platform.receiveShadow = true;
+      group.add(platform);
+
+      // Tiang & rel pemandu vertikal
+      [-0.95, 0.95].forEach(px => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.38, 0.09), whiteMetalMat);
+        post.position.set(px, 1.19, -0.25);
+        post.castShadow = true;
+        group.add(post);
+
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.28, 12), chromeMat);
+        rail.position.set(px, 1.16, -0.08);
+        group.add(rail);
+
+        // Kait pengaman oranye
+        const safety = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.16), orangePlateAccentMat);
+        safety.position.set(px, 0.85, -0.1);
+        group.add(safety);
+      });
+
+      const topCross = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.1, 0.12), whiteMetalMat);
+      topCross.position.set(0, 2.36, -0.25);
+      topCross.castShadow = true;
+      group.add(topCross);
+
+      // Barbell yang meluncur di rel
+      const barGroup = new THREE.Group();
+      barGroup.position.set(0, 1.44, -0.08);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 2.45, 16), chromeMat);
+      bar.rotation.z = Math.PI / 2;
+      bar.castShadow = true;
+      barGroup.add(bar);
+
+      [-0.86, 0.86].forEach(wx => {
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 14), darkSteelMat);
+        sleeve.rotation.z = Math.PI / 2;
+        sleeve.position.x = wx * 1.1;
+        barGroup.add(sleeve);
+
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 24), darkSteelMat);
+        plate.rotation.z = Math.PI / 2;
+        plate.position.x = wx;
+        plate.castShadow = true;
+        barGroup.add(plate);
+
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.068, 20), orangePlateAccentMat);
+        rim.rotation.z = Math.PI / 2;
+        rim.position.x = wx;
+        barGroup.add(rim);
+      });
+      group.add(barGroup);
+      gymGroup.add(group);
+
+      colliders.push({ minX: x - 1.15, maxX: x + 1.15, minZ: z - 0.55, maxZ: z + 0.15 });
+      machines.push({
+        id,
+        type: 'smith',
+        name: 'Smith machine',
+        position: new THREE.Vector3(x, 0, z + 0.25),
+        interactPoint: new THREE.Vector3(x, 0, z + 0.45),
+        workoutPos: new THREE.Vector3(x, 0, z - 0.02),
+        workoutRotY: 0,
+        radius: 1.65,
+        barGroup,
+        baseBarY: 1.44
+      });
+    }
+
+    createSmithMachine(-0.85, -5.2, 'smith-1');
+    createSmithMachine(2.4, -5.2, 'smith-2');
+
+    // C. TWO CABLE MACHINES (Sepanjang Jendela Kanan, dengan Tumpukan Beban Biru & Kabel Animasi)
+    function createCableMachine(x, z, id) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      group.rotation.y = -Math.PI / 2; // Menghadap ke kiri (-X)
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.06, 1.15), darkSteelMat);
+      base.position.set(0, 0.03, 0);
+      base.receiveShadow = true;
+      group.add(base);
+
+      [-0.56, 0.56].forEach(px => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.085, 2.38, 0.085), whiteMetalMat);
+        post.position.set(px, 1.19, -0.15);
+        post.castShadow = true;
+        group.add(post);
+      });
+
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.14), whiteMetalMat);
+      topBeam.position.set(0, 2.36, -0.15);
+      topBeam.castShadow = true;
+      group.add(topBeam);
+
+      // Batang pemandu chrome untuk tumpukan beban
+      [-0.14, 0.14].forEach(rx => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 2.15, 10), chromeMat);
+        rod.position.set(rx, 1.15, -0.15);
+        group.add(rod);
+      });
+
+      // Tumpukan beban biru bergerak (Weight Stack)
+      const weightStack = new THREE.Group();
+      weightStack.position.set(0, 0.25, -0.15);
+      for (let i = 0; i < 6; i++) {
+        const brick = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.22), bluePlateMat);
+        brick.position.y = i * 0.125;
+        brick.castShadow = true;
+        weightStack.add(brick);
+      }
+      group.add(weightStack);
+
+      // Pulley & Handle Kabel (di sisi depan mesin, lokal +Z -> world -X)
+      const pulley = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 16), darkSteelMat);
+      pulley.rotation.z = Math.PI / 2;
+      pulley.position.set(0, 1.15, 0.08);
+      group.add(pulley);
+
+      const handleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 12), chromeMat);
+      handleBar.rotation.z = Math.PI / 2;
+      handleBar.position.set(0, 1.12, 0.36);
+      group.add(handleBar);
+
+      // Kabel fleksibel (Cylinder yang discale dinamis antara pulley dan handleBar)
+      const cableMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.008, 1, 8),
+        new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 })
+      );
+      cableMesh.rotation.x = Math.PI / 2;
+      cableMesh.position.set(0, 1.13, 0.22);
+      cableMesh.scale.set(1, 0.28, 1);
+      group.add(cableMesh);
+
+      gymGroup.add(group);
+
+      colliders.push({ minX: x - 0.65, maxX: x + 0.65, minZ: z - 0.72, maxZ: z + 0.72 });
+      machines.push({
+        id,
+        type: 'cable',
+        name: 'Cable Machine',
+        position: new THREE.Vector3(x - 0.55, 0, z),
+        interactPoint: new THREE.Vector3(x - 1.25, 0, z),
+        workoutPos: new THREE.Vector3(x - 1.15, 0, z),
+        workoutRotY: Math.PI / 2, // Menghadap +X ke arah mesin kabel
+        radius: 1.65,
+        weightStack,
+        handleBar,
+        cableMesh,
+        baseStackY: 0.25
+      });
+    }
+
+    createCableMachine(8.1, -5.0, 'cable-1');
+    createCableMachine(8.5, -2.0, 'cable-2');
+
+    // D. TWO FOREGROUND PLATE-LOADED MACHINES (Kanan-Bawah Foreground sesuai referensi)
+    function createPlateLoadedMachine(x, z, rotY, id) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      group.rotation.y = rotY;
+
+      // Platform dasar gelap
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 1.85), darkSteelMat);
+      base.position.set(0, 0.035, 0);
+      base.receiveShadow = true;
+      group.add(base);
+
+      // Tiang sandaran & bantalan punggung + kursi biru
+      const seatPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.12), whiteMetalMat);
+      seatPost.position.set(0, 0.28, 0.25);
+      seatPost.castShadow = true;
+      group.add(seatPost);
+
+      const seatPad = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.1, 0.48), blueLeatherMat);
+      seatPad.position.set(0, 0.56, 0.28);
+      seatPad.castShadow = true;
+      group.add(seatPad);
+
+      const backSupport = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, 0.12), whiteMetalMat);
+      backSupport.position.set(0, 0.78, 0.58);
+      backSupport.rotation.x = 0.12;
+      backSupport.castShadow = true;
+      group.add(backSupport);
+
+      const backPad = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.1), blueLeatherMat);
+      backPad.position.set(0, 0.96, 0.51);
+      backPad.rotation.x = 0.12;
+      backPad.castShadow = true;
+      group.add(backPad);
+
+      // Rangka depan penopang poros tuas
+      const frontTower = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 0.16), whiteMetalMat);
+      frontTower.position.set(0, 0.7, -0.58);
+      frontTower.castShadow = true;
+      group.add(frontTower);
+
+      // Pijakan kaki di depan
+      [-0.22, 0.22].forEach(fx => {
+        const footPad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.35), darkSteelMat);
+        footPad.position.set(fx, 0.11, -0.25);
+        group.add(footPad);
+      });
+
+      // Lengan Tuas Berporos + Plate Biru Besar (berputar mulus saat dipakai!)
+      const pivotArm = new THREE.Group();
+      pivotArm.position.set(0, 1.28, -0.52);
+
+      // Batang poros horizontal
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.15, 16), chromeMat);
+      axle.rotation.z = Math.PI / 2;
+      pivotArm.add(axle);
+
+      // Dua lengan putih/perak + pegangan + plate bundar biru besar
+      [-0.45, 0.45].forEach(sx => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.12), whiteMetalMat);
+        arm.position.set(sx, -0.26, 0.26);
+        arm.rotation.x = -0.35;
+        arm.castShadow = true;
+        pivotArm.add(arm);
+
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 12), darkSteelMat);
+        grip.rotation.z = Math.PI / 2;
+        grip.position.set(sx * 0.78, -0.45, 0.44);
+        pivotArm.add(grip);
+
+        // Plate beban biru bundar besar (ikonik dari referensi)
+        const bigPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.09, 28), bluePlateMat);
+        bigPlate.rotation.z = Math.PI / 2;
+        bigPlate.position.set(sx * 1.28, -0.15, -0.05);
+        bigPlate.castShadow = true;
+        pivotArm.add(bigPlate);
+
+        const plateHub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.105, 16), chromeMat);
+        plateHub.rotation.z = Math.PI / 2;
+        plateHub.position.set(sx * 1.28, -0.15, -0.05);
+        pivotArm.add(plateHub);
+      });
+
+      // Penutup kepala rangka atas (putih mengkilap)
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.16), whiteMetalMat);
+      cap.position.set(0, 0.14, 0);
+      cap.castShadow = true;
+      pivotArm.add(cap);
+
+      group.add(pivotArm);
+      gymGroup.add(group);
+
+      colliders.push({ minX: x - 0.85, maxX: x + 0.85, minZ: z - 0.95, maxZ: z + 0.95 });
+
+      // Posisi duduk menghadap -Z lokal (ke arah pegangan tuas)
+      const localSeat = new THREE.Vector3(0, 0, 0.22).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      const localInteract = new THREE.Vector3(-0.95, 0, 0.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+
+      machines.push({
+        id,
+        type: 'plate',
+        name: 'Chest Press',
+        position: new THREE.Vector3(x, 0, z),
+        interactPoint: new THREE.Vector3(x + localInteract.x, 0, z + localInteract.z),
+        workoutPos: new THREE.Vector3(x + localSeat.x, 0, z + localSeat.z),
+        workoutRotY: rotY + Math.PI, // Menghadap pegangan tuas
+        radius: 1.75,
+        pivotArm
+      });
+    }
+
+    createPlateLoadedMachine(2.35, 3.65, -0.42, 'plate-1');
+    createPlateLoadedMachine(5.35, 2.75, -0.42, 'plate-2');
+
+    // Tambahkan titik-titik alat gym ke Minimap Radar
+    const minimapRadar = document.getElementById('minimap-radar');
+    machines.forEach(m => {
+      const dot = document.createElement('div');
+      dot.className = 'radar-equip';
+      const px = 50 + (m.position.x / 23) * 78;
+      const py = 50 + (m.position.z / 18) * 78;
+      dot.style.left = `${px}%`;
+      dot.style.top = `${py}%`;
+      minimapRadar.appendChild(dot);
+    });
+
+    // ==================== 7. KARAKTER 3D STYLIZED-REALISTIS DENGAN RIG ARTIKULASI PENUH ====================
+    function buildArticulatedCharacter() {
+      const root = new THREE.Group();
+      root.position.set(0.15, 0, -1.65);
+
+      // Material PBR Karakter
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c08d, roughness: 0.56, metalness: 0.02 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.68, metalness: 0.02 });
+      const collarMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x222042, roughness: 0.78, metalness: 0.03 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x241a16, roughness: 0.45, metalness: 0.06 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.04 });
+      const soleMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.62 });
+      const scleraMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
+      const irisMat = new THREE.MeshStandardMaterial({ color: 0x1a120f, roughness: 0.1, metalness: 0.15 });
+      const specMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const lipMat = new THREE.MeshStandardMaterial({ color: 0xb97a63, roughness: 0.5 });
+
+      // Contact Shadow Decal menempel lantai (ikut scale saat lompat)
+      const contactShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.88, 0.88),
+        new THREE.MeshBasicMaterial({
+          map: createContactShadowTexture(),
+          transparent: true,
+          depthWrite: false
+        })
+      );
+      contactShadow.rotation.x = -Math.PI / 2;
+      contactShadow.position.y = 0.009;
+      root.add(contactShadow);
+
+      // HIPS (Pusat gravitasi karakter: y = 0.78 agar telapak sepatu tepat di y = 0.00)
+      const hips = new THREE.Group();
+      hips.position.y = 0.78;
+      root.add(hips);
+
+      const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.165, 0.08, 10, 18), pantsMat);
+      pelvis.rotation.z = Math.PI / 2;
+      pelvis.scale.set(0.95, 1.0, 0.88);
+      pelvis.castShadow = true;
+      hips.add(pelvis);
+
+      // TORSO / CHEST
+      const torso = new THREE.Group();
+      torso.position.y = 0.05;
+      hips.add(torso);
+
+      // Badan kaos putih fitted dengan bahu & pinggang halus
+      const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.195, 0.25, 14, 24), shirtMat);
+      chest.position.y = 0.23;
+      chest.scale.set(1.06, 1.0, 0.82);
+      chest.castShadow = true;
+      chest.receiveShadow = true;
+      torso.add(chest);
+
+      const shirtHem = new THREE.Mesh(new THREE.CylinderGeometry(0.198, 0.192, 0.12, 22), shirtMat);
+      shirtHem.position.y = 0.06;
+      shirtHem.scale.set(1.02, 1.0, 0.82);
+      shirtHem.castShadow = true;
+      torso.add(shirtHem);
+
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 10, 22), collarMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, 0.445, 0.01);
+      torso.add(collar);
+
+      // NECK & HEAD
+      const neck = new THREE.Group();
+      neck.position.set(0, 0.45, 0);
+      torso.add(neck);
+
+      const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.072, 0.1, 16), skinMat);
+      neckMesh.position.y = 0.04;
+      neckMesh.castShadow = true;
+      neck.add(neckMesh);
+
+      const head = new THREE.Group();
+      head.position.set(0, 0.09, 0);
+      neck.add(head);
+
+      // Kepala stylized smooth oval
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.24, 28, 28), skinMat);
+      skull.scale.set(1.04, 0.96, 0.95);
+      skull.position.y = 0.19;
+      skull.castShadow = true;
+      head.add(skull);
+
+      // Telinga kiri & kanan
+      [-0.245, 0.245].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), skinMat);
+        ear.scale.set(0.65, 1.05, 0.85);
+        ear.position.set(ex, 0.18, -0.01);
+        head.add(ear);
+      });
+
+      // Rambut cokelat gelap/hitam berlapis + poni lembut
+      const hairGroup = new THREE.Group();
+      hairGroup.position.set(0, 0.205, -0.01);
+
+      const hairCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.258, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        hairMat
+      );
+      hairCap.scale.set(1.05, 0.98, 0.98);
+      hairCap.rotation.x = -0.14;
+      hairCap.castShadow = true;
+      hairGroup.add(hairCap);
+
+      // Poni berlapis di dahi
+      const bangs = [
+        [-0.12, 0.09, 0.21, 0.072, 0.3],
+        [-0.04, 0.11, 0.225, 0.078, 0.1],
+        [0.05, 0.105, 0.222, 0.076, -0.15],
+        [0.13, 0.085, 0.205, 0.068, -0.35]
+      ];
+      bangs.forEach(([bx, by, bz, br, rz]) => {
+        const tuft = new THREE.Mesh(new THREE.SphereGeometry(br, 14, 14), hairMat);
+        tuft.scale.set(1.15, 0.72, 0.65);
+        tuft.position.set(bx, by, bz);
+        tuft.rotation.z = rz;
+        hairGroup.add(tuft);
+      });
+
+      // Bagian rambut belakang & samping
+      const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 16), hairMat);
+      backHair.scale.set(1.04, 0.86, 0.78);
+      backHair.position.set(0, -0.02, -0.07);
+      hairGroup.add(backHair);
+      head.add(hairGroup);
+
+      // Wajah Ekspresif: Mata dengan sclera, iris, catchlight, & blink controller
+      const eyes = [];
+      [-0.082, 0.082].forEach((ex, i) => {
+        const eyeGroup = new THREE.Group();
+        eyeGroup.position.set(ex, 0.185, 0.21);
+
+        const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 14), scleraMat);
+        sclera.scale.set(1.0, 1.12, 0.55);
+        eyeGroup.add(sclera);
+
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 14), irisMat);
+        iris.scale.set(1.0, 1.12, 0.5);
+        iris.position.set(0, -0.002, 0.013);
+        eyeGroup.add(iris);
+
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), specMat);
+        glint.position.set(-0.008, 0.01, 0.023);
+        eyeGroup.add(glint);
+
+        head.add(eyeGroup);
+        eyes.push(eyeGroup);
+
+        // Alis lembut
+        const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.042, 6, 8), hairMat);
+        brow.rotation.z = Math.PI / 2 + (i === 0 ? 0.1 : -0.1);
+        brow.position.set(ex, 0.242, 0.218);
+        head.add(brow);
+      });
+
+      // Hidung kecil & senyum lembut
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 10), skinMat);
+      nose.scale.set(0.9, 0.8, 1.0);
+      nose.position.set(0, 0.152, 0.232);
+      head.add(nose);
+
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 8, 16, Math.PI * 0.78), lipMat);
+      smile.rotation.z = Math.PI * 1.11;
+      smile.position.set(0, 0.112, 0.214);
+      head.add(smile);
+
+      // LENGAN BERARTIKULASI (Shoulder -> UpperArm -> Elbow -> Forearm -> Hand)
+      function createArm(sideSign) {
+        // sideSign: -1 (kanan karakter / -X), +1 (kiri karakter / +X)
+        const shoulder = new THREE.Group();
+        shoulder.position.set(sideSign * 0.245, 0.375, 0);
+        torso.add(shoulder);
+
+        // Lengan pendek kaos putih
+        const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.09, 10, 16), shirtMat);
+        sleeve.position.y = -0.045;
+        sleeve.castShadow = true;
+        shoulder.add(sleeve);
+
+        const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.17, 10, 14), skinMat);
+        upperArm.position.y = -0.15;
+        upperArm.castShadow = true;
+        shoulder.add(upperArm);
+
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.24;
+        shoulder.add(elbow);
+
+        const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.16, 10, 14), skinMat);
+        forearm.position.y = -0.11;
+        forearm.castShadow = true;
+        elbow.add(forearm);
+
+        // Gelang wrist wrap (terlihat saat di-equip di Inventory)
+        const wristWrap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.048, 0.047, 0.055, 14),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 })
+        );
+        wristWrap.position.y = -0.19;
+        wristWrap.visible = false;
+        elbow.add(wristWrap);
+
+        // Tangan & Ibu Jari
+        const hand = new THREE.Group();
+        hand.position.y = -0.225;
+        elbow.add(hand);
+
+        const palm = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 12), skinMat);
+        palm.scale.set(0.85, 1.05, 0.72);
+        palm.castShadow = true;
+        hand.add(palm);
+
+        const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.025, 6, 8), skinMat);
+        thumb.position.set(-sideSign * 0.036, 0.005, 0.022);
+        thumb.rotation.z = sideSign * 0.5;
+        hand.add(thumb);
+
+        return { shoulder, elbow, hand, wristWrap };
+      }
+
+      const armNegX = createArm(-1); // Bahu di -X
+      const armPosX = createArm(1);  // Bahu di +X
+
+      // Sabuk Lifting Belt di pinggang (terlihat saat di-equip di Inventory)
+      const liftingBeltMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.208, 0.205, 0.1, 24),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.2 })
+      );
+      liftingBeltMesh.scale.set(1.03, 1.0, 0.85);
+      liftingBeltMesh.position.y = 0.05;
+      liftingBeltMesh.visible = false;
+      torso.add(liftingBeltMesh);
+
+      // KAKI BERARTIKULASI (HipJoint -> Thigh -> Knee -> Shin -> Ankle -> Sneaker)
+      function createLeg(sideSign) {
+        const hipJoint = new THREE.Group();
+        hipJoint.position.set(sideSign * 0.105, -0.02, 0);
+        hips.add(hipJoint);
+
+        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.23, 10, 16), pantsMat);
+        thigh.position.y = -0.165;
+        thigh.castShadow = true;
+        hipJoint.add(thigh);
+
+        const knee = new THREE.Group();
+        knee.position.y = -0.34;
+        hipJoint.add(knee);
+
+        const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.063, 0.23, 10, 16), pantsMat);
+        shin.position.y = -0.165;
+        shin.castShadow = true;
+        knee.add(shin);
+
+        const ankle = new THREE.Group();
+        ankle.position.y = -0.34;
+        knee.add(ankle);
+
+        // Kaos kaki pendek + Sneaker putih detail
+        const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.05, 0.045, 12), shoeMat);
+        sock.position.y = -0.01;
+        ankle.add(sock);
+
+        const shoeUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.11, 10, 14), shoeMat);
+        shoeUpper.rotation.x = Math.PI / 2;
+        shoeUpper.scale.set(1.05, 1.0, 0.78);
+        shoeUpper.position.set(0, -0.042, 0.042);
+        shoeUpper.castShadow = true;
+        ankle.add(shoeUpper);
+
+        const shoeSole = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.028, 0.225), soleMat);
+        shoeSole.position.set(0, -0.066, 0.042);
+        shoeSole.castShadow = true;
+        ankle.add(shoeSole);
+
+        return { hipJoint, knee, ankle };
+      }
+
+      const legNegX = createLeg(-1);
+      const legPosX = createLeg(1);
+
+      scene.add(root);
+      return {
+        root,
+        contactShadow,
+        hips,
+        torso,
+        neck,
+        head,
+        eyes,
+        armNegX,
+        armPosX,
+        legNegX,
+        legPosX,
+        liftingBeltMesh
+      };
+    }
+
+    const character = buildArticulatedCharacter();
+
+    // ==================== 8. HELPER UI, FEEDBACK & INTERAKSI ====================
+    const interactBtn = document.getElementById('interact-btn');
+    const interactLabel = document.getElementById('interact-label');
+    const floatLayer = document.getElementById('float-layer');
+
+    function showToast(text) {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast-msg stroke-text';
+      el.textContent = text;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+
+    function spawnFloatingRepText(text, type = 'str', offsetX = 0, offsetY = 0) {
+      const worldPos = new THREE.Vector3();
+      character.head.getWorldPosition(worldPos);
+      worldPos.y += 0.48;
+      worldPos.project(camera);
+
+      const x = (worldPos.x * 0.5 + 0.5) * window.innerWidth + offsetX;
+      const y = (-worldPos.y * 0.5 + 0.5) * window.innerHeight + offsetY;
+
+      const el = document.createElement('div');
+      el.className = `rep-popup ${type} stroke-text`;
+      el.textContent = text;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      floatLayer.appendChild(el);
+      setTimeout(() => el.remove(), 1380);
+    }
+
+    function bumpStatPill(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+      setTimeout(() => el.classList.remove('bump'), 240);
+    }
+
+    function updateHUD() {
+      document.getElementById('val-strength').textContent = state.strength;
+      document.getElementById('val-stamina').textContent = state.stamina;
+      document.getElementById('val-fat').textContent = `${state.fat}%`;
+      document.getElementById('val-muscle').textContent = `${state.muscle}%`;
+      document.getElementById('level-text').textContent = `Lv. ${state.level}`;
+      document.getElementById('panel-lv').textContent = state.level;
+      document.getElementById('energy-bar').style.width = `${state.energy}%`;
+      document.getElementById('xp-bar').style.width = `${state.xp}%`;
+    }
+
+    function onWorkoutRepCompleted() {
+      state.repCount += 1;
+
+      const strGain = state.wristWrapsEquipped ? 2 : 1;
+      const staminaCost = state.liftingBeltEquipped ? 1 : 2;
+
+      state.strength += strGain;
+      state.stamina = Math.max(0, state.stamina - staminaCost);
+      state.energy = Math.max(8, state.energy - 3);
+      if (state.repCount % 2 === 0) {
+        state.fat = Math.max(8, state.fat - 1);
+        state.muscle = Math.min(70, state.muscle + 1);
+        bumpStatPill('pill-muscle');
+        bumpStatPill('pill-fat');
+      }
+      state.xp += 14;
+
+      spawnFloatingRepText(`💪 +${strGain} Kekuatan`, 'str', -34, 0);
+      setTimeout(() => spawnFloatingRepText(`⭐ +14 XP`, 'xp', 36, -16), 140);
+
+      if (state.xp >= 100) {
+        state.xp -= 100;
+        state.level += 1;
+        state.energy = 100;
+        spawnFloatingRepText(`🎉 LEVEL UP! Lv. ${state.level}`, 'lvl', 0, -45);
+        showToast(`🎉 Naik ke Level ${state.level}! Energi Penuh!`);
+      }
+
+      bumpStatPill('pill-strength');
+      bumpStatPill('pill-stamina');
+      updateHUD();
+
+      // Update label prompt saat latihan
+      if (state.mode === 'workout') {
+        interactLabel.textContent = `Rep ${state.repCount} • Selesai Latihan`;
+      }
+
+      // Berhenti otomatis jika stamina habis
+      if (state.stamina <= 0) {
+        stopWorkout();
+        showToast('⚡ Stamina habis! Minum Protein Shake di Inventory.');
+      }
+    }
+
+    function startWorkout(machine) {
+      if (state.stamina <= 0) {
+        showToast('⚡ Stamina habis! Buka Inventory & minum Protein Shake.');
+        return;
+      }
+      state.mode = 'workout';
+      state.activeMachine = machine;
+      state.workoutTime = 0;
+      state.repCount = 0;
+      state.lastCycleIndex = 0;
+      state.jumpY = 0;
+      state.jumpVel = 0;
+      state.isGrounded = true;
+
+      interactBtn.classList.add('workout-active');
+      interactLabel.textContent = `Rep 0 • Selesai Latihan`;
+      document.getElementById('panel-activity').textContent = `Latihan ${machine.name}`;
+      showToast(`🏋️ Memulai latihan di ${machine.name}!`);
+    }
+
+    function stopWorkout() {
+      if (state.activeMachine) {
+        // Kembalikan mesin ke posisi istirahat
+        resetMachineParts(state.activeMachine);
+        // Pindahkan pemain sedikit keluar ke titik interaksi yang aman
+        character.root.position.lerp(state.activeMachine.interactPoint, 0.75);
+      }
+      state.mode = 'free';
+      state.activeMachine = null;
+      interactBtn.classList.remove('workout-active');
+      document.getElementById('panel-activity').textContent = 'Di Gym';
+    }
+
+    function resetMachineParts(m) {
+      if (m.type === 'smith' && m.barGroup) {
+        m.barGroup.position.y = m.baseBarY;
+      } else if (m.type === 'bench' && m.barGroup) {
+        m.barGroup.position.y = m.baseBarY;
+        m.barGroup.position.z = m.baseBarZ;
+      } else if (m.type === 'cable' && m.weightStack) {
+        m.weightStack.position.y = m.baseStackY;
+        m.handleBar.position.z = 0.36;
+        m.cableMesh.position.z = 0.22;
+        m.cableMesh.scale.set(1, 0.28, 1);
+      } else if (m.type === 'plate' && m.pivotArm) {
+        m.pivotArm.rotation.x = 0;
+      }
+    }
+
+    function toggleInteract() {
+      if (state.mode === 'workout') {
+        stopWorkout();
+      } else if (state.nearMachine) {
+        startWorkout(state.nearMachine);
+      }
+    }
+
+    // ==================== 9. EVENT LISTENERS UI & KONTROL ====================
+    window.addEventListener('keydown', (e) => {
+      // Abaikan shortcut game saat sedang mengetik di kolom chat
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+
+      keys[e.code] = true;
+      if (e.code === 'KeyE') {
+        toggleInteract();
+      }
+      if (e.code === 'Space' && state.mode === 'free' && state.isGrounded) {
+        e.preventDefault();
+        state.jumpVel = 5.4;
+        state.isGrounded = false;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // Touch D-Pad & Jump Mobile
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      const k = btn.dataset.key;
+      const onDown = (e) => { e.preventDefault(); keys[k] = true; };
+      const onUp = (e) => { e.preventDefault(); keys[k] = false; };
+      btn.addEventListener('touchstart', onDown, { passive: false });
+      btn.addEventListener('touchend', onUp, { passive: false });
+      btn.addEventListener('mousedown', onDown);
+      btn.addEventListener('mouseup', onUp);
+      btn.addEventListener('mouseleave', onUp);
+    });
+
+    document.getElementById('mob-jump').addEventListener('click', () => {
+      if (state.mode === 'free' && state.isGrounded) {
+        state.jumpVel = 5.4;
+        state.isGrounded = false;
+      }
+    });
+
+    interactBtn.addEventListener('click', toggleInteract);
+
+    // Emote Cycle: Bicep Flex -> Happy Wave -> Energetic Jump
+    const emoteNames = ['💪 Pose Bicep Flex!', '👋 Salam Semangat!', '⚡ Lompat Energik!'];
+    document.getElementById('btn-emote').addEventListener('click', () => {
+      if (state.mode === 'workout') {
+        showToast('Selesaikan latihan dulu sebelum emote!');
+        return;
+      }
+      state.mode = 'emote';
+      state.emoteTimer = 1.65;
+      showToast(emoteNames[state.emoteIndex]);
+      state.emoteIndex = (state.emoteIndex + 1) % emoteNames.length;
+    });
+
+    // Panel Chat & Online Players Toggle
+    const panelChat = document.getElementById('panel-chat');
+    const panelFriends = document.getElementById('panel-friends');
+
+    document.getElementById('btn-chat').addEventListener('click', () => {
+      panelFriends.classList.remove('open');
+      panelChat.classList.toggle('open');
+    });
+
+    const toggleFriendsPanel = () => {
+      panelChat.classList.remove('open');
+      panelFriends.classList.toggle('open');
+    };
+    document.getElementById('btn-friends').addEventListener('click', toggleFriendsPanel);
+    document.getElementById('online-pill-btn').addEventListener('click', toggleFriendsPanel);
+
+    document.querySelectorAll('[data-close-panel]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.closePanel).classList.remove('open');
+      });
+    });
+
+    document.getElementById('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const msg = input.value.trim();
+      if (!msg) return;
+      const list = document.getElementById('chat-messages');
+      const line = document.createElement('div');
+      line.className = 'chat-line';
+      const sender = document.createElement('b');
+      sender.textContent = 'Kamu: ';
+      line.appendChild(sender);
+      line.appendChild(document.createTextNode(msg));
+      list.appendChild(line);
+      list.scrollTop = list.scrollHeight;
+      input.value = '';
+    });
+
+    // Modals Inventory & Settings
+    document.getElementById('btn-inventory').addEventListener('click', () => {
+      document.getElementById('modal-inventory').classList.add('active');
+    });
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      document.getElementById('modal-settings').classList.add('active');
+    });
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.close).classList.remove('active');
+      });
+    });
+
+    // Aksi Item Inventory
+    document.getElementById('item-shake').addEventListener('click', () => {
+      state.stamina = Math.min(100, state.stamina + 25);
+      state.energy = Math.min(100, state.energy + 20);
+      bumpStatPill('pill-stamina');
+      updateHUD();
+      showToast('🥤 Minum Protein Shake! +25 Stamina & +20 Energi');
+      document.getElementById('modal-inventory').classList.remove('active');
+    });
+
+    document.getElementById('item-wraps').addEventListener('click', function () {
+      state.wristWrapsEquipped = !state.wristWrapsEquipped;
+      this.classList.toggle('equipped', state.wristWrapsEquipped);
+      document.getElementById('wraps-status').textContent = state.wristWrapsEquipped ? 'Terpasang ✓' : '+1 Kekuatan/Rep';
+      character.armNegX.wristWrap.visible = state.wristWrapsEquipped;
+      character.armPosX.wristWrap.visible = state.wristWrapsEquipped;
+      showToast(state.wristWrapsEquipped ? '🥊 Wrist Wraps dipakai! (+1 Kekuatan/Rep)' : 'Wrist Wraps dilepas');
+    });
+
+    document.getElementById('item-belt').addEventListener('click', function () {
+      state.liftingBeltEquipped = !state.liftingBeltEquipped;
+      this.classList.toggle('equipped', state.liftingBeltEquipped);
+      document.getElementById('belt-status').textContent = state.liftingBeltEquipped ? 'Terpasang ✓' : 'Hemat Stamina';
+      character.liftingBeltMesh.visible = state.liftingBeltEquipped;
+      showToast(state.liftingBeltEquipped ? '🥋 Lifting Belt dipakai! Stamina lebih hemat.' : 'Lifting Belt dilepas');
+    });
+
+    // Toggle Settings
+    document.getElementById('toggle-shadows').addEventListener('click', function () {
+      state.shadowsEnabled = !state.shadowsEnabled;
+      renderer.shadowMap.enabled = state.shadowsEnabled;
+      dirLight.castShadow = state.shadowsEnabled;
+      this.textContent = state.shadowsEnabled ? 'ON' : 'OFF';
+      this.classList.toggle('off', !state.shadowsEnabled);
+    });
+
+    document.getElementById('toggle-pbr').addEventListener('click', function () {
+      state.pbrEnabled = !state.pbrEnabled;
+      scene.environment = state.pbrEnabled ? roomEnvTexture : null;
+      this.textContent = state.pbrEnabled ? 'ON' : 'OFF';
+      this.classList.toggle('off', !state.pbrEnabled);
+    });
+
+    document.getElementById('toggle-cam').addEventListener('click', function () {
+      state.cameraFollow = !state.cameraFollow;
+      this.textContent = state.cameraFollow ? 'FOLLOW' : 'ORBIT';
+      this.classList.toggle('off', !state.cameraFollow);
+    });
+
+    // ==================== 10. ANIMATION STATE MACHINE PROSEDURAL ====================
+    // Helper lerp sudut & nilai halus
+    function damp(current, target, lambda, dt) {
+      return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
+    }
+
+    function dampAngle(current, target, lambda, dt) {
+      let diff = target - current;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return current + diff * (1 - Math.exp(-lambda * dt));
+    }
+
+    // Target pose default untuk semua tulang sendi
+    const pose = {
+      hipsY: 0.78, hipsZ: 0, hipsRotX: 0, hipsRotY: 0, hipsRotZ: 0,
+      torsoX: 0, torsoY: 0, torsoZ: 0,
+      headX: 0, headY: 0,
+      armNegX_X: 0, armNegX_Z: -0.1, elbowNegX: -0.1,
+      armPosX_X: 0, armPosX_Z: 0.1, elbowPosX: -0.1,
+      legNegX_X: 0, legNegX_Z: 0, kneeNegX: 0, ankleNegX: 0,
+      legPosX_X: 0, legPosX_Z: 0, kneePosX: 0, anklePosX: 0
+    };
+
+    function resetTargetPose() {
+      pose.hipsY = 0.78; pose.hipsZ = 0; pose.hipsRotX = 0; pose.hipsRotY = 0; pose.hipsRotZ = 0;
+      pose.torsoX = 0; pose.torsoY = 0; pose.torsoZ = 0;
+      pose.headX = 0; pose.headY = 0;
+      pose.armNegX_X = 0; pose.armNegX_Z = -0.1; pose.elbowNegX = -0.12;
+      pose.armPosX_X = 0; pose.armPosX_Z = 0.1; pose.elbowPosX = -0.12;
+      pose.legNegX_X = 0; pose.legNegX_Z = 0; pose.kneeNegX = 0; pose.ankleNegX = 0;
+      pose.legPosX_X = 0; pose.legPosX_Z = 0; pose.kneePosX = 0; pose.anklePosX = 0;
+    }
+
+    function applyPoseSmooth(dt, speed = 12) {
+      const c = character;
+      c.hips.position.y = damp(c.hips.position.y, pose.hipsY, speed, dt);
+      c.hips.position.z = damp(c.hips.position.z, pose.hipsZ, speed, dt);
+      c.hips.rotation.x = damp(c.hips.rotation.x, pose.hipsRotX, speed, dt);
+      c.hips.rotation.y = damp(c.hips.rotation.y, pose.hipsRotY, speed, dt);
+      c.hips.rotation.z = damp(c.hips.rotation.z, pose.hipsRotZ, speed, dt);
+
+      c.torso.rotation.x = damp(c.torso.rotation.x, pose.torsoX, speed, dt);
+      c.torso.rotation.y = damp(c.torso.rotation.y, pose.torsoY, speed, dt);
+      c.torso.rotation.z = damp(c.torso.rotation.z, pose.torsoZ, speed, dt);
+
+      c.head.rotation.x = damp(c.head.rotation.x, pose.headX, speed, dt);
+      c.head.rotation.y = damp(c.head.rotation.y, pose.headY, speed, dt);
+
+      c.armNegX.shoulder.rotation.x = damp(c.armNegX.shoulder.rotation.x, pose.armNegX_X, speed, dt);
+      c.armNegX.shoulder.rotation.z = damp(c.armNegX.shoulder.rotation.z, pose.armNegX_Z, speed, dt);
+      c.armNegX.elbow.rotation.x = damp(c.armNegX.elbow.rotation.x, pose.elbowNegX, speed, dt);
+
+      c.armPosX.shoulder.rotation.x = damp(c.armPosX.shoulder.rotation.x, pose.armPosX_X, speed, dt);
+      c.armPosX.shoulder.rotation.z = damp(c.armPosX.shoulder.rotation.z, pose.armPosX_Z, speed, dt);
+      c.armPosX.elbow.rotation.x = damp(c.armPosX.elbow.rotation.x, pose.elbowPosX, speed, dt);
+
+      c.legNegX.hipJoint.rotation.x = damp(c.legNegX.hipJoint.rotation.x, pose.legNegX_X, speed, dt);
+      c.legNegX.hipJoint.rotation.z = damp(c.legNegX.hipJoint.rotation.z, pose.legNegX_Z, speed, dt);
+      c.legNegX.knee.rotation.x = damp(c.legNegX.knee.rotation.x, pose.kneeNegX, speed, dt);
+      c.legNegX.ankle.rotation.x = damp(c.legNegX.ankle.rotation.x, pose.ankleNegX, speed, dt);
+
+      c.legPosX.hipJoint.rotation.x = damp(c.legPosX.hipJoint.rotation.x, pose.legPosX_X, speed, dt);
+      c.legPosX.hipJoint.rotation.z = damp(c.legPosX.hipJoint.rotation.z, pose.legPosX_Z, speed, dt);
+      c.legPosX.knee.rotation.x = damp(c.legPosX.knee.rotation.x, pose.kneePosX, speed, dt);
+      c.legPosX.ankle.rotation.x = damp(c.legPosX.ankle.rotation.x, pose.anklePosX, speed, dt);
+    }
+
+    // Cek kolisi karakter terhadap dinding & kotak alat gym
+    function resolveCollisions(pos) {
+      pos.x = THREE.MathUtils.clamp(pos.x, -10.4, 9.6);
+      pos.z = THREE.MathUtils.clamp(pos.z, -7.4, 7.2);
+
+      const r = 0.36;
+      for (const box of colliders) {
+        const cx = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);
+        const cz = THREE.MathUtils.clamp(pos.z, box.minZ, box.maxZ);
+        const dx = pos.x - cx;
+        const dz = pos.z - cz;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < r * r) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const push = r - dist;
+          pos.x += (dx / dist) * push;
+          pos.z += (dz / dist) * push;
+        }
+      }
+    }
+
+    // ==================== 11. MAIN GAME LOOP ====================
+    const clock = new THREE.Clock();
+    const playerMarker = document.getElementById('player-marker');
+    let nextBlinkTime = 2.6;
+    let blinkTimer = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.getElapsedTime();
+
+      resetTargetPose();
+
+      // --- A. Kedipan Mata Alami ---
+      if (t > nextBlinkTime) {
+        blinkTimer = 0.14;
+        nextBlinkTime = t + 2.4 + Math.random() * 3.2;
+      }
+      if (blinkTimer > 0) {
+        blinkTimer -= dt;
+        const scaleY = blinkTimer > 0.07 ? 0.12 : 1.0;
+        character.eyes.forEach(eye => {
+          eye.scale.y = damp(eye.scale.y, scaleY, 35, dt);
+        });
+      } else {
+        character.eyes.forEach(eye => {
+          eye.scale.y = damp(eye.scale.y, 1.0, 25, dt);
+        });
+      }
+
+      // --- B. Mode Latihan pada Alat Gym (4 Animasi Spesifik) ---
+      if (state.mode === 'workout' && state.activeMachine) {
+        const m = state.activeMachine;
+        state.workoutTime += dt;
+
+        // Posisikan karakter mulus ke mesin
+        character.root.position.x = damp(character.root.position.x, m.workoutPos.x, 8, dt);
+        character.root.position.z = damp(character.root.position.z, m.workoutPos.z, 8, dt);
+        character.root.position.y = damp(character.root.position.y, 0, 10, dt);
+        character.root.rotation.y = dampAngle(character.root.rotation.y, m.workoutRotY, 10, dt);
+
+        // Siklus rep halus (0 -> 1 -> 0)
+        const freq = m.type === 'bench' ? 2.5 : 2.2;
+        const rawCycles = (state.workoutTime * freq) / (Math.PI * 2);
+        const cycleIdx = Math.floor(rawCycles);
+        const phase = (1 - Math.cos(state.workoutTime * freq)) * 0.5;
+
+        if (cycleIdx > state.lastCycleIndex) {
+          state.lastCycleIndex = cycleIdx;
+          onWorkoutRepCompleted();
+        }
+
+        if (m.type === 'smith') {
+          // SMITH MACHINE: Barbell Squat realistis
+          pose.hipsY = 0.78 - phase * 0.34;
+          pose.hipsZ = -phase * 0.14;
+          pose.torsoX = 0.12 + phase * 0.28;
+          pose.headX = -0.1 - phase * 0.15;
+
+          pose.legNegX_X = -phase * 1.18;
+          pose.legPosX_X = -phase * 1.18;
+          pose.kneeNegX = phase * 1.88;
+          pose.kneePosX = phase * 1.88;
+          pose.ankleNegX = -phase * 0.68;
+          pose.anklePosX = -phase * 0.68;
+
+          // Tangan menggenggam bar di belakang bahu
+          pose.armNegX_X = -1.65;
+          pose.armPosX_X = -1.65;
+          pose.armNegX_Z = -0.82;
+          pose.armPosX_Z = 0.82;
+          pose.elbowNegX = -1.45;
+          pose.elbowPosX = -1.45;
+
+          // Bar meluncur mulus pada rel vertikal
+          m.barGroup.position.y = m.baseBarY - phase * 0.35;
+
+        } else if (m.type === 'bench') {
+          // BENCH PRESS: Berbaring telentang di bantalan biru, kaki menapak lantai, angkat barbel
+          pose.hipsY = 0.61;
+          pose.hipsZ = 0.16;
+          pose.hipsRotX = -Math.PI / 2;
+
+          // Kaki menapak lantai dari ujung bench
+          pose.legNegX_X = 0.08;
+          pose.legPosX_X = 0.08;
+          pose.legNegX_Z = -0.14;
+          pose.legPosX_Z = 0.14;
+          pose.kneeNegX = 1.48;
+          pose.kneePosX = 1.48;
+          pose.ankleNegX = 0.06;
+          pose.anklePosX = 0.06;
+
+          // Tekuk siku saat menurunkan barbel ke dada & dorong ke atas
+          pose.armNegX_X = -1.55 + phase * 0.72;
+          pose.armPosX_X = -1.55 + phase * 0.72;
+          pose.armNegX_Z = -0.22 - phase * 0.58;
+          pose.armPosX_Z = 0.22 + phase * 0.58;
+          pose.elbowNegX = -0.15 - phase * 1.42;
+          pose.elbowPosX = -0.15 - phase * 1.42;
+
+          // Sinkronisasi posisi barbel
+          m.barGroup.position.y = 1.2 - phase * 0.38;
+          m.barGroup.position.z = -0.14;
+
+        } else if (m.type === 'cable') {
+          // CABLE MACHINE: Tarikan Cable Row dengan tumpukan beban biru naik-turun
+          pose.hipsY = 0.73;
+          pose.torsoX = 0.2 - phase * 0.26;
+          pose.headX = -0.08;
+
+          // Kuda-kuda kokoh
+          pose.legNegX_X = -0.28;
+          pose.legPosX_X = -0.28;
+          pose.kneeNegX = 0.48;
+          pose.kneePosX = 0.48;
+          pose.ankleNegX = -0.2;
+          pose.anklePosX = -0.2;
+
+          // Lengan menarik ke belakang & siku menekuk
+          pose.armNegX_X = -1.32 + phase * 1.52;
+          pose.armPosX_X = -1.32 + phase * 1.52;
+          pose.armNegX_Z = -0.12 - phase * 0.16;
+          pose.armPosX_Z = 0.12 + phase * 0.16;
+          pose.elbowNegX = -0.18 - phase * 1.42;
+          pose.elbowPosX = -0.18 - phase * 1.42;
+
+          // Animasi fisik tumpukan beban biru & kabel
+          m.weightStack.position.y = m.baseStackY + phase * 0.52;
+          const pullZ = 0.36 + phase * 0.42;
+          m.handleBar.position.z = pullZ;
+          const cableLen = pullZ - 0.08;
+          m.cableMesh.scale.set(1, cableLen, 1);
+          m.cableMesh.position.z = 0.08 + cableLen * 0.5;
+
+        } else if (m.type === 'plate') {
+          // PLATE-LOADED MACHINE: Duduk menekan lengan tuas + plate bundar biru berputar
+          pose.hipsY = 0.66;
+          pose.torsoX = -0.1;
+          pose.legNegX_X = -1.42;
+          pose.legPosX_X = -1.42;
+          pose.legNegX_Z = -0.12;
+          pose.legPosX_Z = 0.12;
+          pose.kneeNegX = 1.42;
+          pose.kneePosX = 1.42;
+
+          // Dorong lengan ke depan
+          pose.armNegX_X = -0.55 - phase * 0.92;
+          pose.armPosX_X = -0.55 - phase * 0.92;
+          pose.armNegX_Z = -0.35 + phase * 0.15;
+          pose.armPosX_Z = 0.35 - phase * 0.15;
+          pose.elbowNegX = -1.42 + phase * 1.18;
+          pose.elbowPosX = -1.42 + phase * 1.18;
+
+          // Putar tuas mesin & plate biru
+          m.pivotArm.rotation.x = -phase * 0.44;
+        }
+
+        applyPoseSmooth(dt, 11);
+
+      } else {
+        // --- C. Mode Bebas (Idle, Walk, Run, Jump) & Emote ---
+        let inputX = 0;
+        let inputZ = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) inputZ -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) inputZ += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) inputX -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) inputX += 1;
+
+        const isMoving = inputX !== 0 || inputZ !== 0;
+        const isRunning = isMoving && (keys['ShiftLeft'] || keys['ShiftRight']);
+
+        if (isMoving && state.mode === 'emote') {
+          state.mode = 'free';
+        }
+
+        // Fisika Lompat
+        if (!state.isGrounded) {
+          state.jumpY += state.jumpVel * dt;
+          state.jumpVel -= 15.5 * dt;
+          if (state.jumpY <= 0) {
+            state.jumpY = 0;
+            state.jumpVel = 0;
+            state.isGrounded = true;
+          }
+        }
+        character.root.position.y = state.jumpY;
+
+        if (isMoving) {
+          // Arah gerakan relatif terhadap arah pandang kamera agar intuitif
+          const camForward = new THREE.Vector3();
+          camera.getWorldDirection(camForward);
+          camForward.y = 0;
+          camForward.normalize();
+
+          const camRight = new THREE.Vector3().crossVectors(camForward, new THREE.Vector3(0, 1, 0)).normalize();
+          const moveDir = new THREE.Vector3()
+            .addScaledVector(camForward, -inputZ)
+            .addScaledVector(camRight, inputX);
+
+          if (moveDir.lengthSq() > 0.001) {
+            moveDir.normalize();
+            const speed = isRunning ? 5.6 : 3.4;
+            character.root.position.x += moveDir.x * speed * dt;
+            character.root.position.z += moveDir.z * speed * dt;
+            resolveCollisions(character.root.position);
+
+            const targetYaw = Math.atan2(moveDir.x, moveDir.z);
+            character.root.rotation.y = dampAngle(character.root.rotation.y, targetYaw, 12, dt);
+          }
+
+          // Siklus Gait Walk / Run Berartikulasi (hip flexion, knee bend, ankle roll, arm swing + elbow bend, torso twist)
+          const freq = isRunning ? 13.5 : 8.8;
+          const stride = isRunning ? 0.88 : 0.56;
+          const cycle = t * freq;
+          const sinA = Math.sin(cycle);
+          const cosA = Math.cos(cycle);
+
+          // Hip bob halus + sedikit condong saat lari
+          pose.hipsY = 0.78 + Math.abs(cosA) * (isRunning ? 0.065 : 0.035) - (isRunning ? 0.03 : 0.01);
+          pose.torsoX = isRunning ? 0.18 : 0.06;
+          pose.torsoY = -sinA * (isRunning ? 0.22 : 0.13);
+          pose.hipsRotZ = sinA * 0.04;
+
+          // Kaki Kanan (-X) & Kiri (+X)
+          pose.legNegX_X = -sinA * stride;
+          pose.legPosX_X = sinA * stride;
+
+          // Tekuk lutut otentik saat kaki terangkat (swing phase)
+          pose.kneeNegX = Math.max(0, cosA) * (isRunning ? 1.25 : 0.78) + 0.08;
+          pose.kneePosX = Math.max(0, -cosA) * (isRunning ? 1.25 : 0.78) + 0.08;
+
+          // Roll pergelangan kaki
+          pose.ankleNegX = -cosA * 0.25;
+          pose.anklePosX = cosA * 0.25;
+
+          // Ayunan lengan berlawanan + tekuk siku
+          pose.armNegX_X = sinA * stride * 0.92;
+          pose.armPosX_X = -sinA * stride * 0.92;
+          pose.elbowNegX = -0.35 - Math.max(0, -sinA) * (isRunning ? 1.05 : 0.45);
+          pose.elbowPosX = -0.35 - Math.max(0, sinA) * (isRunning ? 1.05 : 0.45);
+
+        } else if (state.mode === 'emote') {
+          // 3 Animasi Emote Playful
+          state.emoteTimer -= dt;
+          const currentEmote = (state.emoteIndex + 2) % 3;
+
+          if (currentEmote === 0) {
+            // Bicep Flex Pose
+            pose.hipsY = 0.76;
+            pose.torsoX = -0.06;
+            pose.armNegX_Z = -1.45;
+            pose.armPosX_Z = 1.45;
+            pose.armNegX_X = -0.25;
+            pose.armPosX_X = -0.25;
+            pose.elbowNegX = -1.85;
+            pose.elbowPosX = -1.85;
+            pose.headY = Math.sin(t * 6) * 0.15;
+          } else if (currentEmote === 1) {
+            // Happy Wave
+            pose.armPosX_Z = 2.45;
+            pose.armPosX_X = -0.3;
+            pose.elbowPosX = -0.55 + Math.sin(t * 14) * 0.45;
+            pose.torsoZ = -0.08;
+            pose.headY = 0.14;
+          } else {
+            // Energetic Jump Cheer
+            pose.hipsY = 0.78 + Math.abs(Math.sin(t * 11)) * 0.28;
+            pose.armNegX_Z = -2.6;
+            pose.armPosX_Z = 2.6;
+            pose.kneeNegX = Math.abs(Math.sin(t * 11)) * 0.55;
+            pose.kneePosX = Math.abs(Math.sin(t * 11)) * 0.55;
+          }
+
+          if (state.emoteTimer <= 0) {
+            state.mode = 'free';
+          }
+        } else {
+          // IDLE: Pernapasan dada & bahu lembut, perpindahan berat halus, sesekali menoleh
+          const breath = Math.sin(t * 2.3);
+          const sway = Math.sin(t * 1.15);
+          pose.hipsY = 0.78 + breath * 0.012;
+          pose.hipsRotZ = sway * 0.02;
+          pose.torsoX = breath * 0.025;
+          pose.armNegX_Z = -0.11 - breath * 0.025;
+          pose.armPosX_Z = 0.11 + breath * 0.025;
+          pose.armNegX_X = sway * 0.04;
+          pose.armPosX_X = -sway * 0.04;
+          pose.elbowNegX = -0.14;
+          pose.elbowPosX = -0.14;
+          pose.headY = Math.sin(t * 0.65) * 0.18;
+          pose.headX = Math.sin(t * 1.1) * 0.04;
+        }
+
+        // Override pose saat melayang di udara (Lompat)
+        if (!state.isGrounded) {
+          pose.legNegX_X = -0.45;
+          pose.legPosX_X = -0.25;
+          pose.kneeNegX = 0.85;
+          pose.kneePosX = 0.65;
+          pose.armNegX_Z = -0.75;
+          pose.armPosX_Z = 0.75;
+          pose.elbowNegX = -0.5;
+          pose.elbowPosX = -0.5;
+        }
+
+        applyPoseSmooth(dt, isMoving ? 15 : 10);
+      }
+
+      // Pastikan contact shadow selalu menempel lantai (Y = 0.009) & mengecil halus saat melompat
+      character.contactShadow.position.y = 0.009 - character.root.position.y;
+      const shadowScale = Math.max(0.55, 1 - state.jumpY * 0.32);
+      character.contactShadow.scale.set(shadowScale, shadowScale, 1);
+
+      // --- D. Deteksi Kedekatan dengan Alat Gym & Indikator Cincin Emas ---
+      if (state.mode !== 'workout') {
+        let closest = null;
+        let minDist = Infinity;
+        for (const m of machines) {
+          const dist = character.root.position.distanceTo(m.interactPoint);
+          if (dist < m.radius && dist < minDist) {
+            minDist = dist;
+            closest = m;
+          }
+        }
+        state.nearMachine = closest;
+
+        if (closest) {
+          interactBtn.classList.remove('hidden');
+          interactLabel.textContent = `Pakai ${closest.name}`;
+          floorIndicatorRing.visible = true;
+          floorIndicatorRing.position.x = closest.interactPoint.x;
+          floorIndicatorRing.position.z = closest.interactPoint.z;
+          const pulse = 1 + Math.sin(t * 5) * 0.06;
+          floorIndicatorRing.scale.set(pulse, pulse, 1);
+        } else {
+          interactBtn.classList.add('hidden');
+          floorIndicatorRing.visible = false;
+        }
+      } else {
+        interactBtn.classList.remove('hidden');
+        floorIndicatorRing.visible = true;
+        floorIndicatorRing.position.x = state.activeMachine.position.x;
+        floorIndicatorRing.position.z = state.activeMachine.position.z;
+      }
+
+      // --- E. Update Minimap Radar + Arah Facing Cone ---
+      const pctX = 50 + (character.root.position.x / 23) * 78;
+      const pctY = 50 + (character.root.position.z / 18) * 78;
+      playerMarker.style.left = `${pctX}%`;
+      playerMarker.style.top = `${pctY}%`;
+      // Konversi rotasi Three.js (0 = menghadap +Z / bawah radar) ke CSS rotate
+      const deg = 180 - THREE.MathUtils.radToDeg(character.root.rotation.y);
+      playerMarker.style.transform = `rotate(${deg}deg)`;
+
+      // --- F. Kamera Follow Halus ---
+      if (state.cameraFollow) {
+        const desiredTarget = new THREE.Vector3(
+          character.root.position.x,
+          1.22 + character.root.position.y * 0.35,
+          character.root.position.z
+        );
+        const delta = desiredTarget.clone().sub(controls.target).multiplyScalar(1 - Math.exp(-5.5 * dt));
+        controls.target.add(delta);
+        camera.position.add(delta);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Handler Resize Responsif
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Jalankan animation loop setelah halaman termuat
+    window.onload = () => {
+      updateHUD();
+      animate();
+    };
+  </script>
+</body>
+</html>
