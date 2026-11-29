@@ -59,3 +59,13 @@ export function metabolisme(p: Pemain, dt: number): void {
   p.lemak = jepit(p.lemak + TUBUH.naikLemak * dt);
   p.otot = jepit(p.otot - TUBUH.turunOtot * dt);
 }
+
+/** Selang terpanjang yang dihitung sekali jalan. Server tidak melihat tiap bingkai; jeda panjang tidak boleh melompat. */
+export const MAKS_SELANG_RAWAT = 30;
+
+/** Waktu berjalan sebanyak `dt` detik: energi pulih dan tubuh bergeser. Dipakai server, yang tidak punya putaran bingkai. */
+export function rawat(p: Pemain, dt: number, diam: boolean): void {
+  const d = Math.max(0, Math.min(MAKS_SELANG_RAWAT, dt));
+  pulih(p, d, diam);
+  metabolisme(p, d);
+}

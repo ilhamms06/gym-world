@@ -9,9 +9,9 @@ Tanpa langkah ini permainan tetap jalan dalam mode lokal (progres di perangkat s
 
 ## 2. Skema dan RLS
 
-Jalankan dua berkas di `supabase/migrations/` berurutan di **SQL Editor** (atau `supabase db push`): `20261128000000_awal.sql` (tabel, RLS, pemicu) lalu `20261128000100_hak_akses.sql` (hak akses role `authenticated`). Proyek Supabase baru tidak lagi memberi hak otomatis pada tabel buatan SQL; tanpa berkas kedua, pemain yang login pun mendapat `permission denied for table ...`. Role `anon` sengaja tidak diberi hak apa pun.
+Jalankan tiga berkas di `supabase/migrations/` berurutan di **SQL Editor** (atau `supabase db push`): `20261128000000_awal.sql` (tabel, RLS, pemicu), `20261128000100_hak_akses.sql` (hak akses role `authenticated`), lalu `20261129000000_progres_server.sql` (progres dan log hanya ditulis server). Berkas ketiga mencabut hak tulis klien atas `progres` dan `log_latihan`, jadi pasang server ruang dengan `SUPABASE_SERVICE_KEY` lebih dulu (lihat [MULTIPLAYER.md](MULTIPLAYER.md)). Proyek Supabase baru tidak lagi memberi hak otomatis pada tabel buatan SQL; tanpa berkas kedua, pemain yang login pun mendapat `permission denied for table ...`. Role `anon` sengaja tidak diberi hak apa pun.
 
-Setelah itu, di **Table Editor** semua tabel (`profil`, `progres`, `log_latihan`, `blokir`, `laporan`) harus berlabel *RLS enabled*. Kedua migrasi diuji otomatis di `test/rls.test.ts` (Postgres sungguhan lewat PGlite, hak akses hanya dari migrasi): pemain lain tidak bisa membaca progres, menulis atas nama orang lain, atau memalsukan laporan.
+Setelah itu, di **Table Editor** semua tabel (`profil`, `progres`, `log_latihan`, `blokir`, `laporan`) harus berlabel *RLS enabled*. Ketiga migrasi diuji otomatis di `test/rls.test.ts` (Postgres sungguhan lewat PGlite, hak akses hanya dari migrasi): pemain lain tidak bisa membaca progres, menulis atas nama orang lain, atau memalsukan laporan, dan pemain tidak bisa menulis progres atau log miliknya sendiri.
 
 ## 3. Login
 
@@ -38,15 +38,16 @@ Restart `npm run dev`. Layar masuk sekarang menampilkan "Kirim tautan masuk" dan
 
 ## 5. Cara kerja di klien
 
-- Simpanan lokal tetap sumber utama saat bermain. Cloud ditarik saat masuk dan didorong saat latihan selesai, saat kembali ke menu, saat tab disembunyikan, dan paling lambat tiap 60 detik kalau ada perubahan.
-- Saat masuk, akun menang atas progres tamu di perangkat. Kalau data lokal memang milik akun itu dan lebih maju (misalnya bermain offline), yang lebih maju diunggah. Aturannya ada di `src/sim/sinkron.ts` (`pilihProgres`) dan diuji.
+- Progres akun **hanya ditulis server ruang**. Klien menarik profil dan progres saat masuk, lalu server mengirim progres resminya begitu klien tersambung ke ruang dan setelah tiap latihan. Klien tidak pernah menulis `progres` atau `log_latihan`.
+- Latihan saat tidak tersambung ke server (atau di server pengembangan tanpa kunci service) tetap jalan, tetapi hanya berlaku di perangkat itu dan diganti progres akun begitu tersambung lagi; klien memberi tahu lewat toast.
+- Progres tamu tidak ikut naik ke akun: server membuat progres awal dari bentuk tubuh pilihan. Itu disengaja, karena progres tamu tidak bisa dipercaya. Aturan siapa menang saat masuk (`pilihProgres` di `src/sim/sinkron.ts`) hanya menentukan apa yang tampil sebelum tersambung ke ruang.
 - Data dari cloud tidak dipercaya: diperiksa skema sebelum menyentuh permainan.
 - Keluar dari akun mengosongkan data lokal supaya pengguna berikutnya di perangkat itu tidak melihat progres orang lain. Mode tamu tidak terpengaruh.
 - Pustaka Supabase dimuat malas (chunk terpisah ±60 kB gzip) dan hanya kalau env diisi.
 
 ## 6. Yang perlu diketahui
 
-- **Anti-curang belum penuh.** Progres masih ditulis klien. Trigger `periksa_progres` menolak angka mustahil (level, lemak, otot di luar batas) dan progres yang mundur (melindungi dari perangkat usang), tetapi pemain yang paham bisa menulis level tinggi lewat API. XP dihitung server baru di Fase 5.
+- **Anti-curang.** XP, level, stat, dan tubuh dihitung server dengan aturan `sim/state.ts` dan ditulis dengan kunci service; hak tulis klien atas `progres` dan `log_latihan` dicabut oleh migrasi ketiga, jadi level tinggi tidak bisa ditulis lewat API. Trigger `periksa_progres` tetap menjadi jaring terakhir (angka mustahil, progres mundur). Yang masih mungkin: melatih tanpa henti dengan klien yang dimodifikasi, karena tiap latihan tetap butuh alat, waktu nyata 80% durasi, dan energi. Kunci `service_role` melewati RLS: simpan hanya di rahasia Worker.
 - **Siapa melihat apa.** Nama dan penampilan karakter terbaca semua pemain yang login (perlu untuk multiplayer). Progres, log latihan, dan daftar blokir hanya pemiliknya. Laporan hanya bisa dikirim, tidak bisa dibaca klien. Email hanya ada di tabel auth Supabase, tidak disalin ke tabel kita.
 - **Nama tampil** unik tanpa memandang huruf besar, 2 sampai 20 karakter (huruf, angka, spasi, titik, garis bawah, strip). Pemain memakai nama samaran; nama asli tidak disimpan.
 - **Menghapus akun** belum punya tombol di permainan. Menghapus pengguna di dashboard (Authentication > Users) menghapus semua datanya (cascade).

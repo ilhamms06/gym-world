@@ -1,6 +1,7 @@
 // Uji server ruang yang sedang berjalan. Jalankan: `npm run dev:server` di satu terminal, lalu `npm run test:server` di terminal lain.
 // Memakai pemain tamu, jadi server harus berjalan dengan IZINKAN_TAMU=1 (server/.dev.vars).
-const URL = 'ws://localhost:8787/ruang/ftl-mampang~1';
+const PORT = process.env.PORT ?? 8787; // PORT=8796 untuk server uji sendiri, supaya tidak mengganggu server pengembangan
+const URL = `ws://localhost:${PORT}/ruang/ftl-mampang~1`;
 const H = 3.8, tidur = (ms) => new Promise((r) => setTimeout(r, ms));
 const profil = { kulit: 16106912, rambut: 1840678, gayaRambut: 'jambul', baju: 16739901, celana: 2767498, bentuk: 'normal' };
 function klien(nama) {

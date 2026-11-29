@@ -3,6 +3,7 @@
  * dan meneruskan pesan server ke pemanggil. Menyambung ulang sendiri dengan jeda bertambah kalau putus.
  */
 import { HZ_SIARAN, type Hello, type InfoPemain, type PesanServer, type PoseKode, type Siaran } from '../sim/protokol';
+import type { Pemain } from '../sim/state';
 
 export type StatusRuang = 'menyambung' | 'online' | 'putus' | 'ditolak';
 
@@ -13,7 +14,8 @@ export interface OpsiRuang {
   /** data hello terbaru: token Supabase (akun) atau nama dan penampilan (tamu, hanya di pengembangan) */
   ambilHello: () => Promise<Omit<Hello, 't' | 'club'>>;
   saatStatus: (s: StatusRuang, pesan?: string) => void;
-  saatMasuk: (id: string, pemain: InfoPemain[]) => void;
+  /** `saya` ada untuk pemain akun: progres resmi dari server, menggantikan yang ada di klien. */
+  saatMasuk: (id: string, pemain: InfoPemain[], saya?: Pemain) => void;
   saatDatang: (p: InfoPemain) => void;
   saatPergi: (id: string) => void;
   saatSnap: (p: Siaran[]) => void;
@@ -21,6 +23,7 @@ export interface OpsiRuang {
   saatLepas: (alat: string) => void;
   saatDitolak: (alat: string, alasan: string) => void;
   saatKoreksi: (x: number, y: number, z: number) => void;
+  saatSelesai: (m: Extract<PesanServer, { t: 'selesaiOk' }>) => void;
 }
 
 export interface Ruang {
@@ -30,11 +33,14 @@ export interface Ruang {
   klaim: Map<string, string>;
   kirimPos(p: { x: number; y: number; z: number; yaw: number; pose: Extract<PoseKode, 'diam' | 'jalan' | 'lari'>; lv: number; lemak: number; otot: number }): void;
   minta(alat: string): void;
+  /** Latihan tuntas: server memutuskan hadiahnya. */
   selesai(alat: string): void;
+  /** Latihan dibatalkan: tanpa hadiah. */
+  batal(alat: string): void;
   tutup(): void;
 }
 
-const KODE_FATAL = new Set(['butuh-akun', 'token', 'profil', 'club', 'format']);
+const KODE_FATAL = new Set(['butuh-akun', 'token', 'profil', 'club', 'format', 'konfigurasi']);
 const jeda = [1000, 2000, 4000, 8000, 15000];
 
 export function sambungRuang(o: OpsiRuang): Ruang {
@@ -45,6 +51,7 @@ export function sambungRuang(o: OpsiRuang): Ruang {
     kirimPos(p) { kirim({ t: 'pos', ...p }); },
     minta(alat) { kirim({ t: 'pakai', alat }); },
     selesai(alat) { kirim({ t: 'selesai', alat }); },
+    batal(alat) { kirim({ t: 'batal', alat }); },
     tutup() { sengaja = true; clearTimeout(timer); ws?.close(1000, 'selesai'); ws = null; },
   };
   const kirim = (m: object): void => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
@@ -75,7 +82,7 @@ export function sambungRuang(o: OpsiRuang): Ruang {
 
   function terima(m: PesanServer): void {
     switch (m.t) {
-      case 'masuk': percobaan = 0; r.id = m.id; r.klaim = new Map(Object.entries(m.klaim)); o.saatStatus('online'); o.saatMasuk(m.id, m.pemain); break;
+      case 'masuk': percobaan = 0; r.id = m.id; r.klaim = new Map(Object.entries(m.klaim)); o.saatStatus('online'); o.saatMasuk(m.id, m.pemain, m.saya); break;
       case 'datang': o.saatDatang(m.pemain); break;
       case 'pergi': o.saatPergi(m.id); break;
       case 'snap': o.saatSnap(m.p); break;
@@ -83,7 +90,7 @@ export function sambungRuang(o: OpsiRuang): Ruang {
       case 'lepas': r.klaim.delete(m.alat); o.saatLepas(m.alat); break;
       case 'ditolak': o.saatDitolak(m.alat, m.alasan); break;
       case 'koreksi': o.saatKoreksi(m.x, m.y, m.z); break;
-      case 'selesaiOk': break; // XP dihitung server di tahap berikutnya
+      case 'selesaiOk': o.saatSelesai(m); break;
       case 'galat':
         if (KODE_FATAL.has(m.kode)) { fatal = true; o.saatStatus('ditolak', m.pesan); } else o.saatStatus('putus', m.pesan);
         break;

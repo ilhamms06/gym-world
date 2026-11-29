@@ -8,6 +8,7 @@ import type { Gedung } from './denah';
 import { dalamGedung, lantaiDari, tinggiTanah } from './lantai';
 import type { Profil } from './profil';
 import { NAMA_VALID, SkemaPenampilan } from './sinkron';
+import type { Hasil, Pemain } from './state';
 
 export const KAPASITAS_RUANG = 20;
 /** Frekuensi kirim posisi klien dan siaran server (Hz). */
@@ -34,8 +35,11 @@ export const SkemaPos = z.object({
   lv: z.number().int().min(1).max(999).optional(), lemak: Pecahan.optional(), otot: Pecahan.optional(),
 });
 export const SkemaPakai = z.object({ t: z.literal('pakai'), alat: z.string().min(1).max(40) });
+/** Latihan tuntas: server memberi hadiah kalau waktunya cukup. */
 export const SkemaSelesai = z.object({ t: z.literal('selesai'), alat: z.string().min(1).max(40) });
-export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai]);
+/** Latihan dibatalkan pemain: alat dilepas tanpa hadiah. */
+export const SkemaBatal = z.object({ t: z.literal('batal'), alat: z.string().min(1).max(40) });
+export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai, SkemaBatal]);
 export type PesanKlien = z.infer<typeof SkemaPesanKlien>;
 export type Hello = z.infer<typeof SkemaHello>;
 
@@ -46,16 +50,18 @@ export interface InfoPemain {
 }
 export type Siaran = [id: string, x: number, y: number, z: number, yaw: number, pose: number];
 export type PesanServer =
-  | { t: 'masuk'; id: string; instance: string; pemain: InfoPemain[]; klaim: Record<string, string> }
+  /** `saya` hanya ada untuk pemain akun: progres yang dipegang server, dan satu-satunya yang dihitung. */
+  | { t: 'masuk'; id: string; instance: string; pemain: InfoPemain[]; klaim: Record<string, string>; saya?: Pemain }
   | { t: 'datang'; pemain: InfoPemain }
   | { t: 'pergi'; id: string }
   | { t: 'snap'; p: Siaran[] }
   | { t: 'klaim'; alat: string; id: string; x: number; y: number; z: number; yaw: number }
   | { t: 'lepas'; alat: string }
   | { t: 'ditolak'; alat: string; alasan: string }
-  | { t: 'selesaiOk'; alat: string; sah: boolean }
+  /** `sah` salah: latihan terlalu singkat. `hasil` dan `saya` ada untuk pemain akun saat hadiah tersimpan; `simpan` salah: gagal disimpan, tidak dihitung. */
+  | { t: 'selesaiOk'; alat: string; sah: boolean; simpan?: boolean; hasil?: Hasil; saya?: Pemain }
   | { t: 'koreksi'; x: number; y: number; z: number }
-  | { t: 'galat'; kode: 'penuh' | 'butuh-akun' | 'token' | 'profil' | 'club' | 'format' | 'laju'; pesan: string };
+  | { t: 'galat'; kode: 'penuh' | 'butuh-akun' | 'token' | 'profil' | 'club' | 'format' | 'laju' | 'server' | 'konfigurasi'; pesan: string };
 
 /* ---------- aturan ---------- */
 export interface Posisi { x: number; y: number; z: number }

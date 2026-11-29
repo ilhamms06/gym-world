@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLUB } from '../src/data/club';
 import { BENTUK_AWAL } from '../src/data/tubuh';
 import { migrasi } from '../src/sim/save';
-import { batasOtot, bisaPakai, ENERGI_MAKS, metabolisme, pemainBaru, pulih, selesaiPakai, xpUntuk } from '../src/sim/state';
+import { batasOtot, bisaPakai, ENERGI_MAKS, MAKS_SELANG_RAWAT, metabolisme, pemainBaru, pulih, rawat, selesaiPakai, xpUntuk } from '../src/sim/state';
 
 const ALAT = CLUB[0]!.alat;
 
@@ -68,5 +68,33 @@ describe('tubuh', () => {
     expect(b.versi).toBe(2);
     expect(b.p?.lv).toBe(3);
     expect(b.p?.lemak).toBe(BENTUK_AWAL.normal.lemak);
+  });
+});
+
+describe('rawat (waktu berjalan di server)', () => {
+  it('sama dengan pulih lalu metabolisme', () => {
+    const a = pemainBaru('normal'), b = pemainBaru('normal');
+    a.energi = 20; b.energi = 20;
+    rawat(a, 10, true);
+    pulih(b, 10, true); metabolisme(b, 10);
+    expect(a).toEqual(b);
+  });
+
+  it('selang panjang dibatasi dan selang negatif diabaikan', () => {
+    const a = pemainBaru('normal'), b = pemainBaru('normal');
+    a.energi = 0; b.energi = 0;
+    rawat(a, 86_400, true);
+    rawat(b, MAKS_SELANG_RAWAT, true);
+    expect(a).toEqual(b);
+    const c = pemainBaru('normal'); c.energi = 50;
+    rawat(c, -10, true);
+    expect(c.energi).toBe(50);
+  });
+
+  it('diam memulihkan energi lebih cepat daripada bergerak', () => {
+    const a = pemainBaru(), b = pemainBaru();
+    a.energi = 10; b.energi = 10;
+    rawat(a, 10, true); rawat(b, 10, false);
+    expect(a.energi).toBeGreaterThan(b.energi);
   });
 });

@@ -28,6 +28,20 @@ describe('pesan klien', () => {
   });
 });
 
+describe('pesan selesai dan batal', () => {
+  it('batal dikenali dan alatnya divalidasi', () => {
+    expect(SkemaPesanKlien.safeParse({ t: 'batal', alat: 'bench1' }).success).toBe(true);
+    expect(SkemaPesanKlien.safeParse({ t: 'batal' }).success).toBe(false);
+    expect(SkemaPesanKlien.safeParse({ t: 'batal', alat: '' }).success).toBe(false);
+  });
+
+  it('klien tidak bisa menyelipkan hadiahnya sendiri lewat selesai', () => {
+    const m = SkemaPesanKlien.safeParse({ t: 'selesai', alat: 'bench1', xp: 99999, lv: 999 });
+    expect(m.success).toBe(true);
+    expect(m.success && 'xp' in m.data).toBe(false); // bidang asing dibuang skema
+  });
+});
+
 describe('periksa gerak', () => {
   it('berjalan wajar lolos; di luar gedung, terlalu cepat, dan tinggi salah ditolak', () => {
     expect(periksaGerak(G, { x: 0, y: 0, z: 8 }, { x: 0.4, y: 0, z: 7.6 }, 100).ok).toBe(true);

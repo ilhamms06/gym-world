@@ -16,7 +16,8 @@ tag = "v1"
 new_sqlite_classes = ["Ruang", "Direktori"]
 
 [vars]
-# Nilai publik. SUPABASE_ANON_KEY diisi lewat .dev.vars (lokal) atau `wrangler secret put` / dashboard (produksi).
+# Nilai publik. SUPABASE_ANON_KEY dan SUPABASE_SERVICE_KEY diisi lewat .dev.vars (lokal) atau `wrangler secret put` (produksi); jangan ditulis di sini.
+# SUPABASE_SERVICE_KEY melewati semua RLS dan dipakai server untuk menulis progres. Tanpanya server produksi menolak pemain akun.
 SUPABASE_URL = "https://bpehhgcecrggvoowrmxp.supabase.co"
 # "1" hanya di pengembangan: izinkan pemain tamu tanpa akun. Di produksi biarkan "0".
 IZINKAN_TAMU = "0"

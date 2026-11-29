@@ -8,7 +8,7 @@ Baca `docs/README.md` dulu. Ringkasnya:
 
 - Dunia hanya interior gym: pemain tidak bisa keluar dan tidak bisa melihat keluar. Kota, jalan, pohon, taman, dan club `taman` dan `ftl-gym` sudah dihapus (Fase 1); di luar gedung hanya panggung dan langit polos. Jangan menambahkan elemen luar ruang kembali.
 - Gaya membulat, bukan kotak. Avatar chibi realistis, bukan kapsul.
-- Multiplayer: Cloudflare Durable Objects (ruang) + Supabase (auth dan data). Server memutuskan klaim alat dan XP.
+- Multiplayer: Cloudflare Durable Objects (ruang) + Supabase (auth dan data). Server memutuskan klaim alat dan, untuk pemain akun, XP, stat, dan tubuh.
 - Rencana fase dan statusnya ada di `docs/RENCANA.md`; keputusan dan pertanyaan terbuka di `docs/KEPUTUSAN.md`. Perbarui keduanya saat fase selesai atau keputusan berubah.
 - Bagian di bawah menjelaskan kode yang ada sekarang, bukan target akhir.
 
@@ -50,7 +50,7 @@ Lihat `docs/RENCANA.md`. Singkatnya: dunia interior saja, gaya membulat, denah b
 
 ## Multiplayer
 
-Server di `server/` (Cloudflare Worker + Durable Objects, lihat `docs/MULTIPLAYER.md`); klien di `src/net/ruang.ts` dan `src/render/kerumunan.ts`. Pesan dan aturan (pemeriksaan gerak, klaim alat, tempat berdiri) ada di `src/sim/protokol.ts` dan `src/sim/tempat.ts` dan dipakai kedua sisi: tetap murni, dan jangan mengimpor `sim/save.ts` dari kode yang dipakai server (ia memakai `localStorage`; migrasi murni ada di `sim/migrasi.ts`). Server tidak percaya klien: semua pesan lewat `SkemaPesanKlien`. Mengubah urutan `POSE_KODE` merusak siaran. `npm run dev:server` untuk menjalankan, `npm run test:server` untuk uji (server harus jalan), `npm run build` memeriksa tipe klien dan server.
+Server di `server/` (Cloudflare Worker + Durable Objects, lihat `docs/MULTIPLAYER.md`); klien di `src/net/ruang.ts` dan `src/render/kerumunan.ts`. Pesan dan aturan (pemeriksaan gerak, klaim alat, tempat berdiri) ada di `src/sim/protokol.ts` dan `src/sim/tempat.ts` dan dipakai kedua sisi: tetap murni, dan jangan mengimpor `sim/save.ts` dari kode yang dipakai server (ia memakai `localStorage`; migrasi murni ada di `sim/migrasi.ts`). Server tidak percaya klien: semua pesan lewat `SkemaPesanKlien`. Mengubah urutan `POSE_KODE` merusak siaran. Progres akun hanya ditulis server (`server/src/progres.ts`, kunci `SUPABASE_SERVICE_KEY`); klien tidak boleh menulis `progres` atau `log_latihan` (haknya dicabut migrasi), dan aturan hadiah tinggal di `sim/state.ts` supaya klien dan server tidak berbeda. Kunci service jangan pernah masuk klien, `VITE_*`, atau repo, dan jangan ditempel di chat. `npm run dev:server` untuk menjalankan, `npm run test:server` untuk uji tamu (server harus jalan), `npm run test:progres` untuk uji progres akun (menyalakan sendiri Supabase palsu dan server uji), `npm run build` memeriksa tipe klien dan server.
 
 ## Tampilan dan UI
 
@@ -60,7 +60,7 @@ Acuan visual ada di `docs/referensi/` (HUD, pilih club, buat karakter). Gaya UI 
 
 Migrasi di `supabase/migrations/`; panduan di `docs/SUPABASE.md`. Klien memegang hanya anon key; keamanan ada di RLS (diuji di `test/rls.test.ts` dengan PGlite). Jangan menambah tabel tanpa RLS dan uji.
 Lapisan `src/net/`: `supabase.ts` (klien dimuat malas, `cloudAktif` dari env), `akun.ts` (tautan email, Google, sesi), `cloud.ts` (baca dan tulis, semua hasil lewat skema di `sim/sinkron.ts`). Aturan siapa menang saat masuk ada di `pilihProgres` (murni). Tanpa `VITE_SUPABASE_*` permainan berjalan lokal.
-Orkestrasi akun (`mulaiSesi`, `dorongCloud`, `kosongkanLokal`) ada di `main.ts`. Keluar dari akun mengosongkan data lokal. Progres belum aman dari curang sampai XP dihitung server (Fase 5).
+Orkestrasi akun (`mulaiSesi`, `kosongkanLokal`) ada di `main.ts`. Keluar dari akun mengosongkan data lokal. Klien hanya membaca progres dari cloud; server ruang yang menulisnya, dan progres resmi tiba lewat pesan `masuk` dan `selesaiOk` (`otoritasServer` di `main.ts`).
 
 ## Alur MVP
 

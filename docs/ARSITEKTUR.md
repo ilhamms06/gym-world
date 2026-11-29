@@ -30,7 +30,7 @@ Konsekuensi yang diterima: sinkron state ditulis sendiri (masuk, keluar, posisi,
 
 | Dipegang | Hal |
 |---|---|
-| Server | klaim alat, pemberian XP (dari durasi latihan yang ia saksikan), filter chat, pembatas laju |
+| Server | klaim alat, XP, stat, energi, dan tubuh pemain akun (dihitung dan disimpan; klien tidak bisa menulisnya), filter chat, pembatas laju |
 | Klien | posisinya sendiri; server hanya memeriksa kecepatan dan batas area |
 
 ## Jaringan (tahap 1 berjalan lokal; lihat [MULTIPLAYER.md](MULTIPLAYER.md))

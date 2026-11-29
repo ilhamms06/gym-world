@@ -12,10 +12,10 @@ import { lantaiDari, tinggiTanah } from './sim/lantai';
 import { TEMPAT, titikPakai as titikPakaiDi } from './sim/tempat';
 import { PROFIL_BAKU, type Profil } from './sim/profil';
 import { muat, simpan } from './sim/save';
-import { bentukAwal, bisaPakai, metabolisme, pemainBaru, pulih, selesaiPakai } from './sim/state';
+import { bentukAwal, bisaPakai, metabolisme, pemainBaru, pulih, selesaiPakai, type Hasil } from './sim/state';
 import { pilihProgres } from './sim/sinkron';
 import { keluarCloud, kirimTautan, masukGoogle, padaUbahSesi, sesiSaatIni, type Sesi } from './net/akun';
-import { catatLatihan, muatCloud, simpanProfil, simpanProgres } from './net/cloud';
+import { muatCloud, simpanProfil } from './net/cloud';
 import { cloudAktif } from './net/supabase';
 import { sambungRuang, SELANG_POS_MS, type Ruang } from './net/ruang';
 import { tokenSaatIni } from './net/akun';
@@ -102,16 +102,21 @@ let waktu = 0;
 let snapKam = true;
 const tampilTubuh = { lemak: P.lemak, otot: P.otot };
 
-interface Pakai { alat: DefAlat; t: number }
+/** `t` maju per bingkai (dibatasi), `mulai` jam dinding: perangkat lambat tidak boleh membuat latihan lebih lama dari durasi sebenarnya, karena server mengukur dengan jam dinding. */
+interface Pakai { alat: DefAlat; t: number; mulai: number }
 let pakai: Pakai | null = null;
 
 const titikPakai = (a: DefAlat) => titikPakaiDi(gedung, a);
 
-/** Akhiri latihan (selesai atau batal): bagian alat dikembalikan ke tempatnya. */
-function akhiriPakai(kabari = true): void {
+/**
+ * Akhiri latihan: bagian alat dikembalikan ke tempatnya dan server diberi tahu.
+ * 'selesai' = tuntas (server yang menghitung hadiahnya), 'batal' = tanpa hadiah, 'diam' = server sudah tahu (alat ditolak).
+ */
+function akhiriPakai(cara: 'selesai' | 'batal' | 'diam' = 'batal'): void {
   if (pakai) {
     pulihkanBagian(dunia.bagianAlat.get(pakai.alat.id));
-    if (kabari) ruang?.selesai(pakai.alat.id);
+    if (cara === 'selesai') ruang?.selesai(pakai.alat.id);
+    else if (cara === 'batal') ruang?.batal(pakai.alat.id);
   }
   pakai = null;
 }
@@ -167,7 +172,7 @@ function terdekat(): Sasaran | null {
 masukan.saatAksi = () => {
   if (dialogAktif()) { lanjutDialog(); return; }
   if (pindaiAktif() || mode !== 'main') return;
-  if (pakai) { akhiriPakai(); toast('Latihan dibatalkan.', 'r'); return; }
+  if (pakai) { akhiriPakai('batal'); toast('Latihan dibatalkan.', 'r'); return; }
   const t = terdekat();
   if (!t) return;
   if (t.itu) {
@@ -185,11 +190,16 @@ masukan.saatAksi = () => {
   efek.debu(pos.x, pos.z, 5, 0.7, pos.y);
   pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;
   ruang?.minta(a.id); // server memutuskan; kalau ditolak, latihan dibatalkan lewat saatDitolak
-  pakai = { alat: a, t: 0 };
+  pakai = { alat: a, t: 0, mulai: performance.now() };
 };
 
+/** Latihan tuntas tanpa server yang menghitung (tamu, atau akun yang sedang terputus): dihitung di sini dan hanya berlaku lokal. */
 function selesaiLatihan(a: DefAlat): void {
-  const h = selesaiPakai(P, a);
+  if (WS_URL && S.akun?.id) toast(ruangOnline ? 'Server belum diatur menyimpan progres akun. Latihan ini hanya lokal.' : 'Tidak terhubung ke server: latihan ini tidak masuk akunmu.', 'r');
+  tampilkanHasil(selesaiPakai(P, a));
+}
+
+function tampilkanHasil(h: Hasil): void {
   teksKomik(`+${h.xp} XP!`);
   toast(`${h.stat} naik`, 'b');
   const persen = (x: number) => `${Math.abs(x * 100).toFixed(1)}%`;
@@ -199,15 +209,17 @@ function selesaiLatihan(a: DefAlat): void {
   if (h.naikLv) setTimeout(() => teksKomik(`LEVEL ${P.lv}!`, 'lv'), 700);
   efek.debu(pos.x, pos.z, 8, 1, pos.y);
   simpan(S);
-  void dorongCloud();
-  if (S.akun?.id) catatLatihan(S.akun.id, klub.id, a, h);
 }
 
 /* ---------- multiplayer ---------- */
 const WS_URL = import.meta.env.VITE_WS_URL;
 let ruang: Ruang | null = null;
+/** Benar selama tersambung sebagai pemain akun: XP, stat, dan tubuh dari server, bukan dari hitungan lokal. */
+let otoritasServer = false;
+/** Tersambung ke ruang (dengan atau tanpa progres dari server). */
+let ruangOnline = false;
 let tPosKirim = 0, posTerkirim = { x: 0, y: 0, z: 0, yaw: 0, pose: 'diam' };
-const ALASAN: Record<string, string> = { 'sedang dipakai': 'Alat sedang dipakai pemain lain.', 'terlalu jauh': 'Terlalu jauh dari alat.', 'beda lantai': 'Alat ada di lantai lain.', 'alat tidak ada': 'Alat tidak ditemukan.' };
+const ALASAN: Record<string, string> = { 'energi kurang': 'Energi kurang. Istirahat dulu.', sibuk: 'Tunggu sebentar, latihan sebelumnya sedang disimpan.', 'sedang dipakai': 'Alat sedang dipakai pemain lain.', 'terlalu jauh': 'Terlalu jauh dari alat.', 'beda lantai': 'Alat ada di lantai lain.', 'alat tidak ada': 'Alat tidak ditemukan.' };
 
 function mulaiRuang(): void {
   if (!WS_URL || ruang) return;
@@ -219,23 +231,40 @@ function mulaiRuang(): void {
       return { token: await tokenSaatIni(), nama, profil: penampilan, lv: P.lv, lemak: P.lemak, otot: P.otot };
     },
     saatStatus(st, pesan) {
+      ruangOnline = st === 'online';
       if (st === 'online') tampilkanOnline(kerumunan.jumlah() + 1);
-      else if (st === 'ditolak') { tampilkanOnline(null); if (pesan) toast(pesan, 'r'); }
-      else if (st === 'putus') { tampilkanOnline(1, true); kerumunan.bersihkan(); if (pesan) toast(pesan, 'r'); }
+      else if (st === 'ditolak') { otoritasServer = false; tampilkanOnline(null); if (pesan) toast(pesan, 'r'); }
+      else if (st === 'putus') { otoritasServer = false; tampilkanOnline(1, true); kerumunan.bersihkan(); if (pesan) toast(pesan, 'r'); }
     },
-    saatMasuk(_id, daftar) { kerumunan.atur(daftar); tampilkanOnline(kerumunan.jumlah() + 1); },
+    saatMasuk(_id, daftar, saya) {
+      kerumunan.atur(daftar); tampilkanOnline(kerumunan.jumlah() + 1);
+      if (!saya) return;
+      if (P.sesi > saya.sesi || P.lv > saya.lv) toast('Progres akunmu dari server dipakai. Latihan tanpa koneksi tidak ikut.', 'r');
+      Object.assign(P, saya); otoritasServer = true; simpan(S);
+    },
     saatDatang(p) { kerumunan.tambah(p); tampilkanOnline(kerumunan.jumlah() + 1); toast(`${p.nama} masuk gym`, 'b'); },
     saatPergi(id) { kerumunan.hapus(id); tampilkanOnline(kerumunan.jumlah() + 1); },
     saatSnap(p) { kerumunan.siaran(p); },
     saatKlaim(m) { if (m.id !== ruang?.id) kerumunan.klaim(m.id, m.alat, m.x, m.y, m.z, m.yaw); },
-    saatLepas(alat) { kerumunan.lepas(alat); },
+    saatLepas(alat) {
+      kerumunan.lepas(alat);
+      // Server melepas klaim yang kedaluwarsa tanpa menunggu klien (tab tertidur, koneksi macet): latihan ini tidak akan dihitung.
+      if (pakai?.alat.id === alat) { akhiriPakai('diam'); toast('Latihan terputus oleh server. Coba lagi.', 'r'); }
+    },
     saatDitolak(alat, alasan) {
-      if (pakai?.alat.id === alat) { akhiriPakai(false); toast(ALASAN[alasan] ?? 'Alat tidak bisa dipakai sekarang.', 'r'); }
+      if (pakai?.alat.id === alat) { akhiriPakai('diam'); toast(ALASAN[alasan] ?? 'Alat tidak bisa dipakai sekarang.', 'r'); }
     },
     saatKoreksi(x, y, z) { pos.set(x, y, z); },
+    saatSelesai(m) {
+      if (!otoritasServer) return; // tamu: sudah dihitung lokal
+      if (!m.sah) { toast('Latihan terlalu singkat, tidak dihitung.', 'r'); return; }
+      if (!m.hasil || !m.saya) { toast('Latihan gagal disimpan, tidak dihitung. Coba lagi.', 'r'); return; }
+      Object.assign(P, m.saya);
+      tampilkanHasil(m.hasil);
+    },
   });
 }
-function akhiriRuang(): void { ruang?.tutup(); ruang = null; kerumunan.bersihkan(); tampilkanOnline(null); }
+function akhiriRuang(): void { ruang?.tutup(); ruang = null; otoritasServer = false; ruangOnline = false; kerumunan.bersihkan(); tampilkanOnline(null); }
 
 /** Kirim posisi sendiri ke server: saat bergerak atau ganti pose, dan sesekali sebagai tanda masih hidup. */
 function kirimPosisi(now: number, pose: string): void {
@@ -248,27 +277,7 @@ function kirimPosisi(now: number, pose: string): void {
 }
 
 /* ---------- akun online ---------- */
-// Simpanan lokal tetap sumber utama saat bermain; cloud didorong saat ada perubahan berarti dan ditarik saat masuk.
-let progresTerunggah = '';
-let sedangDorong = false, perluDorong = false;
-/** Tanpa energi: energi pulih tiap detik dan tidak layak memicu unggahan. */
-const kunciProgres = (): string => `${P.lv}|${P.xp}|${P.sesi}|${P.lemak.toFixed(2)}|${P.otot.toFixed(2)}|${S.club}`;
-
-async function dorongCloud(): Promise<void> {
-  const id = S.akun?.id;
-  if (!cloudAktif || !id) return;
-  if (sedangDorong) { perluDorong = true; return; }
-  sedangDorong = true;
-  try {
-    const kp = kunciProgres();
-    if (kp !== progresTerunggah) {
-      const g = await simpanProgres(id, P, S.club);
-      if (g === 'usang') { toast('Progres diperbarui dari perangkat lain.'); await mulaiSesi({ id, email: S.akun?.email ?? null }, false); }
-      else if (!g) progresTerunggah = kp;
-    }
-  } finally { sedangDorong = false; if (perluDorong) { perluDorong = false; void dorongCloud(); } }
-}
-
+// Progres akun ditulis server ruang (lihat net/ruang.ts dan server/src/ruang.ts). Klien hanya menariknya saat masuk dan menerima pembaruan dari server.
 /** Setelah masuk: tarik data akun, putuskan siapa yang menang (sim/sinkron.ts), lalu lanjut ke layar berikutnya. */
 async function mulaiSesi(sesi: Sesi, pindahLayar: boolean): Promise<void> {
   const c = await muatCloud(sesi.id);
@@ -286,9 +295,7 @@ async function mulaiSesi(sesi: Sesi, pindahLayar: boolean): Promise<void> {
     const g = await simpanProfil(sesi.id, S.profil);
     if (g === 'nama-dipakai') { S.profil = { ...S.profil, nama: '' }; profilAktif = S.profil; toast('Nama sudah dipakai pemain lain. Pilih nama baru.', 'r'); }
   }
-  progresTerunggah = putusan.unggah ? '' : kunciProgres();
   simpan(S);
-  void dorongCloud();
   if (pindahLayar) setMode(S.profil?.nama ? 'club' : 'karakter');
 }
 
@@ -296,7 +303,6 @@ async function mulaiSesi(sesi: Sesi, pindahLayar: boolean): Promise<void> {
 function kosongkanLokal(): void {
   Object.assign(P, pemainBaru());
   S.profil = null; S.club = null; S.akun = null;
-  progresTerunggah = '';
   gantiAvatar(PROFIL_BAKU);
 }
 
@@ -369,11 +375,9 @@ function setMode(m: Mode): void {
         if (!sedangUbah) Object.assign(P, bentukAwal(pr.bentuk)); // karakter baru mulai dari bentuk pilihannya; mengubah penampilan tidak mereset tubuh
         sedangUbah = false;
         simpan(S); setMode('club');
-        void dorongCloud();
       },
     });
   } else if (m === 'club') {
-    void dorongCloud();
     taruh(klubTerpilih()); kam.yaw = 0; kam.pitch = 0.3;
     layarClub({
       profil: profilAktif, lv: P.lv, terpilih, pratinjau: ambilPratinjau(),
@@ -403,7 +407,7 @@ const sudut = (a: number, b: number, k: number) => {
   const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   return a + d * k;
 };
-let bingkai = 0, tSimpan = 0, tCloud = 0, tDebu = 0;
+let bingkai = 0, tSimpan = 0, tDebu = 0;
 let terakhir = performance.now();
 const arahMaju = new THREE.Vector3(), arahKanan = new THREE.Vector3(), tujuan = new THREE.Vector3(), ideal = new THREE.Vector3();
 
@@ -421,11 +425,11 @@ function loop(now: number): void {
   const g = masukan.gerak, mag = Math.hypot(g.x, g.y);
 
   if (mode === 'main' && pakai) {
-    if (mag > 0.4) { akhiriPakai(); toast('Latihan dibatalkan.', 'r'); }
+    if (mag > 0.4) { akhiriPakai('batal'); toast('Latihan dibatalkan.', 'r'); }
     else {
       pakai.t += dt;
       pose = pakai.alat.jenis; kec = 1; tinggi = TEMPAT[pakai.alat.jenis].off[1];
-      if (pakai.t >= pakai.alat.durasi) { const a = pakai.alat; akhiriPakai(); selesaiLatihan(a); }
+      if (pakai.t >= pakai.alat.durasi || (now - pakai.mulai) / 1000 >= pakai.alat.durasi) { const a = pakai.alat; akhiriPakai('selesai'); if (!otoritasServer) selesaiLatihan(a); }
     }
   }
   const beku = dialogAktif() || pindaiAktif() || panelTerbuka();
@@ -496,17 +500,14 @@ function loop(now: number): void {
   if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(gedung, pos.y)); }
   tSimpan += dt;
   if (tSimpan > 8) { tSimpan = 0; simpan(S); }
-  // Cloud lebih jarang dari simpanan lokal; latihan selesai, kembali ke menu, dan tab tersembunyi mendorong lebih awal.
-  tCloud += dt;
-  if (tCloud > 60) { tCloud = 0; void dorongCloud(); }
   requestAnimationFrame(loop);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { simpan(S); void dorongCloud(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) simpan(S); });
 window.addEventListener('beforeunload', () => simpan(S));
 setTimeout(() => { const p = document.getElementById('petunjuk'); if (p) p.style.opacity = '0'; }, 9000);
 
 // Di pengembangan, pakaiAlat(id) memulai latihan tanpa batas waktu supaya gerakan bisa diamati lama.
-if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, kerumunan, ruang: () => ruang, pakaiAlat: (id: string) => { const a = klub.alat.find((x) => x.id === id); if (!a) return; const tp = titikPakai(a); pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;  pakai = { alat: { ...a, durasi: 1e9 }, t: 0 }; }, lantai: () => lantaiDari(gedung, pos.y) };
+if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, kerumunan, ruang: () => ruang, pakaiAlat: (id: string) => { const a = klub.alat.find((x) => x.id === id); if (!a) return; const tp = titikPakai(a); pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;  pakai = { alat: { ...a, durasi: 1e9 }, t: 0, mulai: performance.now() }; }, lantai: () => lantaiDari(gedung, pos.y) };
 if (cloudAktif) {
   // Sesi dipulihkan (atau dibuat dari tautan email) sebelum layar pertama dipilih.
   const sesi = await sesiSaatIni();

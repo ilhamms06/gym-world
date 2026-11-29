@@ -1,6 +1,6 @@
 # Multiplayer
 
-Pemain di satu club berbagi ruang: saling melihat berjalan, berlari, dan memakai alat, dan satu alat hanya bisa dipakai satu orang. Status: berjalan di komputer sendiri (diuji dengan dua pemain skrip dan dua tab browser); belum dipasang di Cloudflare.
+Pemain di satu club berbagi ruang: saling melihat berjalan, berlari, dan memakai alat, dan satu alat hanya bisa dipakai satu orang. Status: berjalan di komputer sendiri (diuji dengan pemain skrip, dua tab browser, dan satu akun palsu di browser); belum dipasang di Cloudflare. Sejak tahap 2, XP, stat, dan tubuh pemain akun dihitung dan disimpan server.
 
 ## Susunan
 
@@ -17,26 +17,34 @@ Pemain di satu club berbagi ruang: saling melihat berjalan, berlari, dan memakai
 | Posisi pemain | Klien mengirim; server memeriksa batas gedung, laju, dan tinggi lantai, dan mengoreksi kalau salah |
 | Alat dipakai siapa | Server (klaim satu orang; harus dekat dan di lantai yang sama) |
 | Posisi pemain yang sedang memakai alat | Server (dikunci di tempat berdiri alat) |
-| Level, lemak, otot yang tampil | Klien (kosmetik, dijepit 0..1) |
-| XP dan stat | **Masih klien.** Server baru mencatat apakah latihan "sah" (berlangsung 80% durasi) dan memberi tahu klien, tetapi belum menghitung XP. Itu tahap berikutnya. |
+| Level, lemak, otot yang tampil | Pemain akun: server, dari progres yang ia pegang. Tamu: klien (kosmetik, dijepit 0..1) |
+| XP, stat, energi, level, tubuh | Pemain akun: **server**. Ia menjalankan `selesaiPakai`, `pulih`, dan `metabolisme` dari `sim/state.ts` (kode yang sama dengan klien) dan menulis hasilnya ke Supabase dengan kunci service. Klien tidak punya hak tulis atas tabel `progres` dan `log_latihan`. Tamu: klien, hanya berlaku di perangkat itu. |
+| Apakah latihan dihitung | Server, dari jam dinding: alat harus diklaim lebih dulu, pemain harus masih memegang klaimnya, dan `selesai` baru berhadiah setelah 80% durasi alat berlalu. `batal` dan klaim yang kedaluwarsa tidak berhadiah. Energi diperiksa server saat klaim. |
 
 Batas pengaman: 40 pesan per detik per sambungan (lebih dari itu diputus), 12 pelanggaran (pesan rusak atau gerak mustahil) diputus, pesan di atas 8 KB diabaikan, klaim alat yang tidak diselesaikan dilepas setelah 1,5 kali durasi ditambah 5 detik, dan akun yang sama di dua tempat menggantikan sambungan lama.
 
+## Progres akun
+
+Saat pemain akun masuk, server membaca baris `progres`-nya (membuatnya dari bentuk tubuh pilihan kalau belum ada) dan mengirimkannya di pesan `masuk` (`saya`); klien memakainya menggantikan hitungan lokal. Saat latihan tuntas, server menghitung hadiah di atas salinan progres, menulisnya ke database, dan baru mengirim `selesaiOk` berisi `hasil` dan `saya`. Kalau penulisan gagal, latihan tidak dihitung dan keadaan tetap konsisten (`simpan: false`). Waktu berjalan (energi pulih, lemak naik, otot susut) ikut dihitung server dari jarak antar pesan posisi, dibatasi 30 detik per langkah.
+
+Tulisan memakai kolom `rev` sebagai kunci optimistis. Akun yang terbuka di dua ruang (dua club, dua perangkat) tidak saling menimpa: server yang kalah menulis membaca ulang progres terbaru, menghitung hadiahnya di atasnya, dan mencoba lagi (maksimal 3 kali). Tanpa `SUPABASE_SERVICE_KEY`, server pengembangan (`IZINKAN_TAMU=1`) membiarkan klien menghitung sendiri dan progres akun tidak tersimpan ke cloud; server produksi menolak pemain akun (`konfigurasi`) daripada percaya klien. Catatan latihan (`log_latihan`) juga ditulis server.
+
 ## Pesan
 
-Klien ke server: `hello` (token atau, hanya di pengembangan, nama dan penampilan tamu), `pos`, `pakai`, `selesai`. Server ke klien: `masuk`, `datang`, `pergi`, `snap` (posisi ringkas tiap 100 ms, hanya pemain yang bergerak), `klaim`, `lepas`, `ditolak`, `selesaiOk`, `koreksi`, `galat`. Bentuk lengkap ada di `src/sim/protokol.ts`. Urutan `POSE_KODE` dipakai sebagai indeks di siaran, jadi jangan diubah urutannya.
+Klien ke server: `hello` (token atau, hanya di pengembangan, nama dan penampilan tamu), `pos`, `pakai`, `selesai` (tuntas), `batal` (tanpa hadiah). Server ke klien: `masuk`, `datang`, `pergi`, `snap` (posisi ringkas tiap 100 ms, hanya pemain yang bergerak), `klaim`, `lepas`, `ditolak`, `selesaiOk`, `koreksi`, `galat`. Bentuk lengkap ada di `src/sim/protokol.ts`. Urutan `POSE_KODE` dipakai sebagai indeks di siaran, jadi jangan diubah urutannya.
 
 ## Menjalankan di komputer sendiri
 
-1. `server/.dev.vars` berisi `SUPABASE_ANON_KEY=...` dan `IZINKAN_TAMU=1` (berkas ini diabaikan git; contoh di bawah).
+1. `server/.dev.vars` berisi `SUPABASE_ANON_KEY=...` dan `IZINKAN_TAMU=1` (berkas ini diabaikan git; contoh di bawah). Untuk menguji progres akun yang dihitung server dengan Supabase sungguhan, tambahkan juga `SUPABASE_SERVICE_KEY=...` (kunci service dari Project Settings > API Keys). Kunci itu melewati semua RLS: hanya boleh ada di berkas ini dan di rahasia Worker, tidak di klien, `.env.local`, atau repo.
 2. `.env.local` berisi `VITE_WS_URL=ws://localhost:8787` (sudah ada di `.env.example`).
 3. Dua terminal: `npm run dev:server` dan `npm run dev` (restart `npm run dev` bila `.env.local` berubah).
 4. Buka game di dua tab atau dua browser. Dengan `IZINKAN_TAMU=1`, pemain tamu boleh masuk; di produksi hanya pemain yang login yang diterima.
-5. Uji server otomatis (server harus berjalan): `npm run test:server`.
+5. Uji server otomatis: `npm run test:server` (server harus berjalan; `PORT=8796 npm run test:server` bila servernya di port lain) memakai pemain tamu. `npm run test:progres` menyalakan sendiri Supabase palsu dan server uji, lalu memeriksa progres akun: hadiah sama dengan aturan sim, tuntas terlalu cepat dan batal tanpa hadiah, energi habis ditolak, angka dari klien diabaikan, bentrok revisi, kunci yang dipakai, dan penolakan produksi tanpa kunci (sekitar 40 detik).
 
 Isi `server/.dev.vars`:
 
     SUPABASE_ANON_KEY=<anon key>
+    SUPABASE_SERVICE_KEY=<kunci service; opsional di lokal, wajib di produksi>
     IZINKAN_TAMU=1
 
 ## Memasang di Cloudflare
@@ -44,16 +52,19 @@ Isi `server/.dev.vars`:
 Butuh akun Cloudflare (gratis cukup untuk mulai; Durable Objects memakai penyimpanan SQLite). Cek batas dan harga terbaru di dokumentasi Cloudflare sebelum memasang.
 
 1. `npx wrangler login`
-2. Isi anon key sebagai rahasia: `npx wrangler secret put SUPABASE_ANON_KEY --config server/wrangler.toml`
+2. Isi dua rahasia: `npx wrangler secret put SUPABASE_ANON_KEY --config server/wrangler.toml` dan `npx wrangler secret put SUPABASE_SERVICE_KEY --config server/wrangler.toml`. Yang kedua adalah kunci service Supabase; ketik langsung di terminal, jangan ditempel di chat atau berkas.
 3. Di `server/wrangler.toml`: biarkan `IZINKAN_TAMU = "0"`, isi `ORIGIN_DIIZINKAN` dengan alamat game (misalnya `https://gym-world.domainmu.com`), dan sesuaikan `SUPABASE_URL` bila proyek berganti.
 4. `npm run deploy:server`
 5. Pasang rute subdomain (misalnya `ws.domainmu.com`) ke Worker di dashboard Cloudflare, lalu isi `VITE_WS_URL=wss://ws.domainmu.com` di pengaturan build klien.
+6. **Setelah** server hidup dengan kunci service, jalankan migrasi `20261129000000_progres_server.sql` di Supabase. Migrasi ini mencabut hak tulis klien atas `progres` dan `log_latihan`; kalau dijalankan sebelum server siap, progres tidak tersimpan sampai server siap.
 
 ## Belum ada
 
-- XP dan stat dihitung server, dan catatan latihan dari server (sekarang `log_latihan` ditulis klien).
 - Emote, obrolan gelembung, antre, spotter, blokir dan lapor (Fase 6).
 - NPC member pengisi, supaya gym sepi tetap terasa ramai (Fase 7).
 - Uji beban dengan banyak pemain dan uji di HP. Kapasitas 20 pemain adalah angka rancangan; belum diukur.
 - Hibernasi Durable Object: ruang memegang pemain di memori dan tidak memakai API hibernasi, jadi ruang yang dikeluarkan Cloudflare memutus semua pemainnya (klien menyambung ulang sendiri).
+- Energi dan tubuh tidak ikut berjalan selama pemain keluar (sama seperti sebelumnya); progres yang dibaca adalah keadaan akhir sesi terakhir.
+- Level dan tubuh pemain lain di layarmu hanya diperbarui saat mereka datang; belum ada siaran saat mereka naik level.
+- Kemajuan di tab yang sedang tertidur: klaim dilepas server setelah 1,5 kali durasi ditambah 5 detik, dan latihan itu tidak dihitung (klien diberi tahu lewat `lepas`).
 - Pindah ruang ke instance lain saat penuh bagi pemain yang sudah di dalam; pemain baru diarahkan ke ruang yang masih muat.
