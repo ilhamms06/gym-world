@@ -4,7 +4,7 @@
  "nama": "FTL Mampang",
  "tag": "2 lantai",
  "warna": "#2fb5a8",
- "deskripsi": "Lobi dengan resepsionis dan gate Face ID, lounge, loker, dan kamar mandi. Lantai 2 berisi alat gym lengkap.",
+ "deskripsi": "FTL Ultra Mampang: lobi berpanel putih dengan lounge booth dan neon, tangga kaca berlampu kristal, dan lantai gym gelap berplafon cermin dan garis neon.",
  "gedung": {
   "hx": 15,
   "hz": 12,
@@ -36,31 +36,20 @@
    "z": 8,
    "w": 30,
    "d": 8,
-   "a": "#B9CBF2",
-   "b": "#A6BBEA",
-   "garis": "#8197D0",
+   "a": "#D5D8DF",
+   "b": "#CACDD5",
+   "garis": "#B5B9C3",
    "petak": 1.5
   },
   {
-   "jenis": "ubin",
+   "jenis": "karpet",
    "lantai": 0,
    "x": 4,
    "z": -4,
    "w": 22,
    "d": 16,
-   "a": "#3C5BC0",
-   "b": "#4A6AD0",
-   "garis": "#2A44A0",
-   "petak": 1.5
-  },
-  {
-   "jenis": "polos",
-   "lantai": 0,
-   "x": 3.2,
-   "z": -4.2,
-   "w": 8,
-   "d": 5.4,
-   "warna": "biruMuda"
+   "a": "#5E5A6C",
+   "b": "#8E8A9E"
   },
   {
    "jenis": "ubin",
@@ -94,15 +83,6 @@
    "w": 7,
    "d": 3,
    "warna": "biru"
-  },
-  {
-   "jenis": "zona",
-   "lantai": 1,
-   "x": -6,
-   "z": 0,
-   "w": 14,
-   "d": 9,
-   "warna": "jingga"
   },
   {
    "jenis": "cahaya",
@@ -159,40 +139,13 @@
    "rot": 0.5
   },
   {
-   "jenis": "cahaya",
+   "jenis": "polos",
    "lantai": 1,
-   "x": -9,
-   "z": 5,
+   "x": -12,
+   "z": 2,
    "w": 2.4,
-   "d": 5.0,
-   "rot": 0.5
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 1,
-   "x": -2,
-   "z": -8,
-   "w": 2.4,
-   "d": 5.0,
-   "rot": 0.5
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 1,
-   "x": 8,
-   "z": -1,
-   "w": 2.4,
-   "d": 5.0,
-   "rot": 0.5
-  },
-  {
-   "jenis": "cahaya",
-   "lantai": 1,
-   "x": 11,
-   "z": 4,
-   "w": 2.4,
-   "d": 5.0,
-   "rot": 0.5
+   "d": 14,
+   "warna": "#7C8089"
   }
  ],
  "dinding": [
@@ -295,44 +248,6 @@
    "z": 7.6
   },
   {
-   "jenis": "sofa",
-   "x": -0.2,
-   "z": -6.8,
-   "rot": 0,
-   "warna": "#3A9BE8"
-  },
-  {
-   "jenis": "sofa",
-   "x": -0.2,
-   "z": -2.4,
-   "rot": 3.141592653589793,
-   "warna": "#FF6A3D"
-  },
-  {
-   "jenis": "sofa",
-   "x": 6.4,
-   "z": -6.8,
-   "rot": 0,
-   "warna": "#3A9BE8"
-  },
-  {
-   "jenis": "sofa",
-   "x": 6.4,
-   "z": -2.4,
-   "rot": 3.141592653589793,
-   "warna": "#FF6A3D"
-  },
-  {
-   "jenis": "mejaKopi",
-   "x": -0.2,
-   "z": -4.6
-  },
-  {
-   "jenis": "mejaKopi",
-   "x": 6.4,
-   "z": -4.6
-  },
-  {
    "jenis": "barJus",
    "x": 13.5,
    "z": -3.5
@@ -402,6 +317,49 @@
    "jenis": "dispenser",
    "x": 13.8,
    "z": 8.2
+  },
+  {
+   "jenis": "booth",
+   "x": -0.6,
+   "z": -6.2
+  },
+  {
+   "jenis": "booth",
+   "x": 2.4,
+   "z": -6.2
+  },
+  {
+   "jenis": "booth",
+   "x": 5.4,
+   "z": -6.2
+  },
+  {
+   "jenis": "booth",
+   "x": 8.4,
+   "z": -6.2
+  },
+  {
+   "jenis": "bonsai",
+   "x": 7.6,
+   "z": -10.9
+  },
+  {
+   "jenis": "bonsai",
+   "x": 11.6,
+   "z": -0.6
+  },
+  {
+   "jenis": "bonsai",
+   "x": 12.8,
+   "z": -10.9
+  },
+  {
+   "jenis": "kristal",
+   "x": 1.0,
+   "z": -10.5,
+   "y": 7.4,
+   "h": 3.2,
+   "w": 1.4
   }
  ],
  "alat": [
@@ -673,6 +631,30 @@
    "z": -11.74,
    "w": 1.6,
    "h": 2.2
+  },
+  {
+   "teks": "BOYS",
+   "gaya": "neon",
+   "x": -6.8,
+   "y": 2.75,
+   "z": -7,
+   "rotY": 1.5707963267948966,
+   "w": 1.6,
+   "h": 0.6,
+   "tulis": "#3FC8FF",
+   "px": 52
+  },
+  {
+   "teks": "GIRLS",
+   "gaya": "neon",
+   "x": -6.8,
+   "y": 2.75,
+   "z": 1,
+   "rotY": 1.5707963267948966,
+   "w": 1.6,
+   "h": 0.6,
+   "tulis": "#FF4FA8",
+   "px": 52
   }
  ],
  "lampu": [
@@ -696,16 +678,16 @@
    "x": -5,
    "z": 3,
    "y": 3.0,
-   "kuat": 24,
-   "warna": "#FFE7C4",
+   "kuat": 16,
+   "warna": "#CFE4FF",
    "lantai": 1
   },
   {
    "x": 7,
    "z": -2,
    "y": 3.0,
-   "kuat": 24,
-   "warna": "#FFE7C4",
+   "kuat": 16,
+   "warna": "#CFE4FF",
    "lantai": 1
   }
  ],
@@ -764,5 +746,250 @@
     "Mau ganti baju? Loker ada di sisi kiri, lewat gate."
    ]
   }
- ]
+ ],
+ "plafon": [
+  {
+   "lantai": 0,
+   "warna": "#ECE8F0",
+   "cermin": [],
+   "sorot": true
+  },
+  {
+   "lantai": 1,
+   "warna": "#1F2126",
+   "cermin": [
+    {
+     "x": -6,
+     "z": 1,
+     "w": 8,
+     "d": 5
+    },
+    {
+     "x": 8,
+     "z": -4,
+     "w": 6,
+     "d": 6
+    },
+    {
+     "x": 6,
+     "z": 7,
+     "w": 7,
+     "d": 3
+    }
+   ],
+   "sorot": true
+  }
+ ],
+ "neon": [
+  {
+   "lantai": 1,
+   "warna": "#3FC8FF",
+   "y": 3.55,
+   "tebal": 0.07,
+   "tertutup": true,
+   "titik": [
+    {
+     "x": -10.2,
+     "z": 1
+    },
+    {
+     "x": -6,
+     "z": 3.8
+    },
+    {
+     "x": -1.8,
+     "z": 1
+    },
+    {
+     "x": -6,
+     "z": -1.8
+    }
+   ]
+  },
+  {
+   "lantai": 1,
+   "warna": "#3FC8FF",
+   "y": 3.5,
+   "tebal": 0.07,
+   "tertutup": true,
+   "titik": [
+    {
+     "x": 4.8,
+     "z": -4
+    },
+    {
+     "x": 8,
+     "z": -7.2
+    },
+    {
+     "x": 11.2,
+     "z": -4
+    },
+    {
+     "x": 8,
+     "z": -0.8
+    }
+   ]
+  },
+  {
+   "lantai": 1,
+   "warna": "#FF3355",
+   "y": 3.45,
+   "tebal": 0.06,
+   "titik": [
+    {
+     "x": -14,
+     "z": 8
+    },
+    {
+     "x": -6,
+     "z": 6
+    },
+    {
+     "x": 2,
+     "z": 8.5
+    },
+    {
+     "x": 9,
+     "z": 5
+    },
+    {
+     "x": 14,
+     "z": 6
+    }
+   ]
+  },
+  {
+   "lantai": 1,
+   "warna": "#3FC8FF",
+   "y": 3.6,
+   "tebal": 0.05,
+   "titik": [
+    {
+     "x": -14,
+     "z": -6
+    },
+    {
+     "x": -4,
+     "z": -4.5
+    },
+    {
+     "x": 3,
+     "z": -8
+    },
+    {
+     "x": 14,
+     "z": -10
+    }
+   ]
+  },
+  {
+   "lantai": 1,
+   "warna": "#B04FFF",
+   "y": 0.06,
+   "tebal": 0.04,
+   "titik": [
+    {
+     "x": -14.4,
+     "z": -11.4
+    },
+    {
+     "x": 14.4,
+     "z": -11.4
+    }
+   ]
+  },
+  {
+   "lantai": 0,
+   "warna": "#FF3355",
+   "y": 3.3,
+   "tebal": 0.06,
+   "titik": [
+    {
+     "x": -6,
+     "z": -1.5
+    },
+    {
+     "x": 0,
+     "z": -3
+    },
+    {
+     "x": 6,
+     "z": -1
+    },
+    {
+     "x": 12,
+     "z": -3
+    }
+   ]
+  },
+  {
+   "lantai": 0,
+   "warna": "#3FC8FF",
+   "y": 3.32,
+   "tebal": 0.06,
+   "titik": [
+    {
+     "x": -6,
+     "z": -8
+    },
+    {
+     "x": 1,
+     "z": -6.5
+    },
+    {
+     "x": 7,
+     "z": -9
+    },
+    {
+     "x": 13,
+     "z": -7
+    }
+   ]
+  },
+  {
+   "lantai": 0,
+   "warna": "#FF4FA8",
+   "y": 3.28,
+   "tebal": 0.05,
+   "titik": [
+    {
+     "x": -5,
+     "z": 6
+    },
+    {
+     "x": 2,
+     "z": 5
+    },
+    {
+     "x": 9,
+     "z": 6.5
+    },
+    {
+     "x": 14,
+     "z": 5
+    }
+   ]
+  }
+ ],
+ "gayaDinding": [
+  {
+   "lantai": 0,
+   "bawah": "#E9E9EF",
+   "pita": "#C9CED8",
+   "atas": "#F2F2F6"
+  },
+  {
+   "lantai": 1,
+   "bawah": "#1E2026",
+   "pita": "#2B6FD6",
+   "atas": "#1E2026"
+  }
+ ],
+ "fasad": {
+  "warna": "#DFE3EA",
+  "aksen": "#1B5FB5",
+  "papan": "FTL ULTRA",
+  "garisPapan": "#D61F3A"
+ }
 }

@@ -35,7 +35,25 @@ const Permukaan = z.discriminatedUnion('jenis', [
   z.object({ jenis: z.literal('zona'), lantai: Lantai.default(1), x: Angka, z: Angka, w: Positif, d: Positif, warna: Warna }),
   /** bercak sinar matahari dari jendela; `rot` memiringkannya */
   z.object({ jenis: z.literal('cahaya'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, rot: Angka.default(0) }),
+  /** karpet berbintik (lounge FTL Mampang): dua warna yang dicampur acak */
+  z.object({ jenis: z.literal('karpet'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, a: Warna, b: Warna }),
 ]);
+
+/** Garis neon melengkung (plafon dan pinggir lantai FTL Mampang): melewati titik-titik, pada tinggi `y` dari lantainya. */
+const Neon = z.object({ lantai: Lantai.default(0), warna: Warna, y: Angka, tebal: Positif.default(0.05), tertutup: z.boolean().default(false), titik: z.array(Titik).min(2) });
+
+/** Plafon per lantai: warna dasar, panel cermin (krom mengilap seperti di gym asli), dan titik lampu sorot kecil. */
+const Plafon = z.object({
+  lantai: Lantai, warna: Warna,
+  cermin: z.array(z.object({ x: Angka, z: Angka, w: Positif, d: Positif })).default([]),
+  sorot: z.boolean().default(true),
+});
+
+/** Warna dinding luar dilihat dari dalam, per lantai: panel bawah, pita, dan dinding atas jendela. */
+const GayaDinding = z.object({ lantai: Lantai, bawah: Warna, pita: Warna, atas: Warna });
+
+/** Fasad luar (yang terlihat di layar menu): panel perak dengan garis aksen, dan papan nama. */
+const Fasad = z.object({ warna: Warna, aksen: Warna, papan: z.string(), garisPapan: Warna });
 
 const Dinding = z.object({
   jenis: z.enum(['sekat', 'kaca']), lantai: Lantai.default(0),
@@ -52,7 +70,7 @@ const Perabot = z.object({
 });
 
 const Papan = z.object({
-  teks: z.string(), gaya: z.enum(['spanduk', 'tanda', 'led', 'mural', 'poster']), lantai: Lantai.default(0),
+  teks: z.string(), gaya: z.enum(['spanduk', 'tanda', 'led', 'mural', 'poster', 'neon']), lantai: Lantai.default(0),
   x: Angka, y: Angka, z: Angka, rotY: Angka.default(0), w: Positif, h: Positif,
   latar: Warna.optional(), tulis: Warna.optional(), px: Positif.default(48),
 });
@@ -76,12 +94,17 @@ export const SkemaDenah = z.object({
   papan: z.array(Papan),
   lampu: z.array(z.object({ x: Angka, z: Angka, y: Positif, kuat: Positif, warna: Warna, lantai: Lantai.default(0) })),
   npc: z.array(Npc),
+  neon: z.array(Neon).default([]),
+  plafon: z.array(Plafon).default([]),
+  gayaDinding: z.array(GayaDinding).default([]),
+  fasad: Fasad.optional(),
 });
 
 export type Denah = z.output<typeof SkemaDenah>;
 export type Gedung = Denah['gedung'];
 export type DefNpc = z.output<typeof Npc>;
 export type DefPerabot = z.output<typeof Perabot>;
+export type DefNeon = z.output<typeof Neon>;
 
 export interface Interaksi { id: string; jenis: 'npc' | 'gerbang'; x: number; z: number; radius: number; label: string; npc?: DefNpc }
 

@@ -93,12 +93,58 @@ function wastafel(g: THREE.Group): void {
 }
 
 function cermin(g: THREE.Group, p: DefPerabot): void {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(p.w ?? 2, p.h ?? 2, 0.08), new THREE.MeshBasicMaterial({ color: 0x6f8fe0 }));
+  // Cermin gelap seperti dinding gym FTL Mampang: logam penuh dan sangat licin, jadi memantulkan ruangan dari lingkungan.
+  const m = new THREE.Mesh(new THREE.BoxGeometry(p.w ?? 2, p.h ?? 2, 0.08), bahan(0x8f97a8, 0.04, 1));
   m.position.y = p.y ?? 1.5; g.add(m);
 }
 
+/** Booth lounge (foto lobi FTL Mampang): dua bangku merah berpunggung krem tinggi saling berhadapan, meja putih di tengah. */
+function booth(g: THREE.Group): void {
+  const merah = bahan(0x8a1c2b, 0.45, 0), krem = bahan(0xcfc6bd, 0.6, 0), putihMeja = bahan(0xf4f4f6, 0.25, 0);
+  kotak(g, 0.75, 0.04, 0.9, putihMeja, 0, 0.74, 0);
+  silinder(g, 0.05, 0.72, bahan(PALET.arang), 0, 0.36, 0, 0, 0, 10);
+  silinder(g, 0.25, 0.03, bahan(PALET.arang), 0, 0.015, 0, 0, 0, 16);
+  for (const s of [-1, 1]) {
+    kotak(g, 1.35, 0.45, 0.55, merah, 0, 0, s * 0.82);
+    kotak(g, 1.45, 1.25, 0.16, krem, 0, 0, s * 1.13);
+    kotak(g, 1.2, 0.6, 0.1, merah, 0, 0.5, s * 1.03);
+  }
+}
+
+/** Bonsai dalam bak berkerikil putih, dengan lampu sorot kecil hangat di kakinya. */
+function bonsai(g: THREE.Group): void {
+  kotak(g, 0.9, 0.22, 0.9, bahan(0x3a3c42, 0.7, 0), 0, 0, 0);
+  kotak(g, 0.82, 0.03, 0.82, bahan(0xeeeae2, 0.95, 0), 0, 0.22, 0);
+  const batang = bahan(0x5b3a24, 0.8, 0), daun = bahan(0x3f7d3a, 0.85, 0);
+  const b1 = silinder(g, 0.05, 0.6, batang, 0, 0.5, 0, 0, 0.25, 8);
+  b1.position.x = 0.07;
+  silinder(g, 0.035, 0.45, batang, -0.12, 0.85, 0, 0, -0.6, 8);
+  for (const [x, y, z, r] of [[0.15, 0.95, 0, 0.3], [-0.28, 1.05, 0.05, 0.26], [0.02, 1.2, -0.06, 0.24], [0.3, 1.12, 0.12, 0.18]] as const) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), daun);
+    d.scale.y = 0.55; d.position.set(x, y, z); d.castShadow = true; g.add(d);
+  }
+}
+
+/** Lampu kristal gantung (lubang tangga FTL Mampang): tirai untaian kristal sian yang menyala, menggantung dari plafon. */
+function kristal(g: THREE.Group, p: DefPerabot): void {
+  const tinggi = p.h ?? 2.6, atas = p.y ?? 3.4, r = (p.w ?? 1) / 2;
+  const nyala = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x66e6ff).multiplyScalar(4), toneMapped: false });
+  const untai = new THREE.CylinderGeometry(0.012, 0.012, tinggi, 4);
+  for (let cincin = 0; cincin < 3; cincin++) {
+    const rr = r * (1 - cincin * 0.28), n = 18 - cincin * 4;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + cincin * 0.3, panjang = 1 - cincin * 0.12;
+      const m = new THREE.Mesh(untai, nyala);
+      m.scale.y = panjang; m.position.set(Math.cos(a) * rr, atas - (tinggi * panjang) / 2, Math.sin(a) * rr); m.userData.tanpaGaris = true;
+      g.add(m);
+    }
+  }
+  const tutup = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.08, r + 0.08, 0.08, 24), bahan(PALET.krom));
+  tutup.position.y = atas; g.add(tutup);
+}
+
 const PEMBUAT: Record<DefPerabot['jenis'], (g: THREE.Group, p: DefPerabot) => void> = {
-  tanaman, bangkuLobi, mejaFo, sofa, mejaKopi, barJus, tv, lokerBaris, bangkuLoker, bilik, wastafel, cermin, dispenser,
+  tanaman, bangkuLobi, mejaFo, sofa, mejaKopi, barJus, tv, lokerBaris, bangkuLoker, bilik, wastafel, cermin, dispenser, booth, bonsai, kristal,
 };
 
 /** Bangun satu perabot ke dalam `induk` (grup lantainya). */

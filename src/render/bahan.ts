@@ -13,6 +13,8 @@ const SIFAT = new Map<number, { kasar: number; logam: number; env?: number }>([
   [PALET.krom, { kasar: 0.22, logam: 0.82, env: 1.15 }],
   [PALET.logam, { kasar: 0.32, logam: 0.35 }],
   [PALET.baja, { kasar: 0.42, logam: 0.55 }],
+  [PALET.besi, { kasar: 0.38, logam: 0.55 }],
+  [PALET.jokHitam, { kasar: 0.42, logam: 0.04 }],
   [PALET.plat, { kasar: 0.68, logam: 0.18 }],
   [PALET.hitam, { kasar: 0.68, logam: 0.18 }],
   [PALET.jok, { kasar: 0.38, logam: 0.06, env: 0.85 }],

@@ -5,10 +5,11 @@ import { PALET } from '../data/palet';
 import { bahan, kotak, silinder } from './bahan';
 import { mandiri } from './gabung';
 
-const GELAP = () => bahan(PALET.krom); // rangka alat berkrom (gaya PBR); namanya dipertahankan supaya model tidak berubah
-const LOGAM = () => bahan(PALET.logam);
+const GELAP = () => bahan(PALET.besi); // rangka besi hitam seperti alat Shua di FTL Mampang; namanya dipertahankan supaya model tidak berubah
+// Tiang dan palang: logam gelap (gunmetal) seperti alat Shua di FTL Mampang, sedikit mengilap supaya tetap terbaca di ruangan gelap.
+const LOGAM = () => bahan(0x50555f, 0.3, 0.7);
 const HITAM = () => bahan(PALET.plat);
-const BIRU = () => bahan(PALET.jok); // jok kulit sintetis (prototipe)
+const BIRU = () => bahan(PALET.jokHitam); // jok kulit hitam (alat Shua di FTL Mampang)
 
 /**
  * Daftarkan grup `d` sebagai bagian alat yang bergerak saat dipakai (palang, pedal, pegangan). Kedudukan awalnya
@@ -23,7 +24,8 @@ function gerak(g: THREE.Group, nama: string, d: THREE.Object3D): THREE.Object3D 
 }
 /** Titik acuan tanpa bentuk, untuk posisi yang dibaca pose (misalnya setang). */
 const titik = (x: number, y: number, z: number): THREE.Object3D => { const o = new THREE.Group(); o.position.set(x, y, z); return o; };
-const JINGGA = () => bahan(PALET.jingga);
+/** Aksen kecil alat: biru FTL (dulu jingga), seperti aksen biru muda pada alat Shua. */
+const JINGGA = () => bahan(0x2b9fe8, 0.4, 0.1);
 
 function treadmill(g: THREE.Group): void {
   kotak(g, 0.95, 0.22, 1.95, GELAP());
@@ -31,9 +33,9 @@ function treadmill(g: THREE.Group): void {
   kotak(g, 0.06, 0.12, 1.7, JINGGA(), -0.42, 0.22, -0.1);
   kotak(g, 0.06, 0.12, 1.7, JINGGA(), 0.42, 0.22, -0.1);
   for (const sx of [-0.38, 0.38]) kotak(g, 0.06, 1.05, 0.06, LOGAM(), sx, 0.22, 0.78);
-  const kon = kotak(g, 0.85, 0.3, 0.18, bahan(PALET.biruMuda), 0, 1.15, 0.8);
+  const kon = kotak(g, 0.85, 0.3, 0.18, bahan(0x1d222b, 0.35, 0.2), 0, 1.15, 0.8);
   kon.rotation.x = -0.45;
-  kotak(g, 0.7, 0.14, 0.05, bahan(PALET.putih), 0, 1.22, 0.9).rotation.x = -0.45;
+  kotak(g, 0.7, 0.14, 0.05, bahan(0x2f5f8f, 0.15, 0.1), 0, 1.22, 0.9).rotation.x = -0.45; // layar konsol
 }
 
 function bench(g: THREE.Group): void {
@@ -116,7 +118,7 @@ function elips(g: THREE.Group): void {
   kotak(g, 0.6, 0.1, 1.6, GELAP());
   silinder(g, 0.3, 0.16, BIRU(), 0, 0.6, -0.55, 0, Math.PI / 2, 24);
   for (const sx of [-0.22, 0.22]) kotak(g, 0.1, 1.3, 0.1, LOGAM(), sx, 0.1, 0.62);
-  kotak(g, 0.45, 0.25, 0.1, bahan(PALET.biruMuda), 0, 1.25, 0.66).rotation.x = -0.4;
+  kotak(g, 0.45, 0.25, 0.1, bahan(0x1d222b, 0.35, 0.2), 0, 1.25, 0.66).rotation.x = -0.4;
   for (const [sx, nama] of [[-0.18, 'K'], [0.18, 'R']] as const) {
     const pedal = new THREE.Group(); pedal.position.set(sx, 0.2, 0);
     kotak(pedal, 0.14, 0.04, 0.34, HITAM(), 0, 0, 0);

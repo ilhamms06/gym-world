@@ -12,6 +12,8 @@ export const PALET = {
   krom: 0xe5e9f0, krem: 0xe8e2d8,
   /** dari prototipe pemilik (virtual_gym_3d_prototype.html): jok kulit sintetis, plat karet, baja gelap, kusen jendela */
   jok: 0x2d66e5, plat: 0x22262e, baja: 0x2c323d, kusen: 0x263248,
+  /** alat FTL Mampang asli (merek Shua): rangka besi hitam doff dan jok kulit hitam */
+  besi: 0x2b2e35, jokHitam: 0x1c1d22,
 } as const;
 
 /** 0x2d5be3 -> '#2d5be3', untuk gambar kanvas. */

@@ -1,6 +1,10 @@
 import './style.css';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { DefAlat } from './data/alat';
 import { CLUB, type Club } from './data/club';
 import { buatAvatar, terapkanTubuh, type Avatar } from './render/avatar';
@@ -66,6 +70,18 @@ const dunia = buatDunia(klub);
   pmrem.dispose();
   if (HP) dunia.cahaya.shadow.mapSize.set(1024, 1024);
 }
+/**
+ * Bloom untuk neon dan lampu kristal (FTL Mampang): hanya yang jauh lebih terang dari permukaan biasa (bahan neon, kecerahan 6x) yang berpendar.
+ * Di HP dimatikan: satu lintasan layar penuh tambahan terlalu mahal, dan neon tetap terlihat menyala tanpa pendar.
+ */
+let komposer: EffectComposer | null = null;
+if (!HP) {
+  komposer = new EffectComposer(renderer);
+  komposer.addPass(new RenderPass(dunia.scene, kamera));
+  // Ambang tinggi: permukaan putih yang tersinari matahari mencapai sekitar 2 sebelum tone mapping; neon dibuat jauh di atasnya.
+  komposer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 2.6));
+  komposer.addPass(new OutputPass());
+}
 let profilAktif: Profil = S.profil ?? PROFIL_BAKU;
 
 function pasangAvatar(pr: Profil): Avatar {
@@ -97,6 +113,7 @@ dunia.scene.add(cincin);
 
 function ukuran(): void {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  komposer?.setSize(window.innerWidth, window.innerHeight);
   kamera.aspect = window.innerWidth / window.innerHeight;
   geserPandang();
 }
@@ -622,7 +639,7 @@ function loop(now: number): void {
   dunia.perbarui(waktu, pos, masuk, kamera.position);
   kerumunan.perbarui(dt, waktu, dunia.gedung.lantai2Terlihat);
   gelembung.perbarui(dt);
-  renderer.render(dunia.scene, kamera);
+  if (komposer) komposer.render(); else renderer.render(dunia.scene, kamera);
 
   if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(gedung, pos.y)); }
   tSimpan += dt;
