@@ -425,12 +425,21 @@ let terpilih = klub.id;
 const klubTerpilih = (): Club => CLUB.find((c) => c.id === terpilih) ?? (CLUB[0] as Club);
 const taruh = (c: Club): void => { pos.set(c.denah.spawn.x, 0, c.denah.spawn.z); yawBadan = c.denah.spawn.yaw; masuk = false; };
 
+/** Di HP, game dirancang untuk landscape. Potret tetap bisa dimainkan; sarannya muncul sekali per sesi. */
+let sudahSaranLandscape = false;
+function sarankanLandscape(): void {
+  if (sudahSaranLandscape || !matchMedia('(pointer:coarse) and (orientation:portrait)').matches) return;
+  sudahSaranLandscape = true;
+  setTimeout(() => toast('Putar HP ke landscape untuk tampilan terbaik.'), 800);
+}
+
 function setMode(m: Mode): void {
   mode = m; akhiriPakai(); snapKam = true;
   document.body.dataset.mode = m;
   avatar.grup.visible = m !== 'daftar';
   dunia.latarGanti.visible = m === 'karakter';
   if (m === 'main') mulaiRuang(); else akhiriRuang();
+  if (m === 'main') sarankanLandscape();
   geserPandang();
   if (m === 'daftar') {
     taruh(klubTerpilih()); kam.yaw = 0.4; kam.pitch = 0.35;

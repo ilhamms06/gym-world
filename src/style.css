@@ -209,7 +209,8 @@ body:not([data-mode=main]) :is(.hud,.joy,.aksi,.petunjuk,.prompt,.progres,.komik
 .maskot svg{flex:none;width:82px;height:82px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
 .maskot p{margin:0 0 0 -4px;background:#fff;border:3.5px solid var(--tinta);border-radius:20px;padding:10px 20px;font:400 17px var(--hud);letter-spacing:.02em;line-height:1.25;box-shadow:0 3px 0 rgba(0,0,0,.25)}
 
-@media (max-width:760px),(max-aspect-ratio:9/10){
+/* Lembar bawah hanya untuk potret. HP landscape memakai tata letak samping (lihat blok landscape di akhir berkas). */
+@media (max-width:760px) and (orientation:portrait),(max-aspect-ratio:9/10){
   .panel.samping{right:0;left:0;top:auto;bottom:0;transform:none;width:auto;border-radius:22px 22px 0 0;border-bottom:0;max-height:56vh;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
   .panel.tengah{transform:translate(-50%,-20%)}
   .logo{font-size:48px}
@@ -308,3 +309,57 @@ body:not([data-online]) :is(.sosial,.emoteTray,.chatBar){display:none!important}
 .dialogKepala span{background:linear-gradient(180deg,#3a4a8c,#232f66);font:400 13px var(--hud)}
 .dialog small{border:0;border-radius:14px;background:radial-gradient(circle at 50% 28%,#fff7b0,#ffd02e 55%,#f09a00);box-shadow:0 0 0 3px var(--navy);font:400 14px var(--hud)}
 #dialogPotret{border:3px solid var(--navy);box-shadow:0 0 0 4px #e1e8f5,0 0 0 7px var(--navy)}
+
+/* ===== HP landscape: prioritas utama di HP =====
+   Layar pendek (tinggi sekitar 360 sampai 430 px): HUD dipadatkan ke tepi atas, kontrol jempol ke tepi bawah, menu di samping.
+   Blok ini sengaja di akhir berkas supaya menimpa aturan HP potret dan desktop. */
+@media (orientation:landscape) and (max-height:540px){
+  .hud{padding:calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left))}
+  .kiri{gap:7px}
+  .cincin{width:62px;height:62px;padding:3px}
+  .bars{margin-left:-12px;padding:5px 8px 5px 16px}
+  .bar.energi,.bar.xp{width:160px}.bar.energi{height:18px}.bar.xp{height:14px}.lv{font-size:13px;right:8px}
+  .pil{grid-template-columns:repeat(4,auto);gap:6px}
+  .stat{width:auto;height:30px;padding:0 10px 0 4px;gap:3px;font-size:15px}.stat .nama{display:none}.stat .ikon{width:22px;height:22px}.stat b{font-size:16px}
+  #mini{width:84px;height:84px;border-width:5px}
+  .onlinePil{top:calc(8px + env(safe-area-inset-top));bottom:auto;font-size:15px;padding:3px 12px 3px 7px}.onlinePil::before{width:12px;height:12px}
+  .bulat{width:50px;height:50px}.bulat .ikon{width:24px;height:24px}
+  .ikonTombol{top:calc(14px + env(safe-area-inset-top));bottom:auto}
+  .ikonTombol.kananBawah{left:auto;right:calc(106px + env(safe-area-inset-right))}.ikonTombol.kiriBawah{left:auto;right:calc(162px + env(safe-area-inset-right))}
+  .ikonTombol .bulat{width:42px;height:42px}.ikonTombol .bulat .ikon{width:22px;height:22px}.ikonTombol>b{display:none}
+  .sosial{bottom:calc(14px + env(safe-area-inset-bottom));gap:14px}
+  .emoteTray,.chatBar{bottom:calc(80px + env(safe-area-inset-bottom))}
+  .emoteTray button{width:42px;height:42px;font-size:23px}
+  .joy{left:calc(26px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));width:116px;height:116px}
+  .aksi{right:calc(30px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:84px;height:84px;font-size:22px}
+  .prompt{bottom:calc(84px + env(safe-area-inset-bottom));font-size:17px;padding:5px 18px}
+  .progres{bottom:calc(86px + env(safe-area-inset-bottom));width:min(280px,40vw)}.progres span{font-size:21px}
+  .toast{top:calc(50px + env(safe-area-inset-top))}.toast div{font-size:14px;padding:4px 14px}
+  .komik{font-size:40px;-webkit-text-stroke:5px var(--navy)}.komik.lv{font-size:48px}
+  .petunjuk{display:none}
+  .dialog{bottom:calc(8px + env(safe-area-inset-bottom));width:min(520px,calc(100vw - 260px))}
+  #dialogPotret{width:56px;height:56px}.dialog p{font-size:13px;min-height:0}
+
+  /* menu */
+  .logo{font-size:30px;-webkit-text-stroke:5px var(--tinta);top:calc(6px + env(safe-area-inset-top))}
+  .panel{gap:7px;padding:0 14px 12px}.panel>h2{font-size:21px;padding:7px 16px 6px;margin:0 -14px 0}
+  .panel .tombol{font-size:18px;padding:7px 14px}.tombol.sekunder{font-size:16px;padding:5px 12px}
+  .panel.tengah{top:50%;transform:translate(-50%,-44%);max-height:calc(100vh - 56px);width:min(380px,calc(100vw - 32px))}
+  .panel.samping{top:calc(56px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));transform:none;width:min(340px,46vw);max-height:calc(100vh - 66px)}
+  .profilBar{top:calc(6px + env(safe-area-inset-top))}
+  .info{font-size:16px}.info canvas{width:36px;height:36px}
+  .kartu{grid-template-columns:90px 1fr}.kartu .foto{width:90px;height:70px}.kartu b{font-size:20px}
+  .wizJudul{left:66px;top:calc(8px + env(safe-area-inset-top));padding:3px 12px 5px}.wizJudul b{font-size:18px}.wizJudul span{font-size:11px}
+  .wizLogo{font-size:24px;top:calc(8px + env(safe-area-inset-top))}
+  .langkah{top:calc(10px + env(safe-area-inset-top))}.langkah b{width:30px;height:30px;font-size:15px}.langkah i{width:22px}
+  .wizPanel{top:calc(52px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));width:min(400px,50vw)}
+  .wizIsi{max-height:calc(100vh - 118px);padding:10px;gap:8px}
+  .tab{padding:3px 2px 5px;font-size:13px}.tab .ikon{width:20px;height:20px}.tab.on{padding-top:5px}
+  .kisi{gap:6px}
+  .wizAksi{right:auto;left:calc(16px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom))}.wizAksi .tombol{font-size:20px;min-width:112px;padding:5px 16px}
+  .maskot{display:none}
+  .putar{bottom:calc(70px + env(safe-area-inset-bottom));width:42px;height:42px}.putar.k{left:12%}.putar.n{left:calc(50% - 96px);right:auto}
+  .wizLogo{display:none}.wizJudul{left:calc(12px + env(safe-area-inset-left))}
+  .modal .panel{max-height:calc(100vh - 20px)}
+  .faceBingkai{width:120px;height:120px}.faceKartu{padding:12px 18px;gap:8px}
+}

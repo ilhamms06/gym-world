@@ -63,7 +63,8 @@ Acuan: gambar dari pemilik (2026-11-30). Hanya HUD dan menu; adegan 3D dan avata
 - Warna peran: biru untuk kekuatan, stamina, chat, kepala panel, dan tombol sudut; ungu untuk lemak, otot, dan daftar pemain; emas untuk aksi utama, emote, dan kunci prompt; hijau untuk online dan kabar baik; merah untuk energi dan peringatan.
 - Teks putih di atas warna memakai bayangan navy 2 px; teks navy di atas putih atau emas.
 - Ikon HUD berwarna tetap (`lengan`, `petir`, `nyala`, `jantung`, `obrol`, `senyum`, `grup` di `src/ui/ikon.ts`), bukan emoji, supaya sama di semua perangkat.
-- HP (sentuh atau lebar di bawah 760 px): statistik jadi kisi 2x2 tanpa label, tombol sudut pindah ke bawah minimap, penunjuk online ke bawah.
+- **HP landscape adalah prioritas di HP** (keputusan pemilik 2026-11-30). Layar landscape pendek (tinggi sampai 540 px) punya blok sendiri di akhir `src/style.css`: HUD dipadatkan ke tepi atas (potret kecil, empat pil statistik satu baris tanpa label, tombol Inventory dan Settings di samping minimap), joystick, tombol PAKAI, dan tombol sosial di tepi bawah, menu sebagai panel samping (bukan lembar bawah), dan tombol LANJUT wizard di kiri bawah. Dicek di 740x360 dan 844x390.
+- HP potret tetap bisa dimainkan (statistik kisi 2x2, tombol sudut di bawah minimap, penunjuk online di bawah, menu sebagai lembar bawah), dan pemain mendapat saran sekali per sesi untuk memutar HP.
 
 ## Bentuk dan grafis
 
