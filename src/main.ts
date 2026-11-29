@@ -79,7 +79,7 @@ if (!HP) {
   komposer = new EffectComposer(renderer);
   komposer.addPass(new RenderPass(dunia.scene, kamera));
   // Ambang 1,6: dengan cahaya redup, permukaan biasa jauh di bawahnya; hanya neon (kecerahan 6x) yang berpendar.
-  komposer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.45, 1.6));
+  komposer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.25, 1.6));
   komposer.addPass(new OutputPass());
 }
 let profilAktif: Profil = S.profil ?? PROFIL_BAKU;

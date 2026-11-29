@@ -128,7 +128,8 @@ function bonsai(g: THREE.Group): void {
 /** Lampu kristal gantung (lubang tangga FTL Mampang): tirai untaian kristal sian yang menyala, menggantung dari plafon. */
 function kristal(g: THREE.Group, p: DefPerabot): void {
   const tinggi = p.h ?? 2.6, atas = p.y ?? 3.4, r = (p.w ?? 1) / 2;
-  const nyala = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x66e6ff).multiplyScalar(2.4), toneMapped: false });
+  // Di bawah ambang bloom: menyala tanpa menyilaukan.
+  const nyala = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x66e6ff).multiplyScalar(1.3), toneMapped: false });
   const untai = new THREE.CylinderGeometry(0.012, 0.012, tinggi, 4);
   for (let cincin = 0; cincin < 3; cincin++) {
     const rr = r * (1 - cincin * 0.28), n = 18 - cincin * 4;

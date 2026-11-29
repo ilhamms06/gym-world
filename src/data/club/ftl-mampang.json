@@ -698,7 +698,7 @@
    "lantai": 0,
    "warna": "#2E2838",
    "cermin": [],
-   "sorot": true
+   "sorot": false
   },
   {
    "lantai": 1,
@@ -723,7 +723,7 @@
      "d": 3
     }
    ],
-   "sorot": true
+   "sorot": false
   }
  ],
  "neon": [
