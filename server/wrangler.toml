@@ -21,5 +21,6 @@ new_sqlite_classes = ["Ruang", "Direktori"]
 SUPABASE_URL = "https://bpehhgcecrggvoowrmxp.supabase.co"
 # "1" hanya di pengembangan: izinkan pemain tamu tanpa akun. Di produksi biarkan "0".
 IZINKAN_TAMU = "0"
-# Daftar asal yang boleh membuka WebSocket, dipisah koma (misalnya https://gym-world.domainmu.com). Kosong = semua (hanya untuk pengembangan).
-ORIGIN_DIIZINKAN = ""
+# Daftar asal yang boleh membuka WebSocket, dipisah koma. `*` = tepat satu label subdomain (alamat preview). Kosong = semua (hanya untuk pengembangan).
+# Saat domain sendiri dipasang, tambahkan alamat game yang baru di sini.
+ORIGIN_DIIZINKAN = "https://gym-world.gym-world.workers.dev,https://*-gym-world.gym-world.workers.dev"

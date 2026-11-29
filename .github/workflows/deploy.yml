@@ -1,0 +1,64 @@
+# Uji di setiap push dan pull request. Deploy hanya dari push ke main, dan hanya kalau uji lulus:
+# server ruang dulu, lalu klien (klien memakai protokol dari server; kalau protokol berubah, server harus lebih dulu).
+# Migrasi database TIDAK dijalankan di sini: dipasang manual (lihat docs/DEPLOY.md).
+name: Uji dan deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Periksa tipe klien dan server
+        run: npx tsc --noEmit && npx tsc --noEmit -p server
+      - name: Uji
+        run: npm test
+
+  deploy:
+    needs: uji
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Satu deploy pada satu waktu; yang baru menunggu, tidak membatalkan yang sedang jalan.
+    concurrency:
+      group: deploy-produksi
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Publik (tertanam di klien). Disimpan sebagai Variables, bukan Secrets.
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_WS_URL: ${{ vars.VITE_WS_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Pastikan rahasia dan variabel terisi
+        # Variabel kosong membuat klien diam-diam berjalan tanpa akun dan multiplayer; lebih baik gagal di sini.
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_WS_URL; do
+            if [ -z "${!v}" ]; then echo "::error::$v belum diisi di Settings > Secrets and variables > Actions"; exit 1; fi
+          done
+          case "$VITE_WS_URL" in wss://*) ;; *) echo "::error::VITE_WS_URL harus diawali wss://"; exit 1;; esac
+      - name: Deploy server ruang
+        run: npx wrangler deploy --config server/wrangler.toml
+      - name: Build klien
+        run: npm run build
+      - name: Deploy klien
+        run: npx wrangler deploy --config klien/wrangler.toml

@@ -1,14 +1,12 @@
 /** Pintu masuk Worker: /cari memilih ruang yang masih muat, /ruang/<instance> membuka WebSocket ke ruangnya. */
 import { CLUB } from '../../src/data/club';
+import { asalBoleh } from './asal';
 import type { Env } from './env';
 
 export { Direktori } from './direktori';
 export { Ruang } from './ruang';
 
-const SIAPA_BOLEH = (env: Env, asal: string | null): boolean => {
-  const izin = (env.ORIGIN_DIIZINKAN ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return izin.length === 0 || (asal !== null && izin.includes(asal));
-};
+const SIAPA_BOLEH = (env: Env, asal: string | null): boolean => asalBoleh(env.ORIGIN_DIIZINKAN, asal);
 const cors = (env: Env, asal: string | null): HeadersInit => ({
   'access-control-allow-origin': SIAPA_BOLEH(env, asal) && asal ? asal : '*', 'access-control-allow-headers': 'content-type', vary: 'origin',
 });

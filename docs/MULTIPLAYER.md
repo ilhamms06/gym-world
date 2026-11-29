@@ -49,6 +49,8 @@ Isi `server/.dev.vars`:
 
 ## Memasang di Cloudflare
 
+Sudah terpasang; alur deploy otomatis, rahasia GitHub, dan rollback ada di [DEPLOY.md](DEPLOY.md). Langkah awal di bawah dicatat untuk pemasangan dari nol.
+
 Butuh akun Cloudflare (gratis cukup untuk mulai; Durable Objects memakai penyimpanan SQLite). Cek batas dan harga terbaru di dokumentasi Cloudflare sebelum memasang.
 
 1. `npx wrangler login`

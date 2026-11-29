@@ -18,6 +18,7 @@ Baca `docs/README.md` dulu. Ringkasnya:
     npm run dev       # server pengembangan
     npm run build     # tsc --noEmit lalu build ke dist/
     npm test          # uji aturan latihan
+    npm run deploy:server / deploy:klien   # manual; biasanya otomatis lewat GitHub Actions (docs/DEPLOY.md)
 
 Jalankan `npm run build` dan `npm test` sebelum menyatakan pekerjaan selesai.
 

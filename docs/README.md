@@ -8,6 +8,7 @@ Dokumen ini lahir dari diskusi perencanaan MVP. Baca berurutan kalau baru bergab
 | [KEPUTUSAN.md](KEPUTUSAN.md) | Keputusan yang sudah diambil beserta alasannya, dan pertanyaan yang masih terbuka. |
 | [ARSITEKTUR.md](ARSITEKTUR.md) | Susunan repo, tech stack, backend, jaringan, denah berbasis data, performa. |
 | [MULTIPLAYER.md](MULTIPLAYER.md) | Ruang bersama: susunan, siapa yang memutuskan apa, cara menjalankan dan memasang, yang belum ada. |
+| [DEPLOY.md](DEPLOY.md) | Di mana tiap bagian dipasang, alur GitHub Actions, rahasia dan variabel, migrasi, rollback. |
 | [RENCANA.md](RENCANA.md) | Pecahan kerja per fase, garis MVP, status. Perbarui tiap fase selesai. |
 | [DESAIN.md](DESAIN.md) | Palet warna, huruf, prinsip menu dan interaksi, gaya grafis dan avatar. |
 
