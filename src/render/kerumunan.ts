@@ -48,6 +48,17 @@ export class Kerumunan {
 
   jumlah(): number { return this.peta.size; }
   nama(id: string): string | undefined { return this.peta.get(id)?.info.nama; }
+  daftar(): { id: string; nama: string; lv: number }[] { return [...this.peta.values()].map((j) => ({ id: j.info.id, nama: j.info.nama, lv: j.info.lv })); }
+
+  /** Pemain yang diblokir tidak digambar sama sekali, jadi tidak ada yang bisa dilihat atau disalahpahami dari mereka. */
+  private senyap = new Set<string>();
+  aturSenyap(ids: Iterable<string>): void { this.senyap = new Set(ids); }
+
+  /** Titik di atas kepala untuk gelembung. `tampil` salah kalau avatarnya tidak sedang digambar. */
+  posisiKepala(id: string): { x: number; y: number; z: number; tampil: boolean } | null {
+    const j = this.peta.get(id); if (!j) return null;
+    return { x: j.x, y: j.y + (j.alat ? (TEMPAT[this.alat.find((a) => a.id === j.alat)?.jenis ?? 'bench']?.off[1] ?? 0) : 0), z: j.z, tampil: j.avatar.grup.visible };
+  }
 
   /** Ganti seluruh isi (setelah masuk ruang atau sambung ulang). */
   atur(daftar: InfoPemain[]): void { this.bersihkan(); for (const p of daftar) this.tambah(p); }
@@ -110,7 +121,7 @@ export class Kerumunan {
       const pose: PoseKode = def ? def.jenis : j.kec < 0.05 ? 'diam' : j.pose === 'lari' ? 'lari' : 'jalan';
       animasiAvatar(j.avatar, dt, def ? 1 : j.kec, pose, waktu + j.info.lv, j.alat ? this.bagian.get(j.alat) : undefined);
       const lantai = lantaiDari(this.gedung, j.y);
-      const tampil = lantai === 0 || lantai2Terlihat;
+      const tampil = (lantai === 0 || lantai2Terlihat) && !this.senyap.has(j.info.id);
       j.avatar.grup.visible = tampil; j.tag.visible = tampil;
     }
   }

@@ -37,3 +37,49 @@ export function panelSetelan(opsi: { masuk: boolean; onUbahKarakter: () => void;
   buka('Pengaturan', [ubah, menu, keluar]);
   pasangIkon(modal());
 }
+
+export interface PemainDiRuang { id: string; nama: string; lv: number }
+export interface OpsiPanelPemain {
+  /** id pemain yang sedang diblokir (termasuk yang tidak lagi di ruang) */
+  diblokir: () => Set<string>;
+  /** hanya akun yang bisa dilaporkan: tamu tidak punya baris di tabel laporan */
+  bisaLapor: (id: string) => boolean;
+  saatBlokir: (id: string, blokir: boolean) => void;
+  saatLapor: (id: string, alasan: string) => void;
+}
+export const ALASAN_LAPOR = ['Kata kasar', 'Mengganggu', 'Curang', 'Lainnya'];
+
+/** Daftar pemain di ruang dengan tombol Blokir dan Lapor. Dibangun ulang tiap ada perubahan supaya selalu cocok dengan keadaan terkini. */
+export function panelPemain(daftar: () => PemainDiRuang[], o: OpsiPanelPemain): void {
+  const sedangLapor = new Set<string>();
+  const gambar = (): void => {
+    const ada = daftar(), blok = o.diblokir();
+    const isi = el('div', 'daftarPemain');
+    if (!ada.length) isi.append(el('p', 'catatan', 'Belum ada pemain lain di ruang ini.'));
+    for (const p of ada) {
+      const baris = el('div', 'barisPemain');
+      const nama = el('b', '', p.nama); nama.append(el('small', '', `Lv. ${p.lv}`));
+      const aksi = el('div', 'aksiKecil');
+      const diblok = blok.has(p.id);
+      const b = el('button', diblok ? '' : 'bahaya', diblok ? 'Buka blokir' : 'Blokir');
+      b.onclick = () => { o.saatBlokir(p.id, !diblok); gambar(); };
+      const l = el('button', '', 'Lapor');
+      l.onclick = () => { if (sedangLapor.has(p.id)) sedangLapor.delete(p.id); else sedangLapor.add(p.id); gambar(); };
+      if (!o.bisaLapor(p.id)) { l.disabled = true; l.title = 'Tamu tidak bisa dilaporkan. Blokir saja.'; }
+      aksi.append(b, l);
+      baris.append(nama, aksi);
+      if (sedangLapor.has(p.id)) {
+        const alasan = el('div', 'alasanLapor');
+        for (const a of ALASAN_LAPOR) {
+          const t = el('button', '', a);
+          t.onclick = () => { o.saatLapor(p.id, a); sedangLapor.delete(p.id); gambar(); };
+          alasan.append(t);
+        }
+        baris.append(alasan);
+      }
+      isi.append(baris);
+    }
+    buka('Pemain di sini', [isi, el('p', 'catatan', 'Pemain yang diblokir tidak terlihat dan tidak terdengar olehmu. Laporan dibaca moderator.')]);
+  };
+  gambar();
+}

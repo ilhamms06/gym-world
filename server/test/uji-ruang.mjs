@@ -55,6 +55,26 @@ await B.tunggu((m) => m.t === 'lepas' && m.alat === 'bench1'); cek('B diberi tah
 B.kirim({ t: 'pakai', alat: 'bench1' });
 const k2 = await A.tunggu((m) => m.t === 'klaim' && m.id === mB.id); cek('B sekarang bisa klaim', !!k2);
 
+// ---------- sosial: emote, chat, saring, jarak, laju ----------
+const C = klien('Citra'); await C.hello(); // di spawn lantai 1, jauh dari A dan B di lantai 2
+A.kirim({ t: 'emote', kode: 'sapa' });
+const eB = await B.tunggu((m) => m.t === 'emote' && m.id === mA.id); cek('B melihat emote A', eB.kode === 'sapa');
+await A.tunggu((m) => m.t === 'emote' && m.id === mA.id); cek('A juga menerima emotenya sendiri', true);
+A.kirim({ t: 'emote', kode: 'kode-ngawur' }); await tidur(150);
+cek('emote dengan kode rusak tidak diteruskan', !B.log.some((m) => m.t === 'emote' && m.kode === 'kode-ngawur'));
+A.kirim({ t: 'chat', teks: 'Halo Bima!' });
+const cB = await B.tunggu((m) => m.t === 'chat' && m.id === mA.id); cek('B menerima chat A', cB.teks === 'Halo Bima!');
+A.kirim({ t: 'chat', teks: 'langsung lagi' });
+const cepat = await A.tunggu((m) => m.t === 'chatDitolak'); cek('chat beruntun ditolak', cepat.alasan === 'terlalu cepat');
+await tidur(1300);
+A.kirim({ t: 'chat', teks: 'dasar anjing' });
+const kasar = await B.tunggu((m) => m.t === 'chat' && m.teks.includes('*')); cek('kata kasar disensor di server', kasar.teks === 'dasar ******', kasar.teks);
+await tidur(1300);
+A.kirim({ t: 'chat', teks: 'buka https://contoh.xyz' });
+const tautan = await A.tunggu((m) => m.t === 'chatDitolak' && m.alasan !== 'terlalu cepat'); cek('tautan ditolak', /tautan/.test(tautan.alasan), tautan.alasan);
+cek('C di lantai lain tidak mendengar apa pun', !C.log.some((m) => m.t === 'chat' || m.t === 'emote'));
+C.ws.close();
+
 A.ws.close();
 await B.tunggu((m) => m.t === 'pergi' && m.id === mA.id); cek('B diberi tahu A pergi', true);
 B.ws.close();

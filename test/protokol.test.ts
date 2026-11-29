@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLUB } from '../src/data/club';
-import { bolehPakai, BATAS_KLAIM, KAPASITAS_RUANG, kodePose, MAKS_LAJU, periksaGerak, POSE_KODE, poseDariKode, sahLatihan, SkemaPesanKlien } from '../src/sim/protokol';
+import { bolehPakai, BATAS_KLAIM, dalamJangkauan, JARAK_CHAT, KAPASITAS_RUANG, kodePose, MAKS_LAJU, periksaGerak, POSE_KODE, poseDariKode, sahLatihan, SkemaPesanKlien } from '../src/sim/protokol';
 import { PROFIL_BAKU } from '../src/sim/profil';
 import { titikPakai } from '../src/sim/tempat';
 
@@ -88,5 +88,22 @@ describe('kode pose', () => {
     for (const p of POSE_KODE) expect(poseDariKode(kodePose(p))).toBe(p);
     expect(poseDariKode(99)).toBe('diam');
     expect(KAPASITAS_RUANG).toBe(20);
+  });
+});
+
+describe('chat dan emote', () => {
+  it('skema menerima kode dan teks yang wajar, menolak yang rusak', () => {
+    expect(SkemaPesanKlien.safeParse({ t: 'emote', kode: 'sapa' }).success).toBe(true);
+    expect(SkemaPesanKlien.safeParse({ t: 'emote', kode: 'kode-ngawur' }).success).toBe(false);
+    expect(SkemaPesanKlien.safeParse({ t: 'chat', teks: 'halo' }).success).toBe(true);
+    expect(SkemaPesanKlien.safeParse({ t: 'chat', teks: '' }).success).toBe(false);
+    expect(SkemaPesanKlien.safeParse({ t: 'chat', teks: 'x'.repeat(401) }).success).toBe(false);
+    expect(SkemaPesanKlien.safeParse({ t: 'chat', teks: 5 }).success).toBe(false);
+  });
+  it('terdengar hanya di lantai yang sama dan dalam jarak chat', () => {
+    const a = { x: 0, y: 0, z: 0 };
+    expect(dalamJangkauan(G, a, { x: JARAK_CHAT - 1, y: 0, z: 0 })).toBe(true);
+    expect(dalamJangkauan(G, a, { x: JARAK_CHAT + 1, y: 0, z: 0 })).toBe(false);
+    expect(dalamJangkauan(G, a, { x: 1, y: H, z: 0 })).toBe(false);
   });
 });

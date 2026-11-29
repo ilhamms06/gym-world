@@ -37,7 +37,7 @@ Klien ke server: `hello` (token atau, hanya di pengembangan, nama dan penampilan
 
 1. `server/.dev.vars` berisi `SUPABASE_ANON_KEY=...` dan `IZINKAN_TAMU=1` (berkas ini diabaikan git; contoh di bawah). Untuk menguji progres akun yang dihitung server dengan Supabase sungguhan, tambahkan juga `SUPABASE_SERVICE_KEY=...` (kunci service dari Project Settings > API Keys). Kunci itu melewati semua RLS: hanya boleh ada di berkas ini dan di rahasia Worker, tidak di klien, `.env.local`, atau repo.
 2. `.env.local` berisi `VITE_WS_URL=ws://localhost:8787` (sudah ada di `.env.example`).
-3. Dua terminal: `npm run dev:server` dan `npm run dev` (restart `npm run dev` bila `.env.local` berubah).
+3. Dua terminal: `npm run dev:server` (skrip ini mengosongkan `ORIGIN_DIIZINKAN` lewat `--var`, jadi asal mana pun boleh; tanpa itu server lokal memakai daftar produksi dari `wrangler.toml` dan menolak `localhost` dengan 403) dan `npm run dev` (restart `npm run dev` bila `.env.local` berubah).
 4. Buka game di dua tab atau dua browser. Dengan `IZINKAN_TAMU=1`, pemain tamu boleh masuk; di produksi hanya pemain yang login yang diterima.
 5. Uji server otomatis: `npm run test:server` (server harus berjalan; `PORT=8796 npm run test:server` bila servernya di port lain) memakai pemain tamu. `npm run test:progres` menyalakan sendiri Supabase palsu dan server uji, lalu memeriksa progres akun: hadiah sama dengan aturan sim, tuntas terlalu cepat dan batal tanpa hadiah, energi habis ditolak, angka dari klien diabaikan, bentrok revisi, kunci yang dipakai, dan penolakan produksi tanpa kunci (sekitar 40 detik).
 
@@ -60,9 +60,18 @@ Butuh akun Cloudflare (gratis cukup untuk mulai; Durable Objects memakai penyimp
 5. Pasang rute subdomain (misalnya `ws.domainmu.com`) ke Worker di dashboard Cloudflare, lalu isi `VITE_WS_URL=wss://ws.domainmu.com` di pengaturan build klien.
 6. **Setelah** server hidup dengan kunci service, jalankan migrasi `20261129000000_progres_server.sql` di Supabase. Migrasi ini mencabut hak tulis klien atas `progres` dan `log_latihan`; kalau dijalankan sebelum server siap, progres tidak tersimpan sampai server siap.
 
+## Sosial (Fase 6, tahap 1)
+
+- **Emote** (`sapa`, `semangat`, `jempol`, `capek`, `tawa`) dan **chat** berupa gelembung di atas kepala (`render/gelembung.ts`). Tombol di bawah layar: chat, emote, daftar pemain; tampil hanya saat tersambung ke ruang.
+- **Jangkauan**: chat dan emote hanya sampai ke pemain di lantai yang sama dalam 15 m (`dalamJangkauan` di `sim/protokol.ts`), termasuk pengirimnya sendiri. Server yang memutuskan; klien tidak pernah menyiarkan ke orang lain.
+- **Penyaring** (`sim/saring.ts`, dijalankan server): maksimal 100 karakter, karakter kontrol dibuang, tautan dan nomor telepon ditolak, kata kasar disensor per kata (termasuk yang diakali dengan angka atau huruf berulang), kata kasar yang dieja huruf demi huruf ditolak.
+- **Pembatas laju**: chat minimal 1,2 detik antar pesan dan 6 pesan per 20 detik; emote 0,8 detik. Chat yang ditolak dijawab `chatDitolak` dengan alasan; emote berlebih dibuang diam-diam.
+- **Blokir dan lapor**: panel "Pemain di sini". Blokir disimpan di tabel `blokir` (akun) dan ditegakkan di sisi penerima: pemainnya tidak digambar dan chat serta emotenya dibuang. Karena penegakan ada di penerima, tidak butuh migrasi dan pemain yang diblokir tidak bisa mengakalinya. Tamu hanya bisa memblokir selama sesi dan tidak bisa melapor (tabel `laporan` membutuhkan akun). Laporan ditulis klien ke tabel `laporan` (RLS: boleh ditulis, tidak terbaca klien).
+
 ## Belum ada
 
-- Emote, obrolan gelembung, antre, spotter, blokir dan lapor (Fase 6).
+- Antre di alat dan spotter di bench (Fase 6, tahap 2).
+- Moderasi lanjutan: tinjauan laporan (moderator masih membaca tabel `laporan` lewat kunci service), pembisuan otomatis pemain yang sering dilaporkan, dan daftar kata yang bisa diubah tanpa deploy. Penyaring kata saat ini daftar pendek di `src/sim/saring.ts`: mudah dilewati, jadi bukan pagar terakhir.
 - NPC member pengisi, supaya gym sepi tetap terasa ramai (Fase 7).
 - Uji beban dengan banyak pemain dan uji di HP. Kapasitas 20 pemain adalah angka rancangan; belum diukur.
 - Hibernasi Durable Object: ruang memegang pemain di memori dan tidak memakai API hibernasi, jadi ruang yang dikeluarkan Cloudflare memutus semua pemainnya (klien menyambung ulang sendiri).

@@ -39,7 +39,13 @@ export const SkemaPakai = z.object({ t: z.literal('pakai'), alat: z.string().min
 export const SkemaSelesai = z.object({ t: z.literal('selesai'), alat: z.string().min(1).max(40) });
 /** Latihan dibatalkan pemain: alat dilepas tanpa hadiah. */
 export const SkemaBatal = z.object({ t: z.literal('batal'), alat: z.string().min(1).max(40) });
-export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai, SkemaBatal]);
+/** Emote: gelembung gambar di atas kepala. Urutan bebas diubah; server hanya meneruskan kodenya. */
+export const EMOTE_KODE = ['sapa', 'semangat', 'jempol', 'capek', 'tawa'] as const;
+export type EmoteKode = (typeof EMOTE_KODE)[number];
+export const SkemaEmote = z.object({ t: z.literal('emote'), kode: z.enum(EMOTE_KODE) });
+/** Panjang mentah dibatasi longgar di sini; batas sebenarnya (MAKS_CHAT) dan isinya diperiksa `saringChat` di server. */
+export const SkemaChat = z.object({ t: z.literal('chat'), teks: z.string().min(1).max(400) });
+export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai, SkemaBatal, SkemaEmote, SkemaChat]);
 export type PesanKlien = z.infer<typeof SkemaPesanKlien>;
 export type Hello = z.infer<typeof SkemaHello>;
 
@@ -61,6 +67,10 @@ export type PesanServer =
   /** `sah` salah: latihan terlalu singkat. `hasil` dan `saya` ada untuk pemain akun saat hadiah tersimpan; `simpan` salah: gagal disimpan, tidak dihitung. */
   | { t: 'selesaiOk'; alat: string; sah: boolean; simpan?: boolean; hasil?: Hasil; saya?: Pemain }
   | { t: 'koreksi'; x: number; y: number; z: number }
+  /** Chat dan emote hanya sampai ke pemain di lantai yang sama dalam JARAK_CHAT, termasuk pengirimnya (teks sudah disaring). */
+  | { t: 'chat'; id: string; teks: string }
+  | { t: 'emote'; id: string; kode: EmoteKode }
+  | { t: 'chatDitolak'; alasan: string }
   | { t: 'galat'; kode: 'penuh' | 'butuh-akun' | 'token' | 'profil' | 'club' | 'format' | 'laju' | 'server' | 'konfigurasi'; pesan: string };
 
 /* ---------- aturan ---------- */
@@ -80,6 +90,18 @@ export function periksaGerak(g: Gedung, lama: Posisi, baru: Posisi, selangMs: nu
   const jarak = Math.hypot(baru.x - lama.x, baru.z - lama.z);
   if (jarak > (MAKS_LAJU * Math.max(selangMs, 100)) / 1000 + TOLERANSI_JARAK) return { ok: false, alasan: 'terlalu cepat' };
   return { ok: true };
+}
+
+/** Chat dan emote terdengar sejauh ini (m, mendatar) dan hanya di lantai yang sama. */
+export const JARAK_CHAT = 15;
+/** Jeda minimal antar pesan (ms), dan jatah per jendela waktu, supaya chat tidak jadi banjir. */
+export const JEDA_CHAT_MS = 1200;
+export const JEDA_EMOTE_MS = 800;
+export const JATAH_CHAT = { jumlah: 6, jendelaMs: 20_000 };
+
+/** Apakah `b` dalam jangkauan suara `a`? */
+export function dalamJangkauan(g: Gedung, a: Posisi, b: Posisi): boolean {
+  return lantaiDari(g, a.y) === lantaiDari(g, b.y) && Math.hypot(a.x - b.x, a.z - b.z) <= JARAK_CHAT;
 }
 
 /** Jarak terjauh dari alat untuk memulai memakainya (jarak pakai klien 2,1 m + toleransi). */

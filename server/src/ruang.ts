@@ -8,9 +8,10 @@ import type { DefAlat } from '../../src/data/alat';
 import type { Club } from '../../src/data/club';
 import { PROFIL_BAKU, type Profil } from '../../src/sim/profil';
 import {
-  bolehPakai, HZ_SIARAN, jepit01, KAPASITAS_RUANG, kodePose, periksaGerak, sahLatihan, BATAS_KLAIM, SkemaPesanKlien,
-  type Hello, type InfoPemain, type PesanServer, type Siaran,
+  bolehPakai, dalamJangkauan, HZ_SIARAN, JATAH_CHAT, JEDA_CHAT_MS, JEDA_EMOTE_MS, jepit01, KAPASITAS_RUANG, kodePose, periksaGerak, sahLatihan, BATAS_KLAIM, SkemaPesanKlien,
+  type EmoteKode, type Hello, type InfoPemain, type PesanServer, type Siaran,
 } from '../../src/sim/protokol';
+import { saringChat } from '../../src/sim/saring';
 import { bisaPakai, rawat, selesaiPakai as latih, type Hasil, type Pemain as Progres } from '../../src/sim/state';
 import { titikPakai } from '../../src/sim/tempat';
 import { muatProfil, verifikasiToken } from './auth';
@@ -23,6 +24,8 @@ interface Pemain extends InfoPemain {
   progres: Progres | null; rev: number; tRawat: number;
   /** Sedang menulis hadiah ke database: alat baru belum boleh dipakai sebelum selesai, supaya tidak ada dua tulisan berbarengan. */
   menulis: boolean;
+  /** Waktu chat dan emote terakhir, dan waktu chat dalam jendela jatah. */
+  tChat: number; tEmote: number; riwayatChat: number[];
 }
 interface Sambungan { pemain: Pemain | null; memeriksa: boolean; token: number; tCek: number }
 
@@ -88,6 +91,31 @@ export class Ruang extends DurableObject<Env> {
     } else if (p.t === 'pakai') this.mulaiPakai(ws, pemain, p.alat);
     else if (p.t === 'selesai') void this.selesaiPakai(ws, pemain, p.alat, true, true);
     else if (p.t === 'batal') void this.selesaiPakai(ws, pemain, p.alat, false, false);
+    else if (p.t === 'chat') this.chat(ws, pemain, p.teks, sekarang);
+    else if (p.t === 'emote') this.emote(pemain, p.kode, sekarang);
+  }
+
+  /* ---------- sosial ---------- */
+  private chat(ws: WebSocket, p: Pemain, mentah: string, sekarang: number): void {
+    if (sekarang - p.tChat < JEDA_CHAT_MS) { this.kirim(ws, { t: 'chatDitolak', alasan: 'terlalu cepat' }); return; }
+    p.riwayatChat = p.riwayatChat.filter((t) => sekarang - t < JATAH_CHAT.jendelaMs);
+    if (p.riwayatChat.length >= JATAH_CHAT.jumlah) { this.kirim(ws, { t: 'chatDitolak', alasan: 'terlalu banyak' }); return; }
+    const r = saringChat(mentah);
+    if (!r.ok) { this.kirim(ws, { t: 'chatDitolak', alasan: r.alasan }); return; }
+    p.tChat = sekarang; p.riwayatChat.push(sekarang);
+    this.sebarDekat(p, { t: 'chat', id: p.id, teks: r.teks });
+  }
+
+  private emote(p: Pemain, kode: EmoteKode, sekarang: number): void {
+    if (sekarang - p.tEmote < JEDA_EMOTE_MS) return; // emote yang kebanyakan dibuang diam-diam, tidak perlu dikabari
+    p.tEmote = sekarang;
+    this.sebarDekat(p, { t: 'emote', id: p.id, kode });
+  }
+
+  /** Kirim ke semua yang bisa mendengar `dari`, termasuk dirinya sendiri. */
+  private sebarDekat(dari: Pemain, pesan: PesanServer): void {
+    const g = this.club?.denah.gedung; if (!g) return;
+    for (const [ws, s] of this.sambungan) if (s.pemain && (s.pemain === dari || dalamJangkauan(g, dari, s.pemain))) this.kirim(ws, pesan);
   }
 
   private pelanggaran(ws: WebSocket, s: Sambungan, kode: 'format' | 'laju'): void {
@@ -129,7 +157,7 @@ export class Ruang extends DurableObject<Env> {
     const sp = club.denah.spawn;
     const pemain: Pemain = {
       id, nama, lv: progres?.lv ?? h.lv, profil, lemak: progres?.lemak ?? h.lemak, otot: progres?.otot ?? h.otot, x: sp.x, y: 0, z: sp.z, yaw: sp.yaw, pose: 'diam', alat: null,
-      tPos: Date.now(), tKlaim: 0, kotor: true, pelanggaran: 0, akun, progres, rev, tRawat: Date.now(), menulis: false,
+      tPos: Date.now(), tKlaim: 0, kotor: true, pelanggaran: 0, akun, progres, rev, tRawat: Date.now(), menulis: false, tChat: 0, tEmote: 0, riwayatChat: [],
     };
     s.pemain = pemain;
     this.kirim(ws, { t: 'masuk', id, instance: this.instance, pemain: this.pemainAktif().filter((x) => x.id !== id).map(info), klaim: Object.fromEntries(this.klaim), ...(progres ? { saya: progres } : {}) });

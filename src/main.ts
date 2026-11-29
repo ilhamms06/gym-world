@@ -19,9 +19,12 @@ import { muatCloud, simpanProfil } from './net/cloud';
 import { cloudAktif } from './net/supabase';
 import { sambungRuang, SELANG_POS_MS, type Ruang } from './net/ruang';
 import { tokenSaatIni } from './net/akun';
+import { hapusBlokir, kirimLaporan, muatBlokir, punyaAkun, simpanBlokir } from './net/sosial';
 import { Kerumunan } from './render/kerumunan';
+import { Gelembung } from './render/gelembung';
 import { pasangIkon } from './ui/ikon';
-import { panelInventory, panelSetelan, panelTerbuka } from './ui/panel';
+import { panelInventory, panelPemain, panelSetelan, panelTerbuka } from './ui/panel';
+import { pasangSosial, tampilkanSosial } from './ui/sosial';
 import { gambarPeta, pasangPeta, pasangPotret, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
 import { pasangMasukan } from './ui/input';
@@ -68,6 +71,8 @@ function gantiAvatar(pr: Profil): void {
 const efek = buatEfek(dunia.scene);
 const kerumunan = new Kerumunan(dunia.scene, gedung, klub.alat, dunia.bagianAlat);
 pasangPeta(gedung, klub.alat);
+/** Gelembung chat dan emote untuk pemain sendiri dan pemain lain. `ruang` dideklarasikan lebih bawah; dipakai hanya saat bingkai berjalan. */
+const gelembung = new Gelembung(dunia.scene, (id) => (id === ruang?.id ? { x: pos.x, y: pos.y, z: pos.z, tampil: true } : kerumunan.posisiKepala(id)));
 
 const cincin = new THREE.Mesh(
   new THREE.RingGeometry(0.85, 1.05, 40),
@@ -218,6 +223,9 @@ let ruang: Ruang | null = null;
 let otoritasServer = false;
 /** Tersambung ke ruang (dengan atau tanpa progres dari server). */
 let ruangOnline = false;
+/** Pemain yang kuhindari. Untuk akun disimpan di Supabase (tabel `blokir`); untuk tamu hanya selama sesi. */
+let diblokir = new Set<string>();
+const ALASAN_CHAT: Record<string, string> = { 'terlalu cepat': 'Pelan-pelan, chat terlalu cepat.', 'terlalu banyak': 'Terlalu banyak chat. Tunggu sebentar.', 'kata kasar': 'Pesan ditolak: jaga bahasa.', 'tautan tidak boleh': 'Tautan tidak boleh dikirim.', 'nomor tidak boleh': 'Nomor telepon tidak boleh dikirim.', 'terlalu panjang': 'Pesan terlalu panjang.' };
 let tPosKirim = 0, posTerkirim = { x: 0, y: 0, z: 0, yaw: 0, pose: 'diam' };
 const ALASAN: Record<string, string> = { 'energi kurang': 'Energi kurang. Istirahat dulu.', sibuk: 'Tunggu sebentar, latihan sebelumnya sedang disimpan.', 'sedang dipakai': 'Alat sedang dipakai pemain lain.', 'terlalu jauh': 'Terlalu jauh dari alat.', 'beda lantai': 'Alat ada di lantai lain.', 'alat tidak ada': 'Alat tidak ditemukan.' };
 
@@ -232,18 +240,23 @@ function mulaiRuang(): void {
     },
     saatStatus(st, pesan) {
       ruangOnline = st === 'online';
+      tampilkanSosial(ruangOnline);
       if (st === 'online') tampilkanOnline(kerumunan.jumlah() + 1);
       else if (st === 'ditolak') { otoritasServer = false; tampilkanOnline(null); if (pesan) toast(pesan, 'r'); }
-      else if (st === 'putus') { otoritasServer = false; tampilkanOnline(1, true); kerumunan.bersihkan(); if (pesan) toast(pesan, 'r'); }
+      else if (st === 'putus') { otoritasServer = false; tampilkanOnline(1, true); kerumunan.bersihkan(); gelembung.bersihkan(); if (pesan) toast(pesan, 'r'); }
     },
     saatMasuk(_id, daftar, saya) {
-      kerumunan.atur(daftar); tampilkanOnline(kerumunan.jumlah() + 1);
+      kerumunan.atur(daftar); kerumunan.aturSenyap(diblokir); tampilkanOnline(kerumunan.jumlah() + 1);
+      if (S.akun?.id) void muatBlokir().then((b) => { diblokir = new Set([...diblokir, ...b]); kerumunan.aturSenyap(diblokir); });
       if (!saya) return;
       if (P.sesi > saya.sesi || P.lv > saya.lv) toast('Progres akunmu dari server dipakai. Latihan tanpa koneksi tidak ikut.', 'r');
       Object.assign(P, saya); otoritasServer = true; simpan(S);
     },
-    saatDatang(p) { kerumunan.tambah(p); tampilkanOnline(kerumunan.jumlah() + 1); toast(`${p.nama} masuk gym`, 'b'); },
-    saatPergi(id) { kerumunan.hapus(id); tampilkanOnline(kerumunan.jumlah() + 1); },
+    saatDatang(p) { kerumunan.tambah(p); tampilkanOnline(kerumunan.jumlah() + 1); if (!diblokir.has(p.id)) toast(`${p.nama} masuk gym`, 'b'); },
+    saatPergi(id) { kerumunan.hapus(id); gelembung.hapus(id); tampilkanOnline(kerumunan.jumlah() + 1); },
+    saatChat(id, teks) { if (!diblokir.has(id)) gelembung.chat(id, teks); },
+    saatEmote(id, kode) { if (!diblokir.has(id)) gelembung.emote(id, kode); },
+    saatChatDitolak(alasan) { toast(ALASAN_CHAT[alasan] ?? 'Pesan tidak terkirim.', 'r'); },
     saatSnap(p) { kerumunan.siaran(p); },
     saatKlaim(m) { if (m.id !== ruang?.id) kerumunan.klaim(m.id, m.alat, m.x, m.y, m.z, m.yaw); },
     saatLepas(alat) {
@@ -264,7 +277,7 @@ function mulaiRuang(): void {
     },
   });
 }
-function akhiriRuang(): void { ruang?.tutup(); ruang = null; otoritasServer = false; ruangOnline = false; kerumunan.bersihkan(); tampilkanOnline(null); }
+function akhiriRuang(): void { ruang?.tutup(); ruang = null; otoritasServer = false; ruangOnline = false; kerumunan.bersihkan(); gelembung.bersihkan(); tampilkanSosial(false); tampilkanOnline(null); }
 
 /** Kirim posisi sendiri ke server: saat bergerak atau ganti pose, dan sesekali sebagai tanda masih hidup. */
 function kirimPosisi(now: number, pose: string): void {
@@ -400,6 +413,26 @@ function setMode(m: Mode): void {
 (document.getElementById('tombolSetelan') as HTMLElement).addEventListener('click', () => {
   if (mode === 'main') panelSetelan({ masuk: !!S.akun?.id, onUbahKarakter: () => { sedangUbah = true; setMode('karakter'); }, onMenuClub: () => setMode('club'), onKeluar: () => void keluarAkun() });
 });
+pasangSosial({
+  saatChat: (teks) => ruang?.chat(teks),
+  saatEmote: (kode) => ruang?.emote(kode),
+  saatPemain: () => panelPemain(() => kerumunan.daftar(), {
+    diblokir: () => diblokir,
+    bisaLapor: (id) => !!S.akun?.id && punyaAkun(id),
+    saatBlokir(id, b) {
+      if (b) { diblokir.add(id); gelembung.hapus(id); } else diblokir.delete(id);
+      kerumunan.aturSenyap(diblokir);
+      const saya = S.akun?.id;
+      if (saya && punyaAkun(id)) void (b ? simpanBlokir(saya, id) : hapusBlokir(saya, id)).then((ok) => { if (!ok) toast('Blokir belum tersimpan di akunmu. Berlaku selama sesi ini.', 'r'); });
+      toast(b ? 'Pemain diblokir.' : 'Blokir dibuka.', b ? 'r' : 'b');
+    },
+    saatLapor(id, alasan) {
+      const saya = S.akun?.id;
+      if (!saya) return;
+      void kirimLaporan(saya, id, alasan).then((ok) => toast(ok ? 'Laporan terkirim. Terima kasih.' : 'Laporan gagal dikirim. Coba lagi.', ok ? 'b' : 'r'));
+    },
+  }),
+});
 pasangIkon();
 
 /* ---------- loop ---------- */
@@ -495,6 +528,7 @@ function loop(now: number): void {
   kirimPosisi(now, pose === 'lari' ? 'lari' : pose === 'jalan' ? 'jalan' : 'diam');
   dunia.perbarui(waktu, pos, masuk, kamera.position);
   kerumunan.perbarui(dt, waktu, dunia.gedung.lantai2Terlihat);
+  gelembung.perbarui(dt);
   renderer.render(dunia.scene, kamera);
 
   if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(gedung, pos.y)); }

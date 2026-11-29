@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && tsc --noEmit -p server && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "dev:server": "wrangler dev --config server/wrangler.toml --port 8787",
+    "dev:server": "wrangler dev --config server/wrangler.toml --port 8787 --var ORIGIN_DIIZINKAN:",
     "deploy:server": "wrangler deploy --config server/wrangler.toml",
     "test:server": "node server/test/uji-ruang.mjs && node server/test/uji-rusak.mjs",
     "test:progres": "vite-node server/test/uji-progres.ts",

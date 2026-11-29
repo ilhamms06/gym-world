@@ -2,7 +2,7 @@
  * Sambungan ke server ruang multiplayer: mencari ruang yang masih muat, membuka WebSocket, mengirim hello dan posisi,
  * dan meneruskan pesan server ke pemanggil. Menyambung ulang sendiri dengan jeda bertambah kalau putus.
  */
-import { HZ_SIARAN, type Hello, type InfoPemain, type PesanServer, type PoseKode, type Siaran } from '../sim/protokol';
+import { HZ_SIARAN, type EmoteKode, type Hello, type InfoPemain, type PesanServer, type PoseKode, type Siaran } from '../sim/protokol';
 import type { Pemain } from '../sim/state';
 
 export type StatusRuang = 'menyambung' | 'online' | 'putus' | 'ditolak';
@@ -24,6 +24,10 @@ export interface OpsiRuang {
   saatDitolak: (alat: string, alasan: string) => void;
   saatKoreksi: (x: number, y: number, z: number) => void;
   saatSelesai: (m: Extract<PesanServer, { t: 'selesaiOk' }>) => void;
+  saatChat: (id: string, teks: string) => void;
+  saatEmote: (id: string, kode: EmoteKode) => void;
+  /** Server menolak chat kita: 'terlalu cepat', 'terlalu banyak', atau isinya tidak lolos saring. */
+  saatChatDitolak: (alasan: string) => void;
 }
 
 export interface Ruang {
@@ -37,6 +41,8 @@ export interface Ruang {
   selesai(alat: string): void;
   /** Latihan dibatalkan: tanpa hadiah. */
   batal(alat: string): void;
+  chat(teks: string): void;
+  emote(kode: EmoteKode): void;
   tutup(): void;
 }
 
@@ -52,6 +58,8 @@ export function sambungRuang(o: OpsiRuang): Ruang {
     minta(alat) { kirim({ t: 'pakai', alat }); },
     selesai(alat) { kirim({ t: 'selesai', alat }); },
     batal(alat) { kirim({ t: 'batal', alat }); },
+    chat(teks) { kirim({ t: 'chat', teks }); },
+    emote(kode) { kirim({ t: 'emote', kode }); },
     tutup() { sengaja = true; clearTimeout(timer); ws?.close(1000, 'selesai'); ws = null; },
   };
   const kirim = (m: object): void => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
@@ -91,6 +99,9 @@ export function sambungRuang(o: OpsiRuang): Ruang {
       case 'ditolak': o.saatDitolak(m.alat, m.alasan); break;
       case 'koreksi': o.saatKoreksi(m.x, m.y, m.z); break;
       case 'selesaiOk': o.saatSelesai(m); break;
+      case 'chat': o.saatChat(m.id, m.teks); break;
+      case 'emote': o.saatEmote(m.id, m.kode); break;
+      case 'chatDitolak': o.saatChatDitolak(m.alasan); break;
       case 'galat':
         if (KODE_FATAL.has(m.kode)) { fatal = true; o.saatStatus('ditolak', m.pesan); } else o.saatStatus('putus', m.pesan);
         break;
