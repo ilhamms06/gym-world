@@ -1,6 +1,6 @@
 # Multiplayer
 
-Pemain di satu club berbagi ruang: saling melihat berjalan, berlari, dan memakai alat, dan satu alat hanya bisa dipakai satu orang. Status: berjalan di komputer sendiri (diuji dengan pemain skrip, dua tab browser, dan satu akun palsu di browser); belum dipasang di Cloudflare. Sejak tahap 2, XP, stat, dan tubuh pemain akun dihitung dan disimpan server.
+Pemain di satu club berbagi ruang: saling melihat berjalan, berlari, dan memakai alat, dan satu alat hanya bisa dipakai satu orang. Status: terpasang di Cloudflare sejak 2026-11-29 (`https://gym-world-ruang.gym-world.workers.dev`, akun Cloudflare pemilik proyek), diuji dengan pemain skrip, dua tab browser, dan satu akun asli yang berlatih lewat server produksi. Game klien belum dihosting; belum ada domain sendiri. Sejak tahap 2, XP, stat, dan tubuh pemain akun dihitung dan disimpan server.
 
 ## Susunan
 
