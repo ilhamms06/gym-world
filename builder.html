@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Club Builder · Gym World</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/ikon/favicon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500..800&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="atas">
+  <b class="merek">Club Builder</b>
+  <select id="lantai" title="Lantai yang diedit (1 / 2)"><option value="0">Lantai 1</option><option value="1">Lantai 2</option></select>
+  <button id="baru">Baru</button>
+  <button id="impor">Impor</button>
+  <button id="ekspor">Ekspor JSON</button>
+  <button id="mentah">Edit JSON</button>
+  <button id="urung" title="Ctrl+Z">Urungkan</button>
+  <span class="isi"></span>
+  <span id="status" class="status"></span>
+  <button id="coba" class="utama">Coba jalan</button>
+  <input id="berkas" type="file" accept=".json,application/json" hidden>
+</header>
+<aside class="palet" id="palet"></aside>
+<main class="tengah"><canvas id="peta"></canvas><div class="bantuan">Seret untuk memindah · R putar 90° (Shift: 15°) · Del hapus · Ctrl+D gandakan · panah geser · 1/2 ganti lantai · Ctrl+Z urungkan</div></main>
+<aside class="kanan"><div id="inspektur"></div><div id="periksa"></div></aside>
+<dialog id="dialog"></dialog>
+<script type="module" src="/src/builder/main.ts"></script>
+</body>
+</html>

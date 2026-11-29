@@ -6,7 +6,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { DefAlat } from './data/alat';
-import { CLUB, type Club } from './data/club';
+import { bangunClub, CLUB, type Club } from './data/club';
+import { KUNCI_DRAF } from './builder/kunci';
 import { buatAvatar, terapkanTubuh, type Avatar } from './render/avatar';
 import { animasiAvatar, pulihkanBagian, type Pose } from './render/gerakan';
 import { buatDunia, type Tabrak } from './render/dunia';
@@ -54,7 +55,17 @@ let mode: Mode = 'daftar';
 const S = muat();
 const P = S.p;
 /** Satu club aktif per muatan halaman; ganti club = simpan lalu muat ulang. */
-const klub = CLUB.find((c) => c.id === S.club) ?? (CLUB[0] as Club);
+/**
+ * Mode coba (`?coba=1`, dibuka dari club builder): club diambil dari draf builder di perangkat ini, dan multiplayer mati,
+ * karena server ruang hanya mengenal club yang sudah di-deploy.
+ */
+const COBA = new URLSearchParams(location.search).has('coba');
+function klubCoba(): Club | null {
+  try { const s = localStorage.getItem(KUNCI_DRAF); return s ? bangunClub(JSON.parse(s)) : null; }
+  catch (e) { console.error('Draf builder tidak bisa dipakai:', e); return null; }
+}
+const klubDraf = COBA ? klubCoba() : null;
+const klub = klubDraf ?? CLUB.find((c) => c.id === S.club) ?? (CLUB[0] as Club);
 const gedung = klub.denah.gedung;
 // Tulisan di kanvas (papan, mural) memakai huruf web; tunggu sebentar agar tidak jatuh ke huruf cadangan.
 await Promise.race([
@@ -278,7 +289,7 @@ function tampilkanHasil(h: Hasil): void {
 }
 
 /* ---------- multiplayer ---------- */
-const WS_URL = import.meta.env.VITE_WS_URL;
+const WS_URL = COBA ? undefined : import.meta.env.VITE_WS_URL;
 let ruang: Ruang | null = null;
 /** Benar selama tersambung sebagai pemain akun: XP, stat, dan tubuh dari server, bukan dari hitungan lokal. */
 let otoritasServer = false;
@@ -662,7 +673,11 @@ if (cloudAktif) {
     else if (!s && peristiwa === 'SIGNED_OUT' && S.akun?.id) { kosongkanLokal(); simpan(S); setMode('daftar'); }
   });
 }
-setMode(S.akun ? (S.profil?.nama ? 'club' : 'karakter') : 'daftar');
+if (COBA) {
+  // Langsung ke dalam club yang sedang dicoba; profil dipakai kalau ada, kalau belum ada pemain membuat karakter dulu.
+  setMode(S.profil?.nama ? 'main' : 'karakter');
+  setTimeout(() => toast(klubDraf ? `Mode coba: ${klub.nama} dari builder, tanpa multiplayer.` : 'Draf builder tidak valid. Memakai club biasa.', klubDraf ? 'b' : 'r'), 600);
+} else setMode(S.akun ? (S.profil?.nama ? 'club' : 'karakter') : 'daftar');
 requestAnimationFrame(loop);
 
 // PWA: service worker hanya di build produksi. Di pengembangan, cache justru menyembunyikan perubahan.

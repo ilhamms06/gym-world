@@ -8,9 +8,10 @@ export interface Club {
   denah: Denah; alat: DefAlat[];
 }
 
-function bangun(mentah: unknown): Club {
+/** Dari denah mentah (JSON) ke Club siap pakai. Dipakai juga oleh club builder untuk mode "coba jalan". */
+export function bangunClub(mentah: unknown): Club {
   const d = muatDenah(mentah);
   return { id: d.id, nama: d.nama, tag: d.tag, deskripsi: d.deskripsi, warna: d.warna, denah: d, alat: alatDari(d) };
 }
 
-export const CLUB: Club[] = [bangun(mampang)];
+export const CLUB: Club[] = [bangunClub(mampang)];
