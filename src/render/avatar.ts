@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { GayaBaju, GayaCelana, GayaRambut, GayaSepatu, Profil } from '../sim/profil';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PALET } from '../data/palet';
-import { bahan, tekstur } from './bahan';
+import { bahan, bayanganKontak, tekstur } from './bahan';
 
 export type Ekspresi = 'senyum' | 'usaha' | 'kaget' | 'netral';
 
@@ -25,7 +25,7 @@ export interface Avatar {
   /** barang di genggaman (dumbbell), tersembunyi sampai dipakai */
   pegang: THREE.Group[];
   kakiK: THREE.Group; kakiR: THREE.Group; lenganK: THREE.Group; lenganR: THREE.Group;
-  fase: number; mata: THREE.Mesh[]; kedipT: number;
+  fase: number; mata: THREE.Object3D[]; kedipT: number;
   /** mesh yang punya morph [lemak, otot]; lengan dan kaki menambah [tekuk1, tekuk2] */
   morf: THREE.Mesh[];
   mulut: THREE.Mesh; pipi: THREE.Mesh[]; ekspresi: Ekspresi;
@@ -288,7 +288,7 @@ function mulutBahan(e: Ekspresi): THREE.MeshBasicMaterial {
   if (m) return m;
   const peta = tekstur(128, 64, (c) => {
     c.lineCap = 'round'; c.lineJoin = 'round';
-    c.strokeStyle = '#2b1a2a'; c.fillStyle = '#4a1d2a'; c.lineWidth = 7;
+    c.strokeStyle = '#8a4a3e'; c.fillStyle = '#4a1d2a'; c.lineWidth = 7; // warna bibir dari prototipe
     if (e === 'senyum') { c.beginPath(); c.arc(64, 14, 30, 0.25 * PI, 0.75 * PI); c.stroke(); }
     else if (e === 'usaha') {
       c.beginPath(); c.moveTo(24, 22); c.quadraticCurveTo(64, 14, 104, 22); c.quadraticCurveTo(98, 52, 64, 52); c.quadraticCurveTo(30, 52, 24, 22); c.closePath();
@@ -306,10 +306,14 @@ const logoFtl = (): THREE.CanvasTexture => texLogo ??= tekstur(128, 64, (c) => {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#F6F8FF'; c.fillText('FTL', 64, 34);
 });
 const matPipi = new THREE.MeshBasicMaterial({ color: 0xff7f8a, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-// Mata mengilap (gaya PBR): pantulan lingkungan memberi kilau alami, ditambah titik kilau putih supaya tetap hidup dari jauh.
-const matMata = new THREE.MeshStandardMaterial({ color: 0x1a1424, roughness: 0.15, metalness: 0 });
+// Mata seperti prototipe pemilik: putih mata, iris gelap mengilap, dan titik kilau. Bahan dibagi semua avatar.
+const matSklera = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
+const matIris = new THREE.MeshStandardMaterial({ color: 0x1a120f, roughness: 0.1, metalness: 0.15 });
 const matKilau = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const geoKilau = new THREE.SphereGeometry(0.022, 8, 6);
+const geoSklera = new THREE.SphereGeometry(0.066, 16, 12), geoIris = new THREE.SphereGeometry(0.046, 16, 12), geoKilau = new THREE.SphereGeometry(0.016, 8, 6);
+const geoHidung = new THREE.SphereGeometry(0.026, 10, 8);
+/** Kekasaran per bagian (prototipe): kulit 0,56, kaos 0,68, celana 0,78, sepatu 0,36, rambut 0,45, aksen 0,6. Urutan sama dengan SLOT. */
+const KASAR_SLOT = [0.56, 0.68, 0.78, 0.36, 0.45, 0.6];
 
 /* ---------- penggabungan mesh ---------- */
 /** Slot warna di atribut `slot`: warna sebenarnya datang dari palet per avatar, jadi geometri tetap bisa dibagi. */
@@ -432,16 +436,18 @@ const geometriKaki = (celana: GayaCelana, sepatu: GayaSepatu) => ambilGabungan(`
 
 /** Satu bahan per avatar; warna dibaca dari palet lewat atribut `slot`. Program shader dibagi semua avatar. Kain dan kulit sama-sama kasar dan tidak berlogam. */
 function bahanAvatar(pr: Profil): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.02 });
   const palet = [pr.kulit, pr.baju, pr.celana, pr.sepatu, pr.rambut, PALET.putih].map((c) => new THREE.Color(c));
   m.onBeforeCompile = (sh) => {
     sh.uniforms.palet = { value: palet };
+    sh.uniforms.kasarSlot = { value: KASAR_SLOT };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float slot;\nuniform vec3 palet[6];\nvarying vec3 vTint;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = palet[int(slot + 0.5)];');
+      .replace('#include <common>', '#include <common>\nattribute float slot;\nuniform vec3 palet[6];\nuniform float kasarSlot[6];\nvarying vec3 vTint;\nvarying float vKasar;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = palet[int(slot + 0.5)];\nvKasar = kasarSlot[int(slot + 0.5)];');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying float vKasar;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vKasar;');
   };
   m.customProgramCacheKey = () => 'avatar-palet-pbr';
   return m;
@@ -493,16 +499,20 @@ export function buatAvatar(pr: Profil): Avatar {
   const kepala = new THREE.Group();
   kepala.position.set(0, TINGGI_KEPALA, 0);
   badan.add(kepala);
-  const mata: THREE.Mesh[] = [];
+  const mata: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
-    const m = new THREE.Mesh(g.mata, matMata);
-    // Lebih kecil dari gaya kartun sebelumnya, mengikuti gambar acuan: mata kecil bulat di wajah yang lebih lebar.
-    m.position.set(sx * 0.125, -0.03, 0.3); m.scale.set(0.72, 0.95, 0.55); m.userData.sy = 0.95; m.userData.tanpaGaris = true;
-    const k = new THREE.Mesh(geoKilau, matKilau);
-    k.position.set(-0.025, 0.03, 0.06); k.userData.tanpaGaris = true;
-    m.add(k);
+    // Satu grup per mata supaya kedipan (skala Y) menutup putih mata, iris, dan kilaunya bersama-sama.
+    const m = new THREE.Group();
+    m.position.set(sx * 0.13, -0.03, 0.31); m.userData.sy = 1;
+    const sklera = new THREE.Mesh(geoSklera, matSklera); sklera.scale.set(1, 1.12, 0.55);
+    const iris = new THREE.Mesh(geoIris, matIris); iris.scale.set(1, 1.12, 0.5); iris.position.set(0, -0.004, 0.024);
+    const kilau = new THREE.Mesh(geoKilau, matKilau); kilau.position.set(-0.016, 0.018, 0.045);
+    for (const o of [sklera, iris, kilau]) { o.userData.tanpaGaris = true; m.add(o); }
     kepala.add(m); mata.push(m);
   }
+  const hidung = new THREE.Mesh(geoHidung, new THREE.MeshStandardMaterial({ color: pr.kulit, roughness: 0.56 }));
+  hidung.scale.set(0.9, 0.8, 1); hidung.position.set(0, -0.1, 0.33); hidung.userData.tanpaGaris = true;
+  kepala.add(hidung);
   const pipi: THREE.Mesh[] = [];
   for (const sx of [-1, 1]) {
     const p = new THREE.Mesh(g.pipi, matPipi);
@@ -520,6 +530,8 @@ export function buatAvatar(pr: Profil): Avatar {
     logo.position.set(0, 1.2, 0.165); logo.userData.tanpaGaris = true;
     badan.add(logo);
   }
+
+  grup.add(bayanganKontak(0.95));
 
   return { grup, panggul, badan, kepala, kakiK, kakiR, lenganK, lenganR, lenganM: [morf[3] as THREE.Mesh, morf[4] as THREE.Mesh], kakiM: [morf[1] as THREE.Mesh, morf[2] as THREE.Mesh], pegang, fase: 0, mata, kedipT: 2, morf, mulut, pipi, ekspresi: 'senyum', logo };
 }

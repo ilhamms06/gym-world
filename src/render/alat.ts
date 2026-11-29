@@ -7,8 +7,8 @@ import { mandiri } from './gabung';
 
 const GELAP = () => bahan(PALET.krom); // rangka alat berkrom (gaya PBR); namanya dipertahankan supaya model tidak berubah
 const LOGAM = () => bahan(PALET.logam);
-const HITAM = () => bahan(PALET.hitam);
-const BIRU = () => bahan(PALET.biru);
+const HITAM = () => bahan(PALET.plat);
+const BIRU = () => bahan(PALET.jok); // jok kulit sintetis (prototipe)
 
 /**
  * Daftarkan grup `d` sebagai bagian alat yang bergerak saat dipakai (palang, pedal, pegangan). Kedudukan awalnya
@@ -48,7 +48,7 @@ function bench(g: THREE.Group): void {
   const bar = new THREE.Group();
   bar.position.set(0, 1.02, -0.55);
   silinder(bar, 0.025, 1.9, LOGAM(), 0, 0, 0, 0, Math.PI / 2);
-  for (const sx of [-0.8, 0.8, -0.7, 0.7]) silinder(bar, 0.18, 0.06, bahan(PALET.hitam), sx, 0, 0, 0, Math.PI / 2, 20);
+  for (const sx of [-0.8, 0.8, -0.7, 0.7]) silinder(bar, 0.18, 0.06, bahan(PALET.plat), sx, 0, 0, 0, Math.PI / 2, 20);
   gerak(g, 'bar', bar);
 }
 
@@ -107,7 +107,7 @@ function smith(g: THREE.Group): void {
   kotak(g, 2.2, 0.12, 0.12, LOGAM(), 0, 2.5, -0.5);
   const bar = new THREE.Group(); bar.position.set(0, 1.3, -0.35);
   silinder(bar, 0.025, 2.0, LOGAM(), 0, 0, 0, 0, Math.PI / 2);
-  for (const sx of [-0.85, 0.85]) silinder(bar, 0.2, 0.07, bahan(PALET.hitam), sx, 0, 0, 0, Math.PI / 2, 20);
+  for (const sx of [-0.85, 0.85]) silinder(bar, 0.2, 0.07, bahan(PALET.plat), sx, 0, 0, 0, Math.PI / 2, 20);
   for (const sx of [-0.9, 0.9]) silinder(bar, 0.12, 0.04, JINGGA(), sx, 0, 0, 0, Math.PI / 2, 16);
   gerak(g, 'bar', bar);
 }

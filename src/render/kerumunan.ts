@@ -28,14 +28,14 @@ interface Jauh {
 
 function labelNama(nama: string, lv: number): THREE.Sprite {
   const tex = tekstur(256, 64, (c) => {
-    c.font = '30px "Lilita One", "Barlow Condensed", Arial, sans-serif';
+    c.font = '700 30px Fredoka, "Barlow Condensed", Arial, sans-serif';
     const teks = nama, lebarNama = c.measureText(teks).width, lebarLv = 64;
     const total = Math.min(240, lebarNama + lebarLv + 34), x0 = (256 - total) / 2;
     c.fillStyle = '#fff'; c.strokeStyle = '#1B2352'; c.lineWidth = 5;
     c.beginPath(); c.roundRect(x0, 8, total, 48, 24); c.fill(); c.stroke();
     c.fillStyle = '#1B2352'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(teks, x0 + 16, 33);
     c.fillStyle = '#1B2352'; c.beginPath(); c.roundRect(x0 + total - lebarLv - 8, 15, lebarLv, 34, 17); c.fill();
-    c.fillStyle = css(PALET.jingga); c.font = '24px "Lilita One", "Barlow Condensed", Arial, sans-serif'; c.textAlign = 'center'; c.fillText(`LV ${lv}`, x0 + total - lebarLv / 2 - 8, 33);
+    c.fillStyle = css(PALET.jingga); c.font = '700 24px Fredoka, "Barlow Condensed", Arial, sans-serif'; c.textAlign = 'center'; c.fillText(`LV ${lv}`, x0 + total - lebarLv / 2 - 8, 33);
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   s.scale.set(1.5, 0.375, 1); s.renderOrder = 10; s.userData.tanpaGaris = true;

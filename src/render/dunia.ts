@@ -35,13 +35,14 @@ export function buatDunia(club: Club): Dunia {
   const tabrak: Tabrak[] = [];
 
   // Cahaya hangat dari jendela dan langit-langit, dengan isi lembut dari lingkungan ruangan (dipasang di main.ts).
-  scene.add(new THREE.HemisphereLight(0xfff3e2, 0x5d6275, 0.6));
-  const cahaya = new THREE.DirectionalLight(0xfff0da, 2.3);
+  // Angka dari prototipe pemilik (virtual_gym_3d_prototype.html).
+  scene.add(new THREE.HemisphereLight(0xddeeff, 0x2a2520, 0.65));
+  const cahaya = new THREE.DirectionalLight(0xfff4e0, 1.45);
   cahaya.castShadow = true;
   cahaya.shadow.mapSize.set(2048, 2048);
   const sc = cahaya.shadow.camera;
   sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 90;
-  cahaya.shadow.bias = -0.0004; cahaya.shadow.normalBias = 0.02;
+  cahaya.shadow.bias = -0.00045; cahaya.shadow.normalBias = 0.02;
   scene.add(cahaya, cahaya.target);
 
   const hasilTabrak = tabrakDari(club.denah);

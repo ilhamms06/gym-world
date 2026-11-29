@@ -41,7 +41,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Gaya PBR (2026-11-30): kurva film supaya cahaya terang tidak terbakar dan bayangan lembut.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 1.12; // angka cahaya dan renderer dari prototipe pemilik
 
 const kamera = new THREE.PerspectiveCamera(50, 1, 0.1, 320);
 type Mode = 'daftar' | 'karakter' | 'club' | 'main';
@@ -62,7 +62,7 @@ const dunia = buatDunia(klub);
 {
   const pmrem = new THREE.PMREMGenerator(renderer);
   dunia.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  dunia.scene.environmentIntensity = 0.45;
+  dunia.scene.environmentIntensity = 0.55;
   pmrem.dispose();
   if (HP) dunia.cahaya.shadow.mapSize.set(1024, 1024);
 }

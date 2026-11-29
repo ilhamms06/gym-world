@@ -681,7 +681,7 @@
    "z": 8,
    "y": 3.0,
    "kuat": 22,
-   "warna": "#EAF0FF",
+   "warna": "#FFE7C4",
    "lantai": 0
   },
   {
@@ -689,7 +689,7 @@
    "z": -3,
    "y": 3.0,
    "kuat": 20,
-   "warna": "#EAF0FF",
+   "warna": "#FFE7C4",
    "lantai": 0
   },
   {
@@ -697,7 +697,7 @@
    "z": 3,
    "y": 3.0,
    "kuat": 24,
-   "warna": "lavender",
+   "warna": "#FFE7C4",
    "lantai": 1
   },
   {
@@ -705,7 +705,7 @@
    "z": -2,
    "y": 3.0,
    "kuat": 24,
-   "warna": "lavender",
+   "warna": "#FFE7C4",
    "lantai": 1
   }
  ],

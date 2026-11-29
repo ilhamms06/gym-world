@@ -8,7 +8,7 @@ import { interaksiDari, type Denah, type DefNpc, type HasilTabrak, type Interaks
 import { dalamGedung, lantaiDari } from '../sim/lantai';
 import { buatAvatar, terapkanTubuh, type Avatar } from './avatar';
 import { animasiAvatar } from './gerakan';
-import { bahan, datar, kotak, silinder, tekstur, toon } from './bahan';
+import { bahan, matras, datar, kotak, silinder, tekstur, toon } from './bahan';
 import { gabungStatis, mandiri } from './gabung';
 import { lukisKota, lukisMural, lukisPoster } from './lukisan';
 import { buatPerabot } from './perabot';
@@ -58,8 +58,9 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   scene.add(akar, g2, atap);
   const lantaiGrup = (l: 0 | 1): THREE.Group => (l === 1 ? atas : akar);
 
+  const ledPanel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d4, emissiveIntensity: 2.2, roughness: 0.2, side: THREE.FrontSide });
   const kaca = new THREE.MeshStandardMaterial({ color: 0xa8d8ff, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide });
-  const putih = bahan(PALET.putih), biru = bahan(PALET.biru), pita = bahan(PALET.jingga), list = bahan(PALET.biruMuda), dinding = bahan(PALET.krem), gelap = bahan(PALET.arang), logam = bahan(PALET.logam);
+  const putih = bahan(PALET.putih), biru = bahan(PALET.biru), pita = bahan(PALET.jingga), list = bahan(PALET.biruMuda), dinding = bahan(PALET.krem), kusen = bahan(PALET.kusen), gelap = bahan(PALET.arang), logam = bahan(PALET.logam);
 
   /* ---------- panggung ---------- */
   // Gedung berdiri di atas lempengan; di luarnya hanya langit. Lebih lebar di depan, tempat pemain berdiri saat membuat karakter.
@@ -118,7 +119,8 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
       kotak(g, w + 0.04, 0.2, dd + 0.04, pita, cx, 1.0, cz);
       const k = new THREE.Mesh(kaleng(w, H - 1.5, dd), jendela);
       k.position.set(cx, 1.2 + (H - 1.5) / 2, cz); k.userData.tanpaGaris = true; g.add(k);
-      kotak(g, w + 0.1, 0.3, dd + 0.1, putih, cx, H - 0.3, cz);
+      kotak(g, w + 0.1, 0.3, dd + 0.1, dinding, cx, H - 0.3, cz);
+      kotak(g, w + 0.06, 0.1, dd + 0.06, kusen, cx, H - 0.4, cz); // ambang atas jendela, gelap seperti kusen di prototipe
     }
     mandiri(ga); mandiri(gb);
     tembok.push({ gs: [ga, gb], sumbu, nilai: sumbu === 'z' ? z0 : x0, tanda, k: 1 });
@@ -152,7 +154,7 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   const pelat = (x0: number, z0: number, x1: number, z1: number) => {
     const w = x1 - x0, dd = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, L = d.lantaiAtas;
     kotak(atas, w, 0.3, dd, bahan(PALET.arang), cx, -0.3, cz).castShadow = false;
-    atas.add(datar(w, dd, toon({ map: ubin(w, dd, css(L.a), css(L.b), css(L.garis), L.petak) }), cx, 0.01, cz));
+    atas.add(datar(w, dd, matras(w, dd, L.petak), cx, 0.01, cz));
   };
   pelat(-HX, -HZ, T.x0, HZ);
   pelat(T.x0, T.z1, HX, HZ);
@@ -226,6 +228,18 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   for (const l of d.lampu) {
     const p = new THREE.PointLight(l.warna, l.kuat, 22, 1.8);
     p.position.set(l.x, l.y + (l.lantai === 1 ? H : 0), l.z); scene.add(p);
+    // Panel LED di plafon (prototipe): bidang bercahaya yang hanya terlihat dari bawah, jadi tidak mengganggu pandangan dari atas.
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), ledPanel);
+    // y relatif ke grup lantainya: lantai 2 tepat di bawah plafonnya, lantai 1 di bawah pelat lantai 2.
+    panel.rotation.x = Math.PI / 2; panel.position.set(l.x, l.lantai === 1 ? H - 0.03 : H - 0.35, l.z);
+    lantaiGrup(l.lantai === 1 ? 1 : 0).add(panel);
+  }
+  // Plafon krem doff: hanya menghadap ke bawah, jadi dari kamera di atas gedung ia tidak terlihat (sisi belakang dibuang).
+  for (const lantai of [0, 1] as const) {
+    const plafon = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2), bahan(0xe6dfd5, 0.92, 0));
+    plafon.rotation.x = Math.PI / 2; plafon.position.set(0, lantai === 1 ? H - 0.02 : H - 0.33, 0);
+    plafon.userData.tanpaGaris = true;
+    lantaiGrup(lantai).add(plafon);
   }
 
   // Satu draw call per bahan di tiap bagian yang bergerak bersama (dinding turun, atap, lantai 2, lantai 1).
