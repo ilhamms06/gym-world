@@ -69,3 +69,15 @@ Saat domain sudah ada: pasang `game.domainmu` ke Worker klien dan `ws.domainmu` 
 - Alamat preview otomatis per pull request (pola asalnya sudah didukung server, tetapi workflow belum mengunggah versi preview).
 - Deploy migrasi otomatis.
 - Memasang versi action dengan SHA (sekarang memakai tag mayor milik GitHub).
+
+## PWA (sejak 2026-11-30)
+
+Game bisa dipasang ke layar utama HP sebagai aplikasi (layar penuh, landscape).
+
+- `public/manifest.webmanifest`: nama, ikon (`public/ikon/`, dibuat dengan skrip PIL; versi maskable berisi gambar di zona aman 80%), `display: fullscreen`, `orientation: landscape`.
+- `public/sw.js`: service worker tulisan tangan. Navigasi = jaringan dulu dengan cadangan cache (offline tetap terbuka); `/assets/*` dan `/ikon/*` = cache dulu (berhash, tidak basi); huruf Google = cache sambil diperbarui. Supabase, server ruang, dan WebSocket tidak disentuh.
+- `public/_headers`: `sw.js` dan manifest `no-cache` supaya versi baru sampai ke HP; `/assets/*` disimpan setahun.
+- Didaftarkan di akhir `src/main.ts`, hanya di build produksi.
+- **Kalau mengubah `sw.js`, naikkan `VERSI`** (misalnya `gw-2`) supaya cache lama dibersihkan.
+- Diuji di Chrome headless lewat protokol DevTools: service worker aktif dan mengendalikan halaman, cache terisi, dan muat ulang dalam mode offline tetap membuka game. Browser bawaan app Claude tidak mengizinkan service worker, jadi uji di sana selalu gagal; itu bukan galat game.
+- Pemasangan butuh HTTPS yang tidak dibelokkan: di jaringan yang memblokir `*.workers.dev`, pasang dari Wi-Fi lain atau tunggu domain sendiri.

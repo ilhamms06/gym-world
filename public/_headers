@@ -1,0 +1,12 @@
+# Header untuk Cloudflare static assets (Worker klien). Service worker dan manifest harus selalu dicek ulang,
+# kalau tidak, versi lama bisa tertahan di HP pemain. Berkas di /assets/ berhash, jadi aman disimpan selamanya.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/manifest.webmanifest
+  Cache-Control: no-cache
+  Content-Type: application/manifest+json
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/ikon/*
+  Cache-Control: public, max-age=604800

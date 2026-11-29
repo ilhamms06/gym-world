@@ -664,3 +664,10 @@ if (cloudAktif) {
 }
 setMode(S.akun ? (S.profil?.nama ? 'club' : 'karakter') : 'daftar');
 requestAnimationFrame(loop);
+
+// PWA: service worker hanya di build produksi. Di pengembangan, cache justru menyembunyikan perubahan.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  const daftarSw = (): void => { navigator.serviceWorker.register('/sw.js').catch(() => { /* tanpa service worker game tetap jalan, hanya tidak bisa dipasang */ }); };
+  // Modul ini punya `await` di tingkat atas, jadi `load` bisa sudah lewat saat baris ini dijalankan.
+  if (document.readyState === 'complete') daftarSw(); else window.addEventListener('load', daftarSw, { once: true });
+}
