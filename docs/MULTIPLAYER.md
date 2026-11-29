@@ -39,7 +39,7 @@ Klien ke server: `hello` (token atau, hanya di pengembangan, nama dan penampilan
 2. `.env.local` berisi `VITE_WS_URL=ws://localhost:8787` (sudah ada di `.env.example`).
 3. Dua terminal: `npm run dev:server` (skrip ini mengosongkan `ORIGIN_DIIZINKAN` lewat `--var`, jadi asal mana pun boleh; tanpa itu server lokal memakai daftar produksi dari `wrangler.toml` dan menolak `localhost` dengan 403) dan `npm run dev` (restart `npm run dev` bila `.env.local` berubah).
 4. Buka game di dua tab atau dua browser. Dengan `IZINKAN_TAMU=1`, pemain tamu boleh masuk; di produksi hanya pemain yang login yang diterima.
-5. Uji server otomatis: `npm run test:server` (server harus berjalan; `PORT=8796 npm run test:server` bila servernya di port lain) memakai pemain tamu. `npm run test:progres` menyalakan sendiri Supabase palsu dan server uji, lalu memeriksa progres akun: hadiah sama dengan aturan sim, tuntas terlalu cepat dan batal tanpa hadiah, energi habis ditolak, angka dari klien diabaikan, bentrok revisi, kunci yang dipakai, dan penolakan produksi tanpa kunci (sekitar 40 detik).
+5. Uji server otomatis: `npm run test:server` (server harus berjalan; `PORT=8796 npm run test:server` bila servernya di port lain) memakai pemain tamu. Server harus berjalan dengan `--var NPC_NONAKTIF:1` supaya alat tidak dipakai NPC; `node server/test/uji-npc.mjs` menguji NPC pada server yang NPC-nya aktif (sekitar 90 detik). `npm run test:progres` menyalakan sendiri Supabase palsu dan server uji, lalu memeriksa progres akun: hadiah sama dengan aturan sim, tuntas terlalu cepat dan batal tanpa hadiah, energi habis ditolak, angka dari klien diabaikan, bentrok revisi, kunci yang dipakai, dan penolakan produksi tanpa kunci (sekitar 40 detik).
 
 Isi `server/.dev.vars`:
 
@@ -76,6 +76,17 @@ Semuanya diputuskan server; klien hanya mencerminkan. Angka ada di `src/data/sos
 - **Spotter** (hanya bench): di alat yang sedang dipakai orang lain, E membuka pilihan "Jadi spotter" atau "Antre". Server menaruh spotter di belakang kepala pengangkat (`titikSpotter` di `sim/tempat.ts`) dan mengunci posisinya seperti pengangkat. Satu spotter per alat. Spotter berhenti kalau bergerak, menekan E, pengangkat selesai atau batal, atau putus.
 - **Hadiah**: hanya kalau pengangkat menuntaskan latihan yang sah **dan** spotter sudah hadir setidaknya separuh durasi latihan (spotter yang datang di detik terakhir tidak dapat apa-apa). Pengangkat mendapat bonus 15% XP (`selesaiPakai(p, alat, bonusXp)`). Spotter akun mendapat XP sebesar 25% XP dasar alat dan membayar 5 energi (`hadiahSpotter`), tanpa stat dan tanpa perubahan tubuh. Spotter hanya boleh sekali jalan per sesi pengangkat dan tidak lebih menguntungkan per energi daripada mengangkat sendiri (diuji), supaya dua akun tidak bisa saling jadi mesin XP. Tulisan ke database memakai jalur yang sama dengan hadiah latihan (`tulisHadiah`, kunci revisi).
 - **Tamu** boleh antre dan jadi spotter, tapi tidak mendapat hadiah (tidak punya progres di server).
+
+## NPC pengisi (Fase 7)
+
+Server menjalankan NPC supaya gym terasa ramai walau pemain sedikit. Logikanya di `src/sim/npc.ts` (murni dan deterministik) dan dipasang di `server/src/ruang.ts`; angkanya di `RAMAI` (`src/data/sosial.ts`).
+
+- **Populasi**: target 6 orang. NPC = 6 dikurangi pemain sungguhan, paling banyak 5. Mereka muncul satu per 4 detik di dekat pintu. Saat pemain bertambah, kelebihan NPC berjalan pulang ke pintu dan dihapus. Saat pemain sungguhan terakhir keluar, semua NPC hilang dan alatnya dilepas, jadi pemain berikutnya mulai dari ruang bersih.
+- **Jalan**: peta navigasi sel 0,4 m per lantai dari kotak tabrakan denah (gerbang dianggap terbuka), A* delapan arah tanpa menyerempet sudut, garis dihaluskan, dan tangga sebagai satu sambungan khusus. Kecepatan 1,7 m/s.
+- **Perilaku**: pilih alat bebas (bukan yang baru dipakai) atau berkeliling, jalan ke sana, ambil lewat `klaim` yang sama dengan pemain, berlatih sepanjang durasi alat (plus sedikit), lepas, istirahat, ulangi 2 sampai 5 set, lalu pulang. Sesekali menyapa (`emote`) pemain sungguhan dalam 4,5 m.
+- **Mengalah**: NPC tidak menyentuh alat yang sedang diantre atau dicadangkan, dan latihannya hanya 5 sampai 7 detik, jadi pemain yang antre tidak menunggu lama. Pemain sungguhan di antrean tetap dapat gilirannya seperti biasa.
+- **Di klien**: NPC tampak seperti pemain (nama, level, penampilan) tetapi bertanda `npc` di `InfoPemain`: tidak dihitung di penunjuk online, tidak muncul di panel "Pemain di sini" (tidak bisa diblokir atau dilaporkan), tidak ada toast "masuk gym", dan tidak bisa di-spotter (server menolak dengan `npc kuat`; tanpa hadiah supaya tidak jadi sumber XP gratis).
+- **Sakelar**: `NPC_NONAKTIF=1` mematikan NPC (variabel Worker atau `--var NPC_NONAKTIF:1`). Uji `test:server` memerlukannya (lihat kepala `server/test/uji-ruang.mjs`); `test:progres` sudah mengaturnya sendiri.
 
 ## Belum ada
 

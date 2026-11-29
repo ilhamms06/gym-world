@@ -1,5 +1,6 @@
 // Uji server ruang yang sedang berjalan. Jalankan: `npm run dev:server` di satu terminal, lalu `npm run test:server` di terminal lain.
-// Memakai pemain tamu, jadi server harus berjalan dengan IZINKAN_TAMU=1 (server/.dev.vars).
+// Memakai pemain tamu, jadi server harus berjalan dengan IZINKAN_TAMU=1 (server/.dev.vars), dan tanpa NPC supaya alat tidak dipakai NPC:
+//   npx wrangler dev --config server/wrangler.toml --port 8796 --var ORIGIN_DIIZINKAN: --var NPC_NONAKTIF:1   lalu   PORT=8796 npm run test:server
 const PORT = process.env.PORT ?? 8787; // PORT=8796 untuk server uji sendiri, supaya tidak mengganggu server pengembangan
 const URL = `ws://localhost:${PORT}/ruang/ftl-mampang~1`;
 const H = 3.8, tidur = (ms) => new Promise((r) => setTimeout(r, ms));

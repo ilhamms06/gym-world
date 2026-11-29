@@ -7,13 +7,14 @@ import { CLUB } from '../../src/data/club';
 import type { DefAlat } from '../../src/data/alat';
 import type { Club } from '../../src/data/club';
 import { PROFIL_BAKU, type Profil } from '../../src/sim/profil';
-import { JENIS_SPOTTER, SOSIAL } from '../../src/data/sosial';
+import { JENIS_SPOTTER, RAMAI, SOSIAL } from '../../src/data/sosial';
 import {
   bolehPakai, dalamJangkauan, dekatAlat, HZ_SIARAN, JATAH_CHAT, JEDA_CHAT_MS, JEDA_EMOTE_MS, jepit01, KAPASITAS_RUANG, kodePose, periksaGerak, sahLatihan, BATAS_KLAIM, SkemaPesanKlien,
-  type EmoteKode, type Hello, type InfoPemain, type PesanServer, type Siaran,
+  type EmoteKode, type Hello, type InfoPemain, type PesanServer, type PoseKode, type Siaran,
 } from '../../src/sim/protokol';
 import { saringChat } from '../../src/sim/saring';
 import { bisaPakai, hadiahSpotter, rawat, selesaiPakai as latih, type Hasil, type Pemain as Progres } from '../../src/sim/state';
+import { buatRng, buatTampilan, namaNpc, npcBaru, petaDanAlat, pikir, titikBebasTerdekat, type KonteksNpc, type Npc } from '../../src/sim/npc';
 import { titikPakai, titikSpotter } from '../../src/sim/tempat';
 import { muatProfil, verifikasiToken } from './auth';
 import type { Env } from './env';
@@ -41,6 +42,12 @@ export class Ruang extends DurableObject<Env> {
   private antrean = new Map<string, string[]>(); // idAlat -> idPemain berurutan
   private cadangan = new Map<string, { id: string; sampai: number }>(); // alat kosong yang dicadangkan untuk pemain pertama di antrean
   private spotter = new Map<string, string>(); // idAlat -> idPemain spotter
+  /** NPC pengisi: hidup hanya selama ada pemain sungguhan di ruang. */
+  private npcs: Npc[] = [];
+  private navi: ReturnType<typeof petaDanAlat> | null = null;
+  private rngNpc = buatRng(Date.now());
+  private tMuncul = 0;
+  private urutNpc = 0;
   private instance = '';
   private club: Club | null = null;
   private siaran: ReturnType<typeof setInterval> | null = null;
@@ -175,6 +182,7 @@ export class Ruang extends DurableObject<Env> {
     if (p.alat || p.spot) return tolak('sedang sibuk');
     const pengangkat = this.klaim.get(idAlat);
     if (!pengangkat || pengangkat === p.id) return tolak('alat kosong');
+    if (pengangkat.startsWith('npc-')) return tolak('npc kuat'); // NPC tidak membayar energi dan tidak butuh bantuan: tanpa hadiah, tanpa spotter
     if (this.spotter.has(idAlat)) return tolak('sudah ada spotter');
     const dekat = dekatAlat(club.denah.gedung, alat, p, SOSIAL.jarakSpot);
     if (!dekat.ok) return tolak(dekat.alasan);
@@ -275,7 +283,7 @@ export class Ruang extends DurableObject<Env> {
       tPos: Date.now(), tKlaim: 0, kotor: true, pelanggaran: 0, akun, progres, rev, tRawat: Date.now(), menulis: false, tChat: 0, tEmote: 0, riwayatChat: [], antre: null, spot: null, tSpot: 0,
     };
     s.pemain = pemain;
-    this.kirim(ws, { t: 'masuk', id, instance: this.instance, pemain: this.pemainAktif().filter((x) => x.id !== id).map(info), klaim: Object.fromEntries(this.klaim), ...(progres ? { saya: progres } : {}) });
+    this.kirim(ws, { t: 'masuk', id, instance: this.instance, pemain: [...this.pemainAktif().filter((x) => x.id !== id).map(info), ...this.npcs.map(infoNpc)], klaim: Object.fromEntries(this.klaim), ...(progres ? { saya: progres } : {}) });
     this.siarkan({ t: 'datang', pemain: info(pemain) }, ws);
     void this.lapor();
     if (!this.siaran) this.siaran = setInterval(() => this.denyut(), 1000 / HZ_SIARAN);
@@ -385,13 +393,17 @@ export class Ruang extends DurableObject<Env> {
       const alat = p.alat ? this.club?.alat.find((a) => a.id === p.alat) : null;
       if (p.alat && alat && sekarang - p.tKlaim > BATAS_KLAIM(alat)) void this.selesaiPakai(null, p, p.alat, false, false);
     }
-    const snap: Siaran[] = daftar.filter((p) => p.kotor && !p.alat).map((p) => [p.id, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), kodePose(p.pose)]);
+    this.urusNpc(1 / HZ_SIARAN, sekarang, daftar);
+    const snap: Siaran[] = [
+      ...daftar.filter((p) => p.kotor && !p.alat).map((p): Siaran => [p.id, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), kodePose(p.pose)]),
+      ...this.npcs.filter((n) => n.fase !== 'pakai').map((n): Siaran => [n.id, r2(n.x), r2(n.y), r2(n.z), r2(n.yaw), kodePose(poseNpc(n))]),
+    ];
     for (const p of daftar) p.kotor = false;
     if (snap.length) for (const [ws, s] of this.sambungan) if (s.pemain) {
       const u = snap.filter((x) => x[0] !== s.pemain?.id);
       if (u.length) this.kirim(ws, { t: 'snap', p: u });
     }
-    if (!daftar.length && this.siaran) { clearInterval(this.siaran); this.siaran = null; }
+    if (!daftar.length && this.siaran) { clearInterval(this.siaran); this.siaran = null; this.bersihkanNpc(); }
   }
 
   private putus(ws: WebSocket): void {
@@ -404,8 +416,78 @@ export class Ruang extends DurableObject<Env> {
       if (p.spot) void this.akhiriSpot(p.spot, false);
       this.keluarAntre(p, 'putus', false);
       this.siarkan({ t: 'pergi', id: p.id }, ws);
+      if (!this.pemainAktif().length) this.bersihkanNpc();
       void this.lapor();
     }
+  }
+
+  /* ---------- NPC pengisi ---------- */
+  /** Satu putaran NPC: tambah atau suruh pulang sesuai jumlah pemain, jalankan otaknya, dan sapa pemain yang lewat. */
+  private urusNpc(dt: number, sekarang: number, manusia: Pemain[]): void {
+    const club = this.club; if (!club || this.env.NPC_NONAKTIF === '1') return;
+    const navi = (this.navi ??= petaDanAlat(club.denah));
+    const target = Math.max(0, Math.min(RAMAI.maksNpc, RAMAI.targetTotal - manusia.length));
+    const aktif = this.npcs.filter((n) => n.fase !== 'pergi').length;
+    if (aktif < target && sekarang - this.tMuncul >= RAMAI.jedaMuncul * 1000) { this.tMuncul = sekarang; this.munculkanNpc(club, navi); }
+
+    let pulang = Math.max(0, aktif - target);
+    const bebas = (id: string): boolean => !this.klaim.has(id) && !this.cadangan.has(id) && !(this.antrean.get(id)?.length);
+    for (const n of [...this.npcs]) {
+      const konteks: KonteksNpc = {
+        peta: navi.peta, alat: club.alat, gedung: club.denah.gedung, spawn: navi.spawn, rng: this.rngNpc, pulang: pulang > 0 && n.fase !== 'pergi',
+        bebas,
+        ambil: (npc, a) => {
+          if (!bebas(a.id)) return false;
+          const t = titikPakai(club.denah.gedung, a);
+          this.klaim.set(a.id, npc.id);
+          this.siarkan({ t: 'klaim', alat: a.id, id: npc.id, x: t.x, y: t.y, z: t.z, yaw: t.yaw });
+          return true;
+        },
+        lepas: (npc, a) => this.lepasNpc(npc, a.id),
+      };
+      if (konteks.pulang) pulang--;
+      if (pikir(n, konteks, dt) === 'hapus') { this.hapusNpc(n); continue; }
+      this.sapa(n, manusia, club);
+    }
+  }
+
+  private munculkanNpc(club: Club, navi: NonNullable<ReturnType<typeof petaDanAlat>>): void {
+    const nama = namaNpc(this.rngNpc, new Set(this.npcs.map((n) => n.nama)));
+    const t = buatTampilan(this.rngNpc, nama);
+    const lahir = titikBebasTerdekat(navi.peta, 0, navi.spawn.x + (this.rngNpc() - 0.5) * 2, navi.spawn.z, 1.5) ?? navi.spawn;
+    const n = npcBaru(`npc-${++this.urutNpc}`, nama, t, lahir, club.denah.spawn.yaw, this.rngNpc);
+    this.npcs.push(n);
+    this.siarkan({ t: 'datang', pemain: infoNpc(n) });
+  }
+
+  private lepasNpc(n: Npc, idAlat: string): void {
+    if (this.klaim.get(idAlat) !== n.id) return;
+    this.klaim.delete(idAlat);
+    this.siarkan({ t: 'lepas', alat: idAlat });
+    this.majuAntre(idAlat);
+  }
+
+  private hapusNpc(n: Npc): void {
+    if (n.alat) this.lepasNpc(n, n.alat);
+    this.npcs.splice(this.npcs.indexOf(n), 1);
+    this.siarkan({ t: 'pergi', id: n.id });
+  }
+
+  /** Ruang kosong dari pemain sungguhan: NPC ikut lenyap, dan alat yang mereka pegang dilepas. Pemain berikutnya mulai dari ruang bersih. */
+  private bersihkanNpc(): void {
+    for (const n of [...this.npcs]) { if (n.alat && this.klaim.get(n.alat) === n.id) this.klaim.delete(n.alat); }
+    this.npcs = [];
+  }
+
+  /** NPC menyapa pemain sungguhan yang lewat di dekatnya, sesekali. */
+  private sapa(n: Npc, manusia: Pemain[], club: Club): void {
+    if (n.jedaSapa > 0 || n.fase === 'pergi') return;
+    const g = club.denah.gedung;
+    const dekat = manusia.find((p) => dalamJangkauan(g, n, p) && Math.hypot(p.x - n.x, p.z - n.z) <= RAMAI.jarakSapa);
+    if (!dekat) return;
+    n.jedaSapa = RAMAI.jedaSapaMin + this.rngNpc() * (RAMAI.jedaSapaMaks - RAMAI.jedaSapaMin);
+    const kode: EmoteKode = this.rngNpc() < 0.7 ? 'sapa' : 'semangat';
+    for (const [ws, s] of this.sambungan) if (s.pemain && dalamJangkauan(g, n, s.pemain)) this.kirim(ws, { t: 'emote', id: n.id, kode });
   }
 
   /* ---------- bantu ---------- */
@@ -423,4 +505,6 @@ export class Ruang extends DurableObject<Env> {
 }
 
 const r2 = (x: number): number => Math.round(x * 100) / 100;
+const poseNpc = (n: Npc): PoseKode => (n.fase === 'pakai' ? 'diam' : n.jalur.length ? 'jalan' : 'diam');
+const infoNpc = (n: Npc): InfoPemain => ({ id: n.id, nama: n.nama, lv: n.lv, profil: n.profil, lemak: n.lemak, otot: n.otot, x: r2(n.x), y: r2(n.y), z: r2(n.z), yaw: r2(n.yaw), pose: poseNpc(n), alat: n.fase === 'pakai' ? n.alat : null, npc: true });
 const info = (p: Pemain): InfoPemain => ({ id: p.id, nama: p.nama, lv: p.lv, profil: p.profil, lemak: p.lemak, otot: p.otot, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pose: p.pose, alat: p.alat });

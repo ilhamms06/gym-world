@@ -59,6 +59,8 @@ export type Hello = z.infer<typeof SkemaHello>;
 export interface InfoPemain {
   id: string; nama: string; lv: number; profil: Profil; lemak: number; otot: number;
   x: number; y: number; z: number; yaw: number; pose: PoseKode; alat: string | null;
+  /** NPC pengisi yang dijalankan server, bukan pemain sungguhan: tidak dihitung online, tidak bisa diblokir atau dilaporkan. */
+  npc?: true;
 }
 export type Siaran = [id: string, x: number, y: number, z: number, yaw: number, pose: number];
 export type PesanServer =

@@ -7,4 +7,6 @@ export interface Env {
   SUPABASE_SERVICE_KEY?: string;
   IZINKAN_TAMU?: string;
   ORIGIN_DIIZINKAN?: string;
+  /** '1' mematikan NPC pengisi: dipakai uji yang butuh ruang berisi pemain saja, dan sebagai sakelar darurat di produksi. */
+  NPC_NONAKTIF?: string;
 }

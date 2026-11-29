@@ -16,3 +16,12 @@ export const SOSIAL = {
 
 /** Hanya jenis ini yang punya tempat berdiri untuk spotter. */
 export const JENIS_SPOTTER: readonly JenisAlat[] = ['bench'];
+
+/** NPC pengisi: gym berusaha terlihat seramai `targetTotal` orang, dan NPC mengalah begitu pemain sungguhan bertambah. */
+export const RAMAI = {
+  targetTotal: 6, maksNpc: 5,
+  /** Jeda antar kemunculan NPC (detik): mereka datang satu per satu, tidak serempak. */
+  jedaMuncul: 4,
+  /** Jarak (m) dan jeda (detik) NPC menyapa pemain sungguhan yang lewat. */
+  jarakSapa: 4.5, jedaSapaMin: 40, jedaSapaMaks: 80,
+} as const;

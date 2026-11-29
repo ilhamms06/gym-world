@@ -36,7 +36,7 @@ const bersih = () => { for (const a of anak) a.kill('SIGTERM'); palsu.tutup(); }
 process.on('exit', bersih);
 
 // ORIGIN_DIIZINKAN dikosongkan: wrangler.toml memuat alamat produksi, dan klien Node tidak mengirim header Origin sama sekali.
-const dasar = { SUPABASE_URL: `http://127.0.0.1:${PORT_SB}`, SUPABASE_ANON_KEY: KUNCI_ANON, ORIGIN_DIIZINKAN: '' };
+const dasar = { SUPABASE_URL: `http://127.0.0.1:${PORT_SB}`, SUPABASE_ANON_KEY: KUNCI_ANON, ORIGIN_DIIZINKAN: '', NPC_NONAKTIF: '1' };
 nyalakan(PORT_RUANG, { ...dasar, SUPABASE_SERVICE_KEY: KUNCI_SERVICE, IZINKAN_TAMU: '0' });
 nyalakan(PORT_PROD, { ...dasar, SUPABASE_SERVICE_KEY: '', IZINKAN_TAMU: '0' });
 await Promise.all([siap(PORT_RUANG), siap(PORT_PROD)]);

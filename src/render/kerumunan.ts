@@ -47,8 +47,11 @@ export class Kerumunan {
   constructor(private scene: THREE.Scene, private gedung: Gedung, private alat: DefAlat[], private bagian: Map<string, BagianAlat>) {}
 
   jumlah(): number { return this.peta.size; }
+  /** Pemain sungguhan saja: NPC pengisi tidak dihitung online. */
+  jumlahManusia(): number { let n = 0; for (const j of this.peta.values()) if (!j.info.npc) n++; return n; }
+  apakahNpc(id: string): boolean { return this.peta.get(id)?.info.npc === true; }
   nama(id: string): string | undefined { return this.peta.get(id)?.info.nama; }
-  daftar(): { id: string; nama: string; lv: number }[] { return [...this.peta.values()].map((j) => ({ id: j.info.id, nama: j.info.nama, lv: j.info.lv })); }
+  daftar(): { id: string; nama: string; lv: number }[] { return [...this.peta.values()].filter((j) => !j.info.npc).map((j) => ({ id: j.info.id, nama: j.info.nama, lv: j.info.lv })); }
 
   /** Pemain yang diblokir tidak digambar sama sekali, jadi tidak ada yang bisa dilihat atau disalahpahami dari mereka. */
   private senyap = new Set<string>();

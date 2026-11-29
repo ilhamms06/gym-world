@@ -169,7 +169,7 @@ function terdekat(): Sasaran | null {
     let label: string, bisa = ok;
     if (lain) {
       const nama = kerumunan.nama(pemakai) ?? 'pemain lain';
-      const bisaSpot = JENIS_SPOTTER.includes(a.jenis) && !ruang?.spotter.has(a.id);
+      const bisaSpot = JENIS_SPOTTER.includes(a.jenis) && !ruang?.spotter.has(a.id) && !kerumunan.apakahNpc(pemakai);
       label = antre?.alat === a.id ? `Antre ke-${antre.urutan} · E batal` : bisaSpot ? `Dipakai ${nama} · E spotter atau antre` : `Dipakai ${nama} · E antre`;
       bisa = true;
     } else if (dipesanLain) label = `Dicadangkan untuk ${kerumunan.nama(pesan) ?? 'pemain lain'}`;
@@ -218,7 +218,7 @@ function alatDipakaiOrangLain(a: DefAlat, pemakai: string): void {
   if (!ruangOnline) return;
   if (antre?.alat === a.id) { ruang?.batalAntre(); return; }
   const nama = kerumunan.nama(pemakai) ?? 'pemain lain';
-  if (JENIS_SPOTTER.includes(a.jenis) && !ruang?.spotter.has(a.id)) {
+  if (JENIS_SPOTTER.includes(a.jenis) && !ruang?.spotter.has(a.id) && !kerumunan.apakahNpc(pemakai)) {
     panelPilihan(`${a.nama} sedang dipakai`, `${nama} sedang berlatih. Spotter mendapat XP kecil dan pengangkat mendapat bonus ${Math.round(SOSIAL.bonusXpSpotter * 100)}% XP; antre kalau mau menunggu gilirannya.`, [
       { label: 'Jadi spotter', aksi: () => ruang?.spot(a.id) },
       { label: 'Antre', aksi: () => ruang?.antre(a.id), sekunder: true },
@@ -264,7 +264,7 @@ function lupakanSosialAlat(): void { antre = null; spot = null; }
 function berhentiSpot(): void { ruang?.lepasSpot(); spot = null; }
 const ALASAN_CHAT: Record<string, string> = { 'terlalu cepat': 'Pelan-pelan, chat terlalu cepat.', 'terlalu banyak': 'Terlalu banyak chat. Tunggu sebentar.', 'kata kasar': 'Pesan ditolak: jaga bahasa.', 'tautan tidak boleh': 'Tautan tidak boleh dikirim.', 'nomor tidak boleh': 'Nomor telepon tidak boleh dikirim.', 'terlalu panjang': 'Pesan terlalu panjang.' };
 let tPosKirim = 0, posTerkirim = { x: 0, y: 0, z: 0, yaw: 0, pose: 'diam' };
-const ALASAN: Record<string, string> = { 'energi kurang': 'Energi kurang. Istirahat dulu.', sibuk: 'Tunggu sebentar, latihan sebelumnya sedang disimpan.', 'sedang dipakai': 'Alat sedang dipakai pemain lain.', 'terlalu jauh': 'Terlalu jauh dari alat.', 'beda lantai': 'Alat ada di lantai lain.', 'alat tidak ada': 'Alat tidak ditemukan.', dipesan: 'Alat dicadangkan untuk pemain yang antre.', 'sudah ada spotter': 'Sudah ada spotter di alat ini.', 'tidak bisa spotter': 'Alat ini tidak butuh spotter.', 'alat kosong': 'Alatnya sudah kosong. Pakai saja.', 'antrean penuh': 'Antrean penuh.', 'sedang sibuk': 'Selesaikan dulu yang sedang berjalan.' };
+const ALASAN: Record<string, string> = { 'energi kurang': 'Energi kurang. Istirahat dulu.', sibuk: 'Tunggu sebentar, latihan sebelumnya sedang disimpan.', 'sedang dipakai': 'Alat sedang dipakai pemain lain.', 'terlalu jauh': 'Terlalu jauh dari alat.', 'beda lantai': 'Alat ada di lantai lain.', 'alat tidak ada': 'Alat tidak ditemukan.', dipesan: 'Alat dicadangkan untuk pemain yang antre.', 'sudah ada spotter': 'Sudah ada spotter di alat ini.', 'tidak bisa spotter': 'Alat ini tidak butuh spotter.', 'alat kosong': 'Alatnya sudah kosong. Pakai saja.', 'antrean penuh': 'Antrean penuh.', 'sedang sibuk': 'Selesaikan dulu yang sedang berjalan.', 'npc kuat': 'Dia kuat, tidak butuh spotter.' };
 
 function mulaiRuang(): void {
   if (!WS_URL || ruang) return;
@@ -278,19 +278,19 @@ function mulaiRuang(): void {
     saatStatus(st, pesan) {
       ruangOnline = st === 'online';
       tampilkanSosial(ruangOnline);
-      if (st === 'online') tampilkanOnline(kerumunan.jumlah() + 1);
+      if (st === 'online') tampilkanOnline(kerumunan.jumlahManusia() + 1);
       else if (st === 'ditolak') { otoritasServer = false; tampilkanOnline(null); if (pesan) toast(pesan, 'r'); }
       else if (st === 'putus') { otoritasServer = false; tampilkanOnline(1, true); kerumunan.bersihkan(); gelembung.bersihkan(); lupakanSosialAlat(); if (pesan) toast(pesan, 'r'); }
     },
     saatMasuk(_id, daftar, saya) {
-      kerumunan.atur(daftar); kerumunan.aturSenyap(diblokir); tampilkanOnline(kerumunan.jumlah() + 1);
+      kerumunan.atur(daftar); kerumunan.aturSenyap(diblokir); tampilkanOnline(kerumunan.jumlahManusia() + 1);
       if (S.akun?.id) void muatBlokir().then((b) => { diblokir = new Set([...diblokir, ...b]); kerumunan.aturSenyap(diblokir); });
       if (!saya) return;
       if (P.sesi > saya.sesi || P.lv > saya.lv) toast('Progres akunmu dari server dipakai. Latihan tanpa koneksi tidak ikut.', 'r');
       Object.assign(P, saya); otoritasServer = true; simpan(S);
     },
-    saatDatang(p) { kerumunan.tambah(p); tampilkanOnline(kerumunan.jumlah() + 1); if (!diblokir.has(p.id)) toast(`${p.nama} masuk gym`, 'b'); },
-    saatPergi(id) { kerumunan.hapus(id); gelembung.hapus(id); tampilkanOnline(kerumunan.jumlah() + 1); },
+    saatDatang(p) { kerumunan.tambah(p); tampilkanOnline(kerumunan.jumlahManusia() + 1); if (!p.npc && !diblokir.has(p.id)) toast(`${p.nama} masuk gym`, 'b'); },
+    saatPergi(id) { kerumunan.hapus(id); gelembung.hapus(id); tampilkanOnline(kerumunan.jumlahManusia() + 1); },
     saatChat(id, teks) { if (!diblokir.has(id)) gelembung.chat(id, teks); },
     saatEmote(id, kode) { if (!diblokir.has(id)) gelembung.emote(id, kode); },
     saatChatDitolak(alasan) { toast(ALASAN_CHAT[alasan] ?? 'Pesan tidak terkirim.', 'r'); },
