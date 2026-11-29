@@ -7,38 +7,37 @@
 <meta name="theme-color" content="#1B2352">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Barlow+Condensed:ital,wght@1,700;1,800&family=Plus+Jakarta+Sans:wght@500..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Lilita+One&family=Barlow+Condensed:ital,wght@1,700;1,800&family=Plus+Jakarta+Sans:wght@500..800&display=swap" rel="stylesheet">
 </head>
 <body data-mode="daftar">
 <canvas id="c"></canvas>
 
 <div class="hud">
   <div class="kiri">
-    <canvas id="potret" width="192" height="192"></canvas>
-    <div class="bars">
-      <div class="bar energi"><i id="enI"></i></div>
-      <div class="barBaris">
-        <div class="bar xp"><i id="xpI"></i><span class="ikonBar" data-ikon="bintang" data-ukuran="13"></span></div>
-        <span class="lv" id="xpT">Lv. 1</span>
+    <div class="profilHud">
+      <div class="cincin"><canvas id="potret" width="192" height="192"></canvas></div>
+      <div class="bars">
+        <div class="bar energi" title="Energi"><i id="enI"></i><span class="lv" id="xpT">Lv. 1</span></div>
+        <div class="bar xp" title="XP"><i id="xpI"></i></div>
       </div>
-      <div class="pil">
-        <span class="stat k"><span data-ikon="dumbbell" data-ukuran="16"></span>KEKUATAN <b id="stK">10</b></span>
-        <span class="stat s"><span data-ikon="bolt" data-ukuran="15"></span>STAMINA <b id="stS">10</b></span>
-        <span class="stat l"><span data-ikon="api" data-ukuran="15"></span>LEMAK <b id="stL">40%</b></span>
-        <span class="stat o"><span data-ikon="hati" data-ukuran="15"></span>OTOT <b id="stO">15%</b></span>
-      </div>
+    </div>
+    <div class="pil">
+      <div class="stat k"><span data-ikon="lengan" data-ukuran="30"></span><span class="nama">KEKUATAN</span><b id="stK">10</b></div>
+      <div class="stat s"><span data-ikon="petir" data-ukuran="30"></span><span class="nama">STAMINA</span><b id="stS">10</b></div>
+      <div class="stat l"><span data-ikon="nyala" data-ukuran="30"></span><span class="nama">LEMAK</span><b id="stL">40%</b></div>
+      <div class="stat o"><span data-ikon="jantung" data-ukuran="30"></span><span class="nama">OTOT</span><b id="stO">15%</b></div>
     </div>
   </div>
   <canvas id="mini" width="200" height="200"></canvas>
 </div>
 
 <div class="onlinePil" id="online" hidden></div>
-<button class="ikonTombol kiriBawah" id="tombolInventory" aria-label="Inventory"><span data-ikon="tas" data-ukuran="34"></span><b>INVENTORY</b></button>
-<button class="ikonTombol kananBawah" id="tombolSetelan" aria-label="Pengaturan"><span data-ikon="gir" data-ukuran="34"></span><b>SETTINGS</b></button>
+<button class="ikonTombol kiriBawah" id="tombolInventory" aria-label="Inventory"><span class="bulat" data-ikon="tas" data-ukuran="32"></span><b>INVENTORY</b></button>
+<button class="ikonTombol kananBawah" id="tombolSetelan" aria-label="Pengaturan"><span class="bulat" data-ikon="gir" data-ukuran="32"></span><b>SETTINGS</b></button>
 <div class="sosial" id="sosial">
-  <button id="tombolChat" aria-label="Chat" title="Chat">💬</button>
-  <button id="tombolEmote" aria-label="Emote" title="Emote">😀</button>
-  <button id="tombolPemain" aria-label="Pemain di sini" title="Pemain di sini">👥</button>
+  <button id="tombolChat" class="bulat" aria-label="Chat" title="Chat"><span data-ikon="obrol" data-ukuran="34"></span></button>
+  <button id="tombolEmote" class="bulat kuning" aria-label="Emote" title="Emote"><span data-ikon="senyum" data-ukuran="36"></span></button>
+  <button id="tombolPemain" class="bulat ungu" aria-label="Pemain di sini" title="Pemain di sini"><span data-ikon="grup" data-ukuran="36"></span></button>
 </div>
 <div class="emoteTray" id="emoteTray" hidden></div>
 <form class="chatBar" id="chatBar" hidden><input id="chatInput" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="Ketik pesan..."><button type="submit">KIRIM</button></form>

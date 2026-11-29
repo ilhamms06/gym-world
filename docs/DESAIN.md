@@ -52,7 +52,18 @@ Palet UI di atas (krem, mangga, koral, mint, anggur) tetap untuk menu dan HUD da
 
 ## Huruf
 
-Berubah mengikuti gambar acuan (2026-11-28): judul, tombol, dan label memakai Barlow Condensed 800 miring huruf besar; isi memakai Plus Jakarta Sans; Bangers hanya untuk logo dan teks pop seperti "+XP!". Fredoka dan Nunito dari rencana awal tidak dipakai.
+Sejak 2026-11-30 (Fase 8 tahap 3): judul, tombol, label, dan teks pop seperti "+12 XP!" memakai **Lilita One** (variabel CSS `--hud`); isi memakai Plus Jakarta Sans; Bangers hanya untuk logo. Barlow Condensed miring dari 2026-11-28 tidak dipakai lagi di CSS (masih jadi cadangan huruf).
+
+## Gaya HUD dan menu: kapsul berkilau
+
+Acuan: gambar dari pemilik (2026-11-30). Hanya HUD dan menu; adegan 3D dan avatar tetap toon.
+
+- Bingkai navy `--navy` (`#0E2A66`) tebal, dibuat dengan `box-shadow` berlapis (bingkai, cincin putih, bingkai lagi, bayangan jatuh `--bayang`), bukan `border`, supaya bentuk bulat tetap rapi.
+- Isi: gradien dua nada dengan patahan di tengah, kilau putih di atas (`inset 0 2px 0`), dan gelap tipis di bawah (`inset 0 -3px 0`).
+- Warna peran: biru untuk kekuatan, stamina, chat, kepala panel, dan tombol sudut; ungu untuk lemak, otot, dan daftar pemain; emas untuk aksi utama, emote, dan kunci prompt; hijau untuk online dan kabar baik; merah untuk energi dan peringatan.
+- Teks putih di atas warna memakai bayangan navy 2 px; teks navy di atas putih atau emas.
+- Ikon HUD berwarna tetap (`lengan`, `petir`, `nyala`, `jantung`, `obrol`, `senyum`, `grup` di `src/ui/ikon.ts`), bukan emoji, supaya sama di semua perangkat.
+- HP (sentuh atau lebar di bawah 760 px): statistik jadi kisi 2x2 tanpa label, tombol sudut pindah ke bawah minimap, penunjuk online ke bawah.
 
 ## Bentuk dan grafis
 

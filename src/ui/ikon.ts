@@ -22,6 +22,14 @@ const ISI: Record<string, string> = {
   sepatu: P('M2.500 15.500c4.200 0 5.500-4 6.500-6.500l3.200 2.200c1 1 3.200 1.200 5.200 2 3 1 4.100 1.800 4.100 4.300V19H2.500z'),
   tubuh: `<circle cx="12" cy="5" r="2.800" fill="currentColor"/>${P('M7 21v-8.500L4.500 14 3.500 12 9 8.500h6l5.500 3.500-1 2-2.500-1.500V21h-2.500v-6h-3v6z')}`,
   nama: `${P('M4 20h4l11-11-4-4L4 16z')}`,
+  /* ikon berwarna untuk HUD: warnanya tetap, tidak mengikuti currentColor */
+  lengan: `<path d="M3.5 16.2c0-2.6 1.4-4.4 3.3-5.3l2.3-4.7c.6-1.3 2.4-1.3 2.9.1l.4 1.3-1.9 2.7c1.7-.8 3.6-.6 5 .5 2.6-1 5.5.9 5.5 3.8 0 3.1-2.7 5.7-6.2 5.7H7.7c-2.3 0-4.2-1.8-4.2-4.1z" fill="#FFC9A0" stroke="#A85A30" stroke-width="1.5" stroke-linejoin="round"/><path d="M13.2 12.4c1.1.2 2 1 2.3 2" fill="none" stroke="#A85A30" stroke-width="1.3" stroke-linecap="round"/>`,
+  petir: `<path d="M13.8 1.8 4.2 13.6h6.3L9.3 22.2l9.7-12h-6.4z" fill="#FFD43B" stroke="#B87A00" stroke-width="1.4" stroke-linejoin="round"/><path d="M12.6 4.6 8.3 10.2" stroke="#FFF6C8" stroke-width="1.3" stroke-linecap="round"/>`,
+  nyala: `<path d="M12 1.8c1.2 4.2 6.2 6.3 6.2 11.7a6.2 6.2 0 0 1-12.4 0c0-2.2 1.1-3.8 2.6-5.1.1 2.2 1.1 3.3 2.4 3.5C10.4 8.8 10.7 5 12 1.8z" fill="#FF6A1A" stroke="#A8300A" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 11.2c.8 2 3 3 3 5.3a3 3 0 0 1-6 0c0-1.3.6-2.2 1.4-2.9.2 1 .6 1.4 1.1 1.5-.2-1.3 0-2.7.5-3.9z" fill="#FFD43B"/>`,
+  jantung: `<path d="M12 21.2s-9-5.8-9-12.1A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 9 2.5c0 6.3-9 12.1-9 12.1z" fill="#FF3B5C" stroke="#A3102C" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.6 8.4c.6-1.2 1.8-1.8 3-1.6" fill="none" stroke="#FFC2CD" stroke-width="1.6" stroke-linecap="round"/>`,
+  obrol: `<path d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v8.5A2.5 2.5 0 0 1 19 18h-8.2l-4.8 3.6V18H5a2.5 2.5 0 0 1-2.5-2.5V7A2.5 2.5 0 0 1 5 4.5z" fill="#fff"/><circle cx="8" cy="11.3" r="1.5" fill="#2A7BE8"/><circle cx="12" cy="11.3" r="1.5" fill="#2A7BE8"/><circle cx="16" cy="11.3" r="1.5" fill="#2A7BE8"/>`,
+  senyum: `<circle cx="12" cy="12" r="9.5" fill="#FFF1A8" stroke="#9A6400" stroke-width="1.6"/><ellipse cx="8.7" cy="10" rx="1.3" ry="1.7" fill="#6B3E00"/><ellipse cx="15.3" cy="10" rx="1.3" ry="1.7" fill="#6B3E00"/><path d="M7.3 13.6c1.2 2.4 2.8 3.5 4.7 3.5s3.5-1.1 4.7-3.5z" fill="#6B3E00"/>`,
+  grup: `<circle cx="8.2" cy="8" r="3.2" fill="#fff"/><path d="M2.2 19.5c0-3.6 2.7-5.8 6-5.8s6 2.2 6 5.8z" fill="#fff"/><circle cx="16.4" cy="9" r="2.7" fill="#fff" opacity=".85"/><path d="M15.2 13.9c.4-.1.8-.1 1.2-.1 2.9 0 5.4 2 5.4 5.2h-5.9c0-2-.3-3.7-.7-5.1z" fill="#fff" opacity=".85"/>`,
 };
 
 export type NamaIkon = keyof typeof ISI;
