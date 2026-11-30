@@ -1,4 +1,5 @@
 import './style.css';
+import './hud.css';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -32,7 +33,7 @@ import { pasangIkon } from './ui/ikon';
 import { panelInventory, panelPemain, panelPilihan, panelSetelan, panelSimpanEmail, panelTerbuka } from './ui/panel';
 import { JENIS_SPOTTER, SOSIAL } from './data/sosial';
 import { pasangSosial, tampilkanSosial } from './ui/sosial';
-import { gambarPeta, pasangPeta, pasangPotret, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
+import { pasangPotret, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, titikKepala, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
 import { pasangMasukan } from './ui/input';
 import { layarClub, layarDaftar, layarKarakter, sembunyiLayar } from './ui/layar';
@@ -111,13 +112,13 @@ function gantiAvatar(pr: Profil): void {
 }
 const efek = buatEfek(dunia.scene);
 const kerumunan = new Kerumunan(dunia.scene, gedung, klub.alat, dunia.bagianAlat);
-pasangPeta(gedung, klub.alat);
 /** Gelembung chat dan emote untuk pemain sendiri dan pemain lain. `ruang` dideklarasikan lebih bawah; dipakai hanya saat bingkai berjalan. */
 const gelembung = new Gelembung(dunia.scene, (id) => (id === ruang?.id ? { x: pos.x, y: pos.y, z: pos.z, tampil: true } : kerumunan.posisiKepala(id)));
 
+const proyeksi = new THREE.Vector3();
 const cincin = new THREE.Mesh(
   new THREE.RingGeometry(0.85, 1.05, 40),
-  new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }),
 );
 cincin.rotation.x = -Math.PI / 2; cincin.visible = false;
 dunia.scene.add(cincin);
@@ -655,7 +656,7 @@ function loop(now: number): void {
     const sk = 1 + Math.sin(waktu * 5) * 0.06;
     cincin.scale.set(sk * Math.max(1, al.w * 0.8), sk * Math.max(1, al.d * 0.6), 1);
     cincin.rotation.z = -al.rot;
-    (cincin.material as THREE.MeshBasicMaterial).color.set(dekat.ok ? 0xffc83d : 0x6a739f);
+    (cincin.material as THREE.MeshBasicMaterial).color.set(dekat.ok ? 0x38bdf8 : 0x6a739f);
   } else cincin.visible = false;
   if (spot) tampilkanPrompt('Kamu spotter · gerak atau E untuk berhenti', true);
   else if (dekat) tampilkanPrompt(dekat.label, dekat.ok); else tampilkanPrompt(null);
@@ -667,14 +668,19 @@ function loop(now: number): void {
   gelembung.perbarui(dt);
   if (komposer) komposer.render(); else renderer.render(dunia.scene, kamera);
 
-  if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P); gambarPeta(pos.x, pos.z, kam.yaw, yawBadan, lantaiDari(gedung, pos.y)); }
+  if (mode === 'main') {
+    // Popup (+XP, PERFECT) muncul di atas kepala; titiknya diproyeksikan ke layar tiap bingkai.
+    proyeksi.set(pos.x, pos.y + 2.1, pos.z).project(kamera);
+    titikKepala.x = proyeksi.z < 1 ? (proyeksi.x * 0.5 + 0.5) * innerWidth : -1;
+    titikKepala.y = (-proyeksi.y * 0.5 + 0.5) * innerHeight;
+  }
+  if (++bingkai % 6 === 0 && mode === 'main') perbaruiHud(P, { nama: profilAktif.nama, zona: `Lantai ${lantaiDari(gedung, pos.y) + 1}`, koin: 0, kkal: 0 });
   tSimpan += dt;
   if (tSimpan > 8) { tSimpan = 0; simpan(S); }
   requestAnimationFrame(loop);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) simpan(S); });
 window.addEventListener('beforeunload', () => simpan(S));
-setTimeout(() => { const p = document.getElementById('petunjuk'); if (p) p.style.opacity = '0'; }, 9000);
 
 // Di pengembangan, pakaiAlat(id) memulai latihan tanpa batas waktu supaya gerakan bisa diamati lama.
 if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, kerumunan, ruang: () => ruang, pakaiAlat: (id: string) => { const a = klub.alat.find((x) => x.id === id); if (!a) return; const tp = titikPakai(a); pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;  pakai = { alat: { ...a, durasi: 1e9 }, t: 0, mulai: performance.now() }; }, lantai: () => lantaiDari(gedung, pos.y) };

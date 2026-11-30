@@ -15,40 +15,72 @@
 <meta name="apple-mobile-web-app-title" content="Gym World">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@700;800;900&family=Inter:wght@500;600;700;800&family=Barlow+Condensed:ital,wght@1,700;1,800&family=Plus+Jakarta+Sans:wght@500..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body data-mode="daftar">
 <canvas id="c"></canvas>
 
+<!-- HUD gaya Pebble Studio (docs/referensi/gymworld_new_ui_mechanic.html): pil kaca gelap, aksen biru langit ke nila. -->
 <div class="hud">
-  <div class="kiri">
-    <div class="profilHud">
-      <div class="cincin"><canvas id="potret" width="192" height="192"></canvas></div>
-      <div class="bars">
-        <div class="bar energi" title="Energi"><i id="enI"></i><span class="lv" id="xpT">Lv. 1</span></div>
-        <div class="bar xp" title="XP"><i id="xpI"></i></div>
+  <div class="hudKiri">
+    <div class="kaca profilPil">
+      <div class="avatarBingkai">
+        <div class="avatarCincin" id="avatarCincin"><div class="avatarDalam"><canvas id="potret" width="192" height="192"></canvas></div></div>
+        <span class="lencanaLv angka" id="xpT">LV 1</span>
+      </div>
+      <div class="profilIsi">
+        <div class="profilAtas"><b id="namaHud">Atlet</b><span id="zonaHud">Lantai 1</span></div>
+        <div class="barisBar"><span class="lbl en">EN</span><div class="trek"><i class="isi energi" id="enI"></i></div><span class="angka nilai" id="enT">100</span></div>
+        <div class="barisBar"><span class="lbl xp">XP</span><div class="trek"><i class="isi xp" id="xpI"></i></div><span class="angka nilai" id="xpP">0%</span></div>
       </div>
     </div>
-    <div class="pil">
-      <div class="stat k"><span data-ikon="lengan" data-ukuran="30"></span><span class="nama">KEKUATAN</span><b id="stK">10</b></div>
-      <div class="stat s"><span data-ikon="petir" data-ukuran="30"></span><span class="nama">STAMINA</span><b id="stS">10</b></div>
-      <div class="stat l"><span data-ikon="nyala" data-ukuran="30"></span><span class="nama">LEMAK</span><b id="stL">40%</b></div>
-      <div class="stat o"><span data-ikon="jantung" data-ukuran="30"></span><span class="nama">OTOT</span><b id="stO">15%</b></div>
+    <div class="chipBaris">
+      <div class="kaca chipStat" title="Koin"><svg class="ik amber" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M9.5 9.5c0-1 1.1-1.8 2.5-1.8s2.5.8 2.5 1.8-1 1.6-2.5 2-2.5 1-2.5 2 1.1 1.8 2.5 1.8 2.5-.8 2.5-1.8"/></svg><b class="angka" id="koinT">0</b></div>
+      <div class="kaca chipStat" title="Kalori terbakar"><svg class="ik rose" viewBox="0 0 24 24"><path d="M12 2c.5 4-3 6-3 10a5 5 0 0 0 10 0c0-3-2-5-3-7-1 2-2 2.5-2 2.5S14.5 5 12 2z"/></svg><b class="angka" id="kkalT">0</b><small>kkal</small></div>
+      <div class="kaca chipStat onlinePil" id="online" hidden></div>
     </div>
   </div>
-  <canvas id="mini" width="200" height="200"></canvas>
+
+  <div class="hudKanan">
+    <div class="kaca toolbar">
+      <button class="taktil tGaya" id="tombolInventory" title="Gaya &amp; Statistik"><svg class="ik sky" viewBox="0 0 24 24"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg><span class="lebar">Gaya</span></button>
+      <button class="taktil bulatKecil" id="tombolCahaya" title="Siang / malam"><svg class="ik amber" id="ikonMatahari" viewBox="0 0 24 24" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="ik indigo" id="ikonBulan" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <button class="taktil bulatKecil aktif" id="tombolKamera" title="Kamera ikut / bebas"><svg class="ik" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></button>
+      <button class="taktil bulatKecil" id="tombolSuara" title="Suara"><svg class="ik mint" id="ikonSuaraNyala" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><svg class="ik redup" id="ikonSuaraMati" viewBox="0 0 24 24" hidden><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg></button>
+      <button class="taktil bulatKecil" id="tombolSetelan" title="Pengaturan"><svg class="ik" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    </div>
+    <div class="kaca kartuTarget" id="kartuTarget">
+      <button class="kepalaTarget" id="tombolTarget"><span><svg class="ik sky" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>Target Harian</span><span><b class="angka" id="jumlahTarget">0/0</b><svg class="ik redup panah" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></span></button>
+      <div class="daftarTarget gulirTipis" id="daftarTarget"></div>
+    </div>
+  </div>
 </div>
 
-<div class="onlinePil" id="online" hidden></div>
-<button class="ikonTombol kiriBawah" id="tombolInventory" aria-label="Inventory"><span class="bulat" data-ikon="tas" data-ukuran="32"></span><b>INVENTORY</b></button>
-<button class="ikonTombol kananBawah" id="tombolSetelan" aria-label="Pengaturan"><span class="bulat" data-ikon="gir" data-ukuran="32"></span><b>SETTINGS</b></button>
-<div class="sosial" id="sosial">
-  <button id="tombolChat" class="bulat" aria-label="Chat" title="Chat"><span data-ikon="obrol" data-ukuran="34"></span></button>
-  <button id="tombolEmote" class="bulat kuning" aria-label="Emote" title="Emote"><span data-ikon="senyum" data-ukuran="36"></span></button>
-  <button id="tombolPemain" class="bulat ungu" aria-label="Pemain di sini" title="Pemain di sini"><span data-ikon="grup" data-ukuran="36"></span></button>
+<div class="lapisPopup" id="lapisPopup"></div>
+<div class="wadahBanner" id="toast"></div>
+<div class="komikWrap" id="komik"></div>
+
+<div class="prompt" id="prompt" style="display:none"><span class="keycap aksen">E</span><span id="promptTeks"></span></div>
+<div class="progres kaca" id="progres" style="display:none"><span id="progresN"></span><div class="trek"><i id="progresI"></i></div><small>Gerak untuk batal</small></div>
+
+<div class="hudBawah">
+  <div class="bawahKiri">
+    <div class="joy" id="joy"><div class="kenop" id="joyKenop"></div></div>
+        <div class="kaca petunjuk" id="petunjuk"><span><span class="keycap">WASD</span> Gerak</span><span><span class="keycap">Shift</span> Lari</span><span><span class="keycap">Spasi</span> Lompat</span></div>
+  </div>
+  <div class="kaca sosial" id="sosial">
+    <button class="taktil polos" id="tombolChat">Chat</button>
+    <button class="taktil polos" id="tombolEmote">Emote</button>
+    <button class="taktil polos" id="tombolPemain">Pemain</button>
+  </div>
+  <div class="bawahKanan">
+    <button class="cta aksi" id="tombolAksi" aria-label="Pakai alat">E</button>
+    <button class="kaca taktil bulatBesar" id="tombolLari" title="Lari"><svg class="ik" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><small>Lari</small></button>
+    <button class="kaca taktil bulatBesar lompat" id="tombolLompat" title="Lompat"><svg class="ik sky" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg><small>Lompat</small></button>
+  </div>
 </div>
-<div class="emoteTray" id="emoteTray" hidden></div>
-<form class="chatBar" id="chatBar" hidden><input id="chatInput" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="Ketik pesan..."><button type="submit">KIRIM</button></form>
+<div class="emoteTray kaca" id="emoteTray" hidden></div>
+<form class="chatBar kaca" id="chatBar" hidden><input id="chatInput" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="Ketik pesan..."><button type="submit" class="cta">Kirim</button></form>
 <div class="modal" id="modal" hidden></div>
 <div class="layar" id="layar" hidden></div>
 
@@ -61,14 +93,7 @@
   <div class="faceKartu"><div class="faceBingkai"><canvas id="facePotret" width="160" height="160"></canvas><i class="garisPindai"></i></div><b id="faceStatus"></b></div>
 </div>
 
-<div class="komikWrap" id="komik"></div>
-<div class="toast" id="toast"></div>
-<div class="progres" id="progres" style="display:none"><span id="progresN"></span><div class="bar"><i id="progresI"></i></div><small>Gerak untuk batal</small></div>
-<div class="prompt" id="prompt" style="display:none"><kbd>E</kbd><span id="promptTeks"></span></div>
 
-<div class="joy" id="joy"><div class="kenop" id="joyKenop"></div></div>
-<button class="aksi" id="tombolAksi" aria-label="Pakai alat">PAKAI</button>
-<div class="petunjuk" id="petunjuk">WASD gerak · Shift lari · E pakai alat · geser layar untuk memutar kamera</div>
 
 <script type="module" src="/src/main.ts"></script>
 </body>
