@@ -62,7 +62,15 @@ Kalau deploy merusak sesuatu: Cloudflare dashboard > Workers & Pages > pilih Wor
 
 ## Domain sendiri (belum)
 
-Saat domain sudah ada: pasang `game.domainmu` ke Worker klien dan `ws.domainmu` ke Worker server (Custom Domains di dashboard Cloudflare, domain harus memakai nameserver Cloudflare). Lalu: ubah variabel GitHub `VITE_WS_URL`, tambahkan alamat game baru ke `ORIGIN_DIIZINKAN`, dan ubah Site URL serta Redirect URLs Supabase.
+**Domain sendiri (2026-11-30, disiapkan):** game di `gymworld.hmtech.id`, server ruang di `gymworld-ws.hmtech.id`. Keduanya sengaja satu tingkat di bawah `hmtech.id` supaya tertutup sertifikat gratis Cloudflare (`*.hmtech.id`), dan sekaligus menghindari blokir `*.workers.dev` di sebagian operator seluler. Custom domain dipasang lewat `routes` di `klien/wrangler.toml` dan `server/wrangler.toml`; alamat workers.dev tetap hidup selama peralihan.
+
+Urutan peralihan (wajib berurutan, kalau tidak game putus):
+1. Zona `hmtech.id` aktif di Cloudflare (nameserver di Hostinger diganti ke nameserver Cloudflare). Sebelum itu deploy dengan `routes` akan gagal.
+2. Push: deploy membuat kedua custom domain, dan server sudah menerima asal `https://gymworld.hmtech.id`. `VITE_WS_URL` masih lama, jadi kedua alamat game jalan.
+3. Cek `https://gymworld-ws.hmtech.id/` menjawab "Gym World: server ruang".
+4. Ubah variabel GitHub `VITE_WS_URL` menjadi `wss://gymworld-ws.hmtech.id`, lalu jalankan ulang deploy (Actions, Re-run, atau push berikutnya).
+5. Supabase: tambah `https://gymworld.hmtech.id/**` ke Redirect URLs, lalu ubah Site URL ke `https://gymworld.hmtech.id`.
+6. Setelah semua pemain pindah, alamat workers.dev boleh dimatikan (`workers_dev = false`) dan dihapus dari `ORIGIN_DIIZINKAN`.
 
 ## Belum ada
 

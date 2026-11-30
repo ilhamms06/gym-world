@@ -2,6 +2,9 @@
 name = "gym-world-ruang"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
+# Alamat utama server ruang (domain sendiri, zona hmtech.id di Cloudflare). Alamat workers.dev tetap hidup selama peralihan.
+workers_dev = true
+routes = [{ pattern = "gymworld-ws.hmtech.id", custom_domain = true }]
 
 [[durable_objects.bindings]]
 name = "RUANG"
@@ -23,4 +26,4 @@ SUPABASE_URL = "https://bpehhgcecrggvoowrmxp.supabase.co"
 IZINKAN_TAMU = "0"
 # Daftar asal yang boleh membuka WebSocket, dipisah koma. `*` = tepat satu label subdomain (alamat preview). Kosong = semua (hanya untuk pengembangan).
 # Saat domain sendiri dipasang, tambahkan alamat game yang baru di sini.
-ORIGIN_DIIZINKAN = "https://gym-world.gym-world.workers.dev,https://*-gym-world.gym-world.workers.dev"
+ORIGIN_DIIZINKAN = "https://gymworld.hmtech.id,https://gym-world.gym-world.workers.dev,https://*-gym-world.gym-world.workers.dev"

@@ -2,6 +2,9 @@
 # Variabel VITE_* ikut tertanam saat build (bukan di sini); semuanya publik. Server ruang ada di ../server.
 name = "gym-world"
 compatibility_date = "2025-09-01"
+# Alamat utama game (domain sendiri, zona hmtech.id di Cloudflare). Alamat workers.dev tetap hidup selama peralihan.
+workers_dev = true
+routes = [{ pattern = "gymworld.hmtech.id", custom_domain = true }]
 
 [assets]
 directory = "../dist"
