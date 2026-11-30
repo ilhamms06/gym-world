@@ -62,7 +62,7 @@ Kalau deploy merusak sesuatu: Cloudflare dashboard > Workers & Pages > pilih Wor
 
 ## Domain sendiri (belum)
 
-**Domain sendiri (2026-11-30, disiapkan):** game di `gymworld.hmtech.id`, server ruang di `gymworld-ws.hmtech.id`. Keduanya sengaja satu tingkat di bawah `hmtech.id` supaya tertutup sertifikat gratis Cloudflare (`*.hmtech.id`), dan sekaligus menghindari blokir `*.workers.dev` di sebagian operator seluler. Custom domain dipasang lewat `routes` di `klien/wrangler.toml` dan `server/wrangler.toml`; alamat workers.dev tetap hidup selama peralihan.
+**Domain sendiri (2026-11-30, aktif):** zona `hmtech.id` di Cloudflare (nameserver `kira`/`troy.ns.cloudflare.com`; record `n8n` dibiarkan DNS only supaya layanan n8n pemilik tidak terganggu), sertifikat terbit beberapa menit setelah zona aktif. game di `gymworld.hmtech.id`, server ruang di `gymworld-ws.hmtech.id`. Keduanya sengaja satu tingkat di bawah `hmtech.id` supaya tertutup sertifikat gratis Cloudflare (`*.hmtech.id`), dan sekaligus menghindari blokir `*.workers.dev` di sebagian operator seluler. Custom domain dipasang lewat `routes` di `klien/wrangler.toml` dan `server/wrangler.toml`; alamat workers.dev tetap hidup selama peralihan.
 
 Urutan peralihan (wajib berurutan, kalau tidak game putus):
 1. Zona `hmtech.id` aktif di Cloudflare (nameserver di Hostinger diganti ke nameserver Cloudflare). Sebelum itu deploy dengan `routes` akan gagal.
