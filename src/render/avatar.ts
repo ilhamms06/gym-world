@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { GayaBaju, GayaCelana, GayaRambut, GayaSepatu, Profil } from '../sim/profil';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { bahanRambut, geometriRambut } from './rambut';
 import { PALET } from '../data/palet';
 import { bahan, bayanganKontak, tekstur } from './bahan';
 
@@ -197,86 +198,7 @@ const KEPALA = () => jala(28, 18, (u, v, L, O) => {
   return titikKepala(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph), L, O);
 });
 
-/** Penutup rambut: kepala diperbesar sedikit, tepinya turun di belakang dan naik di depan. */
-const TOPI = (turun: number, skala = 1.075) => jala(28, 12, (u, v) => {
-  const ph = u * Math.PI * 2, belakang = (1 - Math.cos(ph)) / 2;
-  const th = v * Math.PI * (0.36 + Math.pow(belakang, 0.8) * (0.5 + turun));
-  const p = titikKepala(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph), 0, 0, skala);
-  return [p[0], p[1] + 0.01, p[2] - 0.015];
-}, false);
-
-/** Gumpalan rambut meruncing yang melengkung, dengan pangkal di titik (0,0,0) dan ujung di +Y. */
-const RUMBAI = (panjang: number, jari: number, lengkung: number) => jala(10, 8, (u, v) => {
-  const bulat = v < 0.2 ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - v / 0.2, 2))) : 1;
-  const r = jari * Math.pow(1 - v, 0.75) * bulat, a = u * Math.PI * 2;
-  return [lengkung * panjang * v * v + r * Math.cos(a), panjang * v, r * Math.sin(a)];
-}, false);
-
-interface DefRumbai { th: number; ph: number; arah: Titik; panjang: number; jari: number; lengkung: number }
 const PI = Math.PI;
-const GAYA_RUMBAI: Record<GayaRambut, DefRumbai[]> = {
-  jambul: [
-    { th: 0.17 * PI, ph: 0, arah: [0, 1, 1.1], panjang: 0.36, jari: 0.125, lengkung: -0.55 },
-    { th: 0.22 * PI, ph: 0.7, arah: [0.35, 1, 0.1], panjang: 0.3, jari: 0.11, lengkung: 0.3 },
-    { th: 0.22 * PI, ph: -0.7, arah: [-0.35, 1, 0.1], panjang: 0.3, jari: 0.11, lengkung: -0.3 },
-    { th: 0.34 * PI, ph: 1.8, arah: [0.55, 0.9, -0.6], panjang: 0.26, jari: 0.1, lengkung: 0.3 },
-    { th: 0.34 * PI, ph: -1.8, arah: [-0.55, 0.9, -0.6], panjang: 0.26, jari: 0.1, lengkung: -0.3 },
-    { th: 0.25 * PI, ph: PI, arah: [0, 0.8, -1], panjang: 0.3, jari: 0.12, lengkung: 0.4 },
-  ],
-  pendek: [
-    { th: 0.3 * PI, ph: 0.35, arah: [0.4, 0.3, 1], panjang: 0.16, jari: 0.1, lengkung: 0.3 },
-    { th: 0.3 * PI, ph: -0.35, arah: [-0.4, 0.3, 1], panjang: 0.16, jari: 0.1, lengkung: -0.3 },
-    { th: 0.3 * PI, ph: 0, arah: [0, 0.2, 1], panjang: 0.15, jari: 0.1, lengkung: 0 },
-    { th: 0.55 * PI, ph: 1.5, arah: [1, 0, -0.1], panjang: 0.1, jari: 0.12, lengkung: 0.2 },
-    { th: 0.55 * PI, ph: -1.5, arah: [-1, 0, -0.1], panjang: 0.1, jari: 0.12, lengkung: -0.2 },
-  ],
-  botak: [],
-  cepak: [],
-  poni: [
-    { th: 0.17 * PI, ph: 0, arah: [0.6, 0.6, 0.9], panjang: 0.3, jari: 0.12, lengkung: -0.5 },
-    { th: 0.33 * PI, ph: -0.9, arah: [-0.5, -0.25, 1], panjang: 0.17, jari: 0.09, lengkung: 0.2 },
-    { th: 0.33 * PI, ph: -0.4, arah: [-0.2, -0.3, 1], panjang: 0.17, jari: 0.09, lengkung: 0.2 },
-    { th: 0.33 * PI, ph: 0.15, arah: [0.15, -0.3, 1], panjang: 0.17, jari: 0.09, lengkung: 0.2 },
-    { th: 0.33 * PI, ph: 0.7, arah: [0.5, -0.25, 1], panjang: 0.16, jari: 0.09, lengkung: 0.2 },
-  ],
-  belah: [
-    { th: 0.3 * PI, ph: 0.55, arah: [0.8, -0.2, 0.8], panjang: 0.22, jari: 0.11, lengkung: 0.3 },
-    { th: 0.3 * PI, ph: -0.55, arah: [-0.8, -0.2, 0.8], panjang: 0.22, jari: 0.11, lengkung: -0.3 },
-    { th: 0.2 * PI, ph: 0.4, arah: [0.7, 0.5, 0.5], panjang: 0.2, jari: 0.1, lengkung: 0.3 },
-    { th: 0.2 * PI, ph: -0.4, arah: [-0.7, 0.5, 0.5], panjang: 0.2, jari: 0.1, lengkung: -0.3 },
-  ],
-  jabrik: [
-    { th: 0.12 * PI, ph: 0, arah: [0, 1, 0.3], panjang: 0.32, jari: 0.11, lengkung: 0.2 },
-    { th: 0.2 * PI, ph: 0.9, arah: [0.6, 0.9, 0.2], panjang: 0.28, jari: 0.1, lengkung: 0.3 },
-    { th: 0.2 * PI, ph: -0.9, arah: [-0.6, 0.9, 0.2], panjang: 0.28, jari: 0.1, lengkung: -0.3 },
-    { th: 0.3 * PI, ph: 1.8, arah: [0.9, 0.5, -0.3], panjang: 0.24, jari: 0.1, lengkung: 0.3 },
-    { th: 0.3 * PI, ph: -1.8, arah: [-0.9, 0.5, -0.3], panjang: 0.24, jari: 0.1, lengkung: -0.3 },
-    { th: 0.25 * PI, ph: PI, arah: [0, 0.6, -1], panjang: 0.28, jari: 0.11, lengkung: 0.4 },
-    { th: 0.15 * PI, ph: 0.45, arah: [0.3, 1, 0.6], panjang: 0.3, jari: 0.1, lengkung: -0.3 },
-    { th: 0.15 * PI, ph: -0.45, arah: [-0.3, 1, 0.6], panjang: 0.3, jari: 0.1, lengkung: 0.3 },
-  ],
-  cepol: [
-    { th: 0.3 * PI, ph: 0.45, arah: [0.5, -0.2, 1], panjang: 0.15, jari: 0.09, lengkung: 0.2 },
-    { th: 0.3 * PI, ph: -0.45, arah: [-0.5, -0.2, 1], panjang: 0.15, jari: 0.09, lengkung: -0.2 },
-  ],
-  bob: [
-    { th: 0.3 * PI, ph: 0.5, arah: [0.6, -0.4, 1], panjang: 0.17, jari: 0.1, lengkung: 0.25 },
-    { th: 0.3 * PI, ph: 0, arah: [0, -0.4, 1], panjang: 0.16, jari: 0.1, lengkung: 0 },
-    { th: 0.3 * PI, ph: -0.5, arah: [-0.6, -0.4, 1], panjang: 0.17, jari: 0.1, lengkung: -0.25 },
-  ],
-  kuncir: [
-    { th: 0.3 * PI, ph: 0.4, arah: [0.4, -0.2, 1], panjang: 0.16, jari: 0.09, lengkung: 0.2 },
-    { th: 0.3 * PI, ph: -0.4, arah: [-0.4, -0.2, 1], panjang: 0.16, jari: 0.09, lengkung: -0.2 },
-    { th: 0.3 * PI, ph: 0, arah: [0, -0.3, 1], panjang: 0.16, jari: 0.09, lengkung: 0 },
-    { th: 0.47 * PI, ph: PI, arah: [0, -0.5, -1], panjang: 0.46, jari: 0.1, lengkung: 0.6 },
-  ],
-};
-/** Bentuk penutup kepala per gaya: `turun` = seberapa rendah tepi belakang, `skala` = tebal rambut. */
-const TOPI_GAYA: Record<GayaRambut, { turun: number; skala: number }> = {
-  jambul: { turun: 0, skala: 1.075 }, pendek: { turun: -0.05, skala: 1.075 }, botak: { turun: 0, skala: 1.075 }, cepak: { turun: -0.08, skala: 1.045 },
-  poni: { turun: 0, skala: 1.075 }, belah: { turun: -0.03, skala: 1.075 }, jabrik: { turun: 0, skala: 1.075 }, kuncir: { turun: -0.03, skala: 1.075 },
-  cepol: { turun: -0.03, skala: 1.075 }, bob: { turun: 0.32, skala: 1.09 },
-};
 
 /* ---------- geometri bersama (dibuat sekali, dipakai semua avatar) ---------- */
 let G: {
@@ -499,27 +421,12 @@ function geometriBadan(gaya: GayaRambut, baju: GayaBaju, wanita: boolean): THREE
     if (crop) p.push({ g: g.torso, slot: SLOT.kulit });
     if (baju === 'hoodie' || crop) p.push(...detailHoodie(crop));
     p.push(...detailBaju(baju));
-    if (gaya === 'cepol') for (const sx of [-1, 1]) p.push({ g: geoRambut('cepol', () => new THREE.SphereGeometry(0.13, 14, 12)), slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(sx * 0.27, 0.26, -0.04)) });
-    if (gaya === 'bob') {
-      for (const sx of [-1, 1]) p.push({ g: geoRambut('bobSisi', () => new THREE.CapsuleGeometry(0.1, 0.2, 6, 12)), slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(sx * 0.31, -0.08, 0.0)) });
-      p.push({ g: geoRambut('bobBelakang', () => new THREE.CapsuleGeometry(0.24, 0.2, 6, 14)), slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(0, -0.06, -0.19), new THREE.Quaternion(), new THREE.Vector3(1.1, 1, 0.5)) });
-    }
     for (const sx of [-1, 1]) {
       p.push({ g: g.telinga, slot: SLOT.kulit, m: dariKepala(new THREE.Vector3(sx * 0.352, -0.02, -0.005), new THREE.Quaternion(), new THREE.Vector3(0.5, 1, 0.8)) });
       // Alis wanita lebih tipis dan pendek (mockup: skala 0,65 x 0,85).
       p.push({ g: g.alis, slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(sx * 0.14, 0.115, 0.31), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, PI / 2 + sx * 0.12)), wanita ? new THREE.Vector3(0.65, 0.85, 1) : new THREE.Vector3(1.08, 1, 1)) });
     }
-    if (gaya !== 'botak') {
-      p.push({ g: geoRambut(`topi${gaya}`, () => TOPI(TOPI_GAYA[gaya].turun, TOPI_GAYA[gaya].skala)), slot: SLOT.rambut, m: MATRIKS_KEPALA });
-      // Ahoge: sejumput rambut berdiri di ubun-ubun, ciri karakter prototipe.
-      p.push({ g: geoRambut('ahoge', () => new THREE.CapsuleGeometry(0.03, 0.1, 4, 8)), slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(0.025, 0.41, 0.03), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.36))) });
-      const up = new THREE.Vector3(0, 1, 0);
-      for (const [i, r] of GAYA_RUMBAI[gaya].entries()) {
-        const t = titikKepala(Math.sin(r.th) * Math.sin(r.ph), Math.cos(r.th), Math.sin(r.th) * Math.cos(r.ph), 0, 0, 1.0);
-        const q = new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(...r.arah).normalize());
-        p.push({ g: geoRambut(`rumbai${gaya}${i}`, () => RUMBAI(r.panjang, r.jari, r.lengkung)), slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(t[0], t[1] + 0.01, t[2] - 0.015), q) });
-      }
-    }
+    // Rambut kini mesh terpisah berbahan serat (render/rambut.ts), dipasang di buatAvatar.
     return p;
   });
 }
@@ -607,6 +514,12 @@ export function buatAvatar(pr: Profil): Avatar {
 
   const wanita = pr.gender === 'wanita';
   pasang(badan, geometriBadan(pr.gayaRambut, pr.gayaBaju, wanita));
+  const geoRambutnya = geometriRambut(pr.gayaRambut);
+  if (geoRambutnya) {
+    const r = new THREE.Mesh(geoRambutnya, bahanRambut(pr.rambut));
+    r.position.set(0, TINGGI_KEPALA, 0); r.scale.setScalar(SKALA_KEPALA); r.castShadow = true; r.userData.tanpaGaris = true;
+    badan.add(r);
+  }
   const kakiK = sendi(badan, -0.12, 0.78), kakiR = sendi(badan, 0.12, 0.78);
   pasang(kakiK, geometriKaki(-1, pr.gayaCelana, pr.gayaSepatu)); pasang(kakiR, geometriKaki(1, pr.gayaCelana, pr.gayaSepatu));
   const lenganK = sendi(badan, -0.3, 1.34), lenganR = sendi(badan, 0.3, 1.34);
