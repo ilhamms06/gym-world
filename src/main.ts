@@ -629,7 +629,8 @@ function setMode(m: Mode): void {
     layarClub({
       profil: profilAktif, lv: P.lv, terpilih, pratinjau: ambilPratinjau(),
       // Dunia dibangun untuk satu club; club lain berarti simpan pilihan lalu muat ulang.
-      onPilih(id) { terpilih = id; if (id !== klub.id) { S.club = id; simpan(S); location.reload(); } },
+      // Dunia dibangun untuk satu club, jadi ganti club = muat ulang; layar muat menutupi peralihannya (lihat pindahClub).
+      onPilih(id) { terpilih = id; if (id !== klub.id) pindahClub(id); },
       onMain() { setMode('main'); },
       onKeluar() { void keluarAkun(); },
       onAkun: bukaAkun,
@@ -680,6 +681,26 @@ function saatBeliGagal(alasan: string): void {
   else toast('Belum bisa membeli', 'r', 'Coba lagi sebentar lagi');
   segarkanToko();
 }
+/** Pindah club: layar muat memudar masuk dulu, baru halaman dimuat ulang; setelah dunia baru tergambar, layar muat memudar keluar. */
+function pindahClub(id: string): void {
+  S.club = id; simpan(S);
+  const nama = CLUB.find((c) => c.id === id)?.nama ?? 'club';
+  try { sessionStorage.setItem('gw-pindah', nama); } catch { /* tanpa teks khusus */ }
+  sfx.klik();
+  const m = document.getElementById('muat') as HTMLElement;
+  (document.getElementById('muatTeks') as HTMLElement).textContent = `Pindah ke ${nama}`;
+  m.hidden = false; m.classList.add('pergi');
+  requestAnimationFrame(() => { m.classList.remove('pergi'); setTimeout(() => location.reload(), 480); });
+}
+/** Sembunyikan layar muat setelah beberapa bingkai pertama (dunia, bayangan, dan potret sudah siap). */
+function tutupMuat(): void {
+  const m = document.getElementById('muat') as HTMLElement | null;
+  if (!m || m.hidden || m.classList.contains('pergi')) return;
+  try { sessionStorage.removeItem('gw-pindah'); } catch { /* abaikan */ }
+  m.classList.add('pergi');
+  setTimeout(() => { m.hidden = true; }, 500);
+}
+
 /** Panel detail akun: dari pil profil di layar pilih club dan dari pil profil HUD di dalam game. */
 function bukaAkun(): void {
   sfx.klik();
@@ -858,6 +879,7 @@ function loop(now: number): void {
     titikKepala.x = proyeksi.z < 1 ? (proyeksi.x * 0.5 + 0.5) * innerWidth : -1;
     titikKepala.y = (-proyeksi.y * 0.5 + 0.5) * innerHeight;
   }
+  if (bingkai === 8) setTimeout(tutupMuat, 120);
   if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P, { nama: profilAktif.nama, zona: gedung.satuLantai ? klub.nama : `Lantai ${lantaiDari(gedung, pos.y) + 1}`, koin: P.koin, kkal: P.kkal }); tampilkanTarget(daftarTarget(P, Date.now())); }
   tSimpan += dt;
   if (tSimpan > 8) { tSimpan = 0; simpan(S); }

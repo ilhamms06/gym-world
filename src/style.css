@@ -6,7 +6,7 @@
   --judul:'Plus Jakarta Sans',Arial,sans-serif;--isi:'Plus Jakarta Sans','Helvetica Neue',Arial,sans-serif;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#BFE6FF;color:var(--tinta);font-family:var(--isi);-webkit-font-smoothing:antialiased;
+html,body{margin:0;height:100%;overflow:hidden;background:#101622;color:var(--tinta);font-family:var(--isi);-webkit-font-smoothing:antialiased;
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font-family:inherit;cursor:pointer}
