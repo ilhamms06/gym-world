@@ -363,3 +363,12 @@ body:not([data-online]) :is(.sosial,.emoteTray,.chatBar){display:none!important}
   .modal .panel{max-height:calc(100vh - 20px)}
   .faceBingkai{width:120px;height:120px}.faceKartu{padding:12px 18px;gap:8px}
 }
+
+/* layar masuk: pemisah dan tautan kecil */
+.pemisah{margin:6px 0 0;text-align:center;font:700 12px var(--hud);color:var(--teks2);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:10px}
+.pemisah::before,.pemisah::after{content:'';flex:1;height:2px;background:rgba(14,42,102,.15);border-radius:2px}
+.tautanKecil{background:none;border:0;padding:4px;font:700 14px var(--hud);color:var(--biru);text-decoration:underline;cursor:pointer}
+.bagianEmail{display:grid;gap:8px}.bagianEmail[hidden]{display:none}
+.panel input[hidden],.panel button[hidden]{display:none}
+.simpanProgres{display:grid;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(180deg,#fff7d6,#ffe9a0);box-shadow:0 0 0 2.5px var(--navy)}
+.simpanProgres b{font:700 18px var(--hud);color:var(--navy)}

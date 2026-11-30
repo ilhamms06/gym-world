@@ -59,3 +59,14 @@ Restart `npm run dev`. Layar masuk sekarang menampilkan "Kirim tautan masuk" dan
 2. Buat karakter, main, latihan satu kali.
 3. Di Table Editor: baris di `profil` dan `progres` untuk akunmu, dan satu baris di `log_latihan`.
 4. Buka permainan di browser lain, masuk dengan email yang sama: karakter dan progres yang sama muncul.
+
+## Masuk tanpa hambatan (sejak 2026-11-30)
+
+Pemain baru menekan **Main sekarang** dan langsung bermain dengan akun anonim Supabase: akun sungguhan (`is_anonymous = true`), jadi progres dihitung dan disimpan server dan multiplayer jalan. Akun itu bisa disimpan kapan saja lewat Settings, dengan **Simpan dengan Google** (`linkIdentity`) atau **Simpan dengan email** (`updateUser` dan kode 6 digit), tanpa kehilangan progres. Pemain lama masuk dengan Google atau kode 6 digit dari email. Tautan email tidak dipakai lagi, karena tautan terbuka di browser biasa, bukan di PWA yang terpasang.
+
+Pengaturan yang dibutuhkan:
+1. Migrasi `20261130000000_akun_anonim.sql`: akun anonim tidak boleh menulis `laporan` (sekali pakai, mudah untuk membanjiri moderator). Pasang **sebelum** masuk anonim dinyalakan.
+2. Authentication > Sign In / Providers: **Allow anonymous sign-ins** dan **Allow manual linking** dinyalakan.
+3. Authentication > Emails: templat **Magic Link**, **Confirm signup**, dan **Change Email Address** memuat `{{ .Token }}` (kode 6 digit), bukan hanya tautan.
+4. Google: provider Google diaktifkan dengan OAuth client dari Google Cloud (redirect `https://bpehhgcecrggvoowrmxp.supabase.co/auth/v1/callback`).
+5. Opsional, disarankan: Cloudflare Turnstile. Isi variabel GitHub `VITE_TURNSTILE_SITE_KEY` dan deploy dulu, baru nyalakan captcha di Supabase (Authentication > Attack Protection) dengan secret key-nya. Urutan ini penting: captcha yang diwajibkan sebelum klien mengirim token membuat semua pendaftaran gagal.

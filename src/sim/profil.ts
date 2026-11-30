@@ -18,4 +18,8 @@ export const PROFIL_BAKU: Profil = {
 };
 
 /** Akun. `id` ada kalau masuk lewat Supabase (data di cloud); tanpa `id` = tamu atau mode lokal. Sim tidak peduli dari mana akun datang. */
-export interface Akun { email: string | null; tamu: boolean; id?: string }
+export interface Akun {
+  email: string | null; tamu: boolean; id?: string;
+  /** akun Supabase anonim (main tanpa daftar): progres di server, tetapi hilang kalau keluar sebelum disimpan ke Google atau email */
+  anonim?: boolean;
+}

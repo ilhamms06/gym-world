@@ -29,16 +29,19 @@ export function layarDaftar(opsi: {
   /** true = akun online (Supabase) tersedia */
   cloud: boolean;
   onLanjut: (a: Akun) => void;
-  onTautan: (email: string) => Promise<string | null>;
+  /** main tanpa daftar (akun anonim) */
+  onMainSekarang: () => Promise<string | null>;
   onGoogle: () => Promise<string | null>;
+  onKirimKode: (email: string) => Promise<string | null>;
+  onCekKode: (email: string, kode: string) => Promise<string | null>;
 }): void {
   const p = h('div', 'panel tengah');
   const email = h('input'); email.type = 'email'; email.placeholder = 'email@kamu.com'; email.autocomplete = 'email';
   const galat = h('p', 'galat'), info = h('p', 'catatan');
-  const tamu = h('button', 'tombol sekunder', 'MAIN SEBAGAI TAMU');
-  tamu.onclick = () => opsi.onLanjut({ email: null, tamu: true });
 
   if (!opsi.cloud) {
+    const tamu = h('button', 'tombol sekunder', 'MAIN SEBAGAI TAMU');
+    tamu.onclick = () => opsi.onLanjut({ email: null, tamu: true });
     p.append(h('h2', '', 'MASUK'), h('p', 'catatan', 'Akun online belum tersedia. Untuk sekarang, progres tersimpan di perangkat ini saja.'));
     const lanjut = h('button', 'tombol', 'DAFTAR / MASUK');
     lanjut.onclick = () => {
@@ -47,23 +50,57 @@ export function layarDaftar(opsi: {
       opsi.onLanjut({ email: v, tamu: false });
     };
     p.append(email, galat, lanjut, tamu);
-  } else {
-    p.append(h('h2', '', 'MASUK'), h('p', 'catatan', 'Tanpa kata sandi: kami kirim tautan sekali pakai ke emailmu. Akun baru dibuat otomatis.'));
-    const kirim = h('button', 'tombol', 'KIRIM TAUTAN MASUK');
-    kirim.onclick = async () => {
-      const v = email.value.trim();
-      if (!emailValid(v)) { galat.textContent = 'Email belum benar.'; return; }
-      galat.textContent = ''; kirim.disabled = true;
-      const g = await opsi.onTautan(v);
-      if (g) { galat.textContent = g; kirim.disabled = false; return; }
-      info.textContent = `Tautan dikirim ke ${v}. Buka dari email, lalu kembali ke sini.`;
-      kirim.textContent = 'KIRIM ULANG';
-      setTimeout(() => { kirim.disabled = false; }, 30_000); // jeda agar tidak membanjiri email dan batas laju
-    };
-    const google = h('button', 'tombol sekunder', 'MASUK DENGAN GOOGLE');
-    google.onclick = async () => { galat.textContent = (await opsi.onGoogle()) ?? ''; };
-    p.append(email, galat, kirim, info, google, tamu, h('p', 'catatan', 'Tamu: progres hanya tersimpan di perangkat ini.'));
+    tampil(logo(), p);
+    return;
   }
+
+  // Satu tombol untuk mulai; masuk ke akun lama di bawahnya. Pemain baru tidak perlu mengisi apa pun.
+  const main = h('button', 'tombol', 'MAIN SEKARANG');
+  main.onclick = async () => {
+    galat.textContent = ''; main.disabled = true; main.textContent = 'MENYIAPKAN...';
+    const g = await opsi.onMainSekarang();
+    if (g) { galat.textContent = g; main.disabled = false; main.textContent = 'MAIN SEKARANG'; }
+  };
+  const google = h('button', 'tombol sekunder', 'MASUK DENGAN GOOGLE');
+  google.onclick = async () => { galat.textContent = (await opsi.onGoogle()) ?? ''; };
+
+  // Masuk dengan email: kirim kode, lalu ketik kodenya. Kotak kode muncul setelah kode terkirim.
+  const kode = h('input'); kode.inputMode = 'numeric'; kode.autocomplete = 'one-time-code'; kode.placeholder = 'Kode 6 digit'; kode.maxLength = 6; kode.hidden = true;
+  const kirim = h('button', 'tombol sekunder', 'KIRIM KODE');
+  const masuk = h('button', 'tombol', 'MASUK'); masuk.hidden = true;
+  let emailTerkirim = '';
+  kirim.onclick = async () => {
+    const v = email.value.trim();
+    if (!emailValid(v)) { galat.textContent = 'Email belum benar.'; return; }
+    galat.textContent = ''; kirim.disabled = true;
+    const g = await opsi.onKirimKode(v);
+    if (g) { galat.textContent = g; kirim.disabled = false; return; }
+    emailTerkirim = v;
+    info.textContent = `Kode dikirim ke ${v}. Cek juga folder spam.`;
+    kode.hidden = false; masuk.hidden = false; kode.focus();
+    kirim.textContent = 'KIRIM ULANG';
+    setTimeout(() => { kirim.disabled = false; }, 30_000); // jeda agar tidak membanjiri email dan batas laju
+  };
+  masuk.onclick = async () => {
+    const k = kode.value.trim();
+    if (!/^\d{6}$/.test(k)) { galat.textContent = 'Kode harus 6 angka.'; return; }
+    galat.textContent = ''; masuk.disabled = true;
+    const g = await opsi.onCekKode(emailTerkirim, k);
+    if (g) { galat.textContent = g; masuk.disabled = false; }
+  };
+  kode.onkeydown = (e) => { if (e.key === 'Enter') masuk.click(); };
+  const bagianEmail = h('div', 'bagianEmail'); bagianEmail.hidden = true;
+  bagianEmail.append(email, kirim, kode, masuk, info);
+  const bukaEmail = h('button', 'tautanKecil', 'Masuk dengan email');
+  bukaEmail.onclick = () => { bagianEmail.hidden = !bagianEmail.hidden; if (!bagianEmail.hidden) email.focus(); };
+
+  p.append(
+    h('h2', '', 'MAIN'),
+    h('p', 'catatan', 'Langsung main, tanpa daftar. Progresmu tetap tersimpan, dan bisa diamankan ke Google atau email kapan saja.'),
+    main, galat,
+    h('p', 'pemisah', 'sudah punya akun?'),
+    google, bukaEmail, bagianEmail,
+  );
   tampil(logo(), p);
 }
 

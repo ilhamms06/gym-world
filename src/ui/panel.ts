@@ -27,14 +27,27 @@ export function panelInventory(): void {
   buka('Inventory', [el('p', 'catatan', 'Belum ada barang. Kosmetik dan hadiah misi akan muncul di sini.')]);
 }
 
-export function panelSetelan(opsi: { masuk: boolean; onUbahKarakter: () => void; onMenuClub: () => void; onKeluar: () => void }): void {
+export function panelSetelan(opsi: {
+  masuk: boolean; onUbahKarakter: () => void; onMenuClub: () => void; onKeluar: () => void;
+  /** akun anonim: tampilkan ajakan menyimpan progres ke Google atau email */
+  anonim?: { onGoogle: () => void; onEmail: () => void };
+}): void {
+  const isi: HTMLElement[] = [];
+  if (opsi.anonim) {
+    const kotak = el('div', 'simpanProgres');
+    kotak.append(el('b', '', 'Amankan progresmu'), el('p', 'catatan', 'Kamu main tanpa daftar. Simpan ke Google atau email supaya progres tidak hilang dan bisa dibuka di HP lain.'));
+    const g = el('button', 'tombol', 'Simpan dengan Google'); g.onclick = () => { tutupPanel(); opsi.anonim?.onGoogle(); };
+    const e = el('button', 'tombol sekunder', 'Simpan dengan email'); e.onclick = () => { tutupPanel(); opsi.anonim?.onEmail(); };
+    kotak.append(g, e);
+    isi.push(kotak);
+  }
   const ubah = el('button', 'tombol', 'Ubah penampilan');
   ubah.onclick = () => { tutupPanel(); opsi.onUbahKarakter(); };
   const menu = el('button', 'tombol sekunder', 'Menu club');
   menu.onclick = () => { tutupPanel(); opsi.onMenuClub(); };
   const keluar = el('button', 'tombol sekunder', opsi.masuk ? 'Keluar akun' : 'Kembali ke layar masuk');
   keluar.onclick = () => { tutupPanel(); opsi.onKeluar(); };
-  buka('Pengaturan', [ubah, menu, keluar]);
+  buka('Pengaturan', [...isi, ubah, menu, keluar]);
   pasangIkon(modal());
 }
 
@@ -94,3 +107,31 @@ export function panelPilihan(judul: string, teks: string, pilihan: { label: stri
   }
   buka(judul, isi);
 }
+
+/** Simpan akun anonim ke email: kirim kode ke email baru, lalu cocokkan kodenya. */
+export function panelSimpanEmail(opsi: { kirim: (email: string) => Promise<string | null>; cek: (email: string, kode: string) => Promise<string | null> }): void {
+  const email = el('input'); email.type = 'email'; email.placeholder = 'email@kamu.com'; email.autocomplete = 'email';
+  const kode = el('input'); kode.inputMode = 'numeric'; kode.autocomplete = 'one-time-code'; kode.placeholder = 'Kode 6 digit'; kode.maxLength = 6; kode.hidden = true;
+  const galat = el('p', 'galat'), info = el('p', 'catatan', 'Kami kirim kode 6 digit ke email ini. Progresmu tetap sama.');
+  const kirim = el('button', 'tombol', 'Kirim kode'), simpan = el('button', 'tombol', 'Simpan'); simpan.hidden = true;
+  let tujuan = '';
+  kirim.onclick = async () => {
+    const v = email.value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(v)) { galat.textContent = 'Email belum benar.'; return; }
+    galat.textContent = ''; kirim.disabled = true;
+    const g = await opsi.kirim(v);
+    if (g) { galat.textContent = g; kirim.disabled = false; return; }
+    tujuan = v; info.textContent = `Kode dikirim ke ${v}. Cek juga folder spam.`;
+    kode.hidden = false; simpan.hidden = false; kirim.hidden = true; kode.focus();
+  };
+  simpan.onclick = async () => {
+    const k = kode.value.trim();
+    if (!/^\d{6}$/.test(k)) { galat.textContent = 'Kode harus 6 angka.'; return; }
+    galat.textContent = ''; simpan.disabled = true;
+    const g = await opsi.cek(tujuan, k);
+    if (g) { galat.textContent = g; simpan.disabled = false; return; }
+    tutupPanel();
+  };
+  buka('Simpan dengan email', [info, email, kode, galat, kirim, simpan]);
+}
+

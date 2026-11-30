@@ -20,7 +20,7 @@ import { PROFIL_BAKU, type Profil } from './sim/profil';
 import { muat, simpan } from './sim/save';
 import { bentukAwal, bisaPakai, metabolisme, pemainBaru, pulih, selesaiPakai, type Hasil } from './sim/state';
 import { pilihProgres } from './sim/sinkron';
-import { keluarCloud, kirimTautan, masukGoogle, padaUbahSesi, sesiSaatIni, type Sesi } from './net/akun';
+import { cekKode, keluarCloud, kirimKode, mainSekarang, masukGoogle, padaUbahSesi, sesiSaatIni, simpanDenganEmail, simpanDenganGoogle, type Sesi } from './net/akun';
 import { muatCloud, simpanProfil } from './net/cloud';
 import { cloudAktif } from './net/supabase';
 import { sambungRuang, SELANG_POS_MS, type Ruang } from './net/ruang';
@@ -29,7 +29,7 @@ import { hapusBlokir, kirimLaporan, muatBlokir, punyaAkun, simpanBlokir } from '
 import { Kerumunan } from './render/kerumunan';
 import { Gelembung } from './render/gelembung';
 import { pasangIkon } from './ui/ikon';
-import { panelInventory, panelPemain, panelPilihan, panelSetelan, panelTerbuka } from './ui/panel';
+import { panelInventory, panelPemain, panelPilihan, panelSetelan, panelSimpanEmail, panelTerbuka } from './ui/panel';
 import { JENIS_SPOTTER, SOSIAL } from './data/sosial';
 import { pasangSosial, tampilkanSosial } from './ui/sosial';
 import { gambarPeta, pasangPeta, pasangPotret, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, toast } from './ui/hud';
@@ -284,6 +284,8 @@ function tampilkanHasil(h: Hasil): void {
   if (h.dOtot > 0.0005) toast(`Otot naik ${persen(h.dOtot)}`, 'b');
   else if (h.stat === 'kekuatan') toast('Otot mentok. Naik level dulu.', 'r');
   if (h.naikLv) setTimeout(() => teksKomik(`LEVEL ${P.lv}!`, 'lv'), 700);
+  // Sekali saja, setelah pemain anonim mulai serius: ajak menyimpan akun sebelum progresnya terlalu berharga untuk hilang.
+  if (S.akun?.anonim && P.sesi === 3) setTimeout(() => toast('Amankan progresmu: Settings > Simpan dengan Google.', 'b'), 1800);
   efek.debu(pos.x, pos.z, 8, 1, pos.y);
   simpan(S);
 }
@@ -412,7 +414,7 @@ async function mulaiSesi(sesi: Sesi, pindahLayar: boolean): Promise<void> {
     Object.assign(P, c.progres);
   }
   if (c.profil) { gantiAvatar(c.profil); S.profil = c.profil; }
-  S.akun = { email: sesi.email, tamu: false, id: sesi.id };
+  S.akun = { email: sesi.email, tamu: false, id: sesi.id, anonim: sesi.anonim };
   // Pemain yang sudah membuat karakter sebagai tamu: naikkan ke akun; nama bisa bentrok dengan pemain lain.
   if (!c.profil && S.profil) {
     const g = await simpanProfil(sesi.id, S.profil);
@@ -487,8 +489,10 @@ function setMode(m: Mode): void {
     layarDaftar({
       cloud: cloudAktif,
       onLanjut(akun) { S.akun = akun; simpan(S); setMode(S.profil ? 'club' : 'karakter'); },
-      onTautan: kirimTautan,
+      onMainSekarang: mainSekarang,
       onGoogle: masukGoogle,
+      onKirimKode: kirimKode,
+      onCekKode: (email, kode) => cekKode(email, kode),
     });
   } else if (m === 'karakter') {
     pos.set(0, 0, 19); yawBadan = 0; yawPutar = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = false;
@@ -530,14 +534,25 @@ function setMode(m: Mode): void {
 (document.getElementById('dialog') as HTMLElement).addEventListener('pointerdown', (e) => { e.preventDefault(); lanjutDialog(); });
 (document.getElementById('tombolInventory') as HTMLElement).addEventListener('click', () => { if (mode === 'main') panelInventory(); });
 (document.getElementById('tombolSetelan') as HTMLElement).addEventListener('click', () => {
-  if (mode === 'main') panelSetelan({ masuk: !!S.akun?.id, onUbahKarakter: () => { sedangUbah = true; setMode('karakter'); }, onMenuClub: () => setMode('club'), onKeluar: () => void keluarAkun() });
+  if (mode === 'main') panelSetelan({
+    masuk: !!S.akun?.id, onUbahKarakter: () => { sedangUbah = true; setMode('karakter'); }, onMenuClub: () => setMode('club'),
+    onKeluar: () => {
+      // Akun anonim tidak bisa dibuka lagi setelah keluar: progresnya hilang. Tanyakan dulu.
+      if (S.akun?.anonim && !confirm('Kamu belum menyimpan akun. Kalau keluar sekarang, progresmu hilang. Tetap keluar?')) return;
+      void keluarAkun();
+    },
+    anonim: S.akun?.anonim ? {
+      onGoogle: () => { void simpanDenganGoogle().then((g) => { if (g) toast(g, 'r'); }); },
+      onEmail: () => panelSimpanEmail({ kirim: simpanDenganEmail, cek: (email, kode) => cekKode(email, kode, true) }),
+    } : undefined,
+  });
 });
 pasangSosial({
   saatChat: (teks) => ruang?.chat(teks),
   saatEmote: (kode) => ruang?.emote(kode),
   saatPemain: () => panelPemain(() => kerumunan.daftar(), {
     diblokir: () => diblokir,
-    bisaLapor: (id) => !!S.akun?.id && punyaAkun(id),
+    bisaLapor: (id) => !!S.akun?.id && !S.akun.anonim && punyaAkun(id), // akun anonim tidak boleh melapor (RLS)
     saatBlokir(id, b) {
       if (b) { diblokir.add(id); gelembung.hapus(id); } else diblokir.delete(id);
       kerumunan.aturSenyap(diblokir);
@@ -669,7 +684,12 @@ if (cloudAktif) {
   if (sesi) { await mulaiSesi(sesi, false); history.replaceState(null, '', location.pathname); }
   else if (S.akun?.id) { kosongkanLokal(); simpan(S); } // sesi kedaluwarsa atau dicabut di tempat lain
   padaUbahSesi((s, peristiwa) => {
-    if (s && S.akun?.id !== s.id) void mulaiSesi(s, true); // masuk dari tab lain atau lewat Google
+    if (s && S.akun?.id !== s.id) void mulaiSesi(s, true); // masuk dari tab lain, lewat Google, atau main tanpa daftar
+    else if (s && S.akun && !!S.akun.anonim !== s.anonim) {
+      // Akun anonim baru saja disimpan ke Google atau email: akunnya sama, progresnya tetap.
+      S.akun = { ...S.akun, anonim: s.anonim, email: s.email }; simpan(S);
+      if (!s.anonim) toast('Progres aman: akunmu sudah tersimpan.', 'b');
+    }
     else if (!s && peristiwa === 'SIGNED_OUT' && S.akun?.id) { kosongkanLokal(); simpan(S); setMode('daftar'); }
   });
 }
