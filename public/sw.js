@@ -5,7 +5,7 @@
  * - Huruf Google: pakai cache sambil memperbarui di belakang.
  * - Selain itu (Supabase, server ruang, WebSocket): tidak disentuh. Data akun dan multiplayer selalu langsung ke server.
  */
-const VERSI = 'gw-1';
+const VERSI = 'gw-2';
 const HALAMAN = `${VERSI}-halaman`, ASET = `${VERSI}-aset`, HURUF = `${VERSI}-huruf`;
 
 self.addEventListener('install', (e) => {
@@ -21,7 +21,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  if (req.mode === 'navigate' && url.origin === location.origin) {
+  // Hanya halaman game ('/') yang disimpan untuk offline; halaman lain (misalnya kebijakan privasi) langsung dari jaringan.
+  if (req.mode === 'navigate' && url.origin === location.origin && url.pathname === '/') {
     e.respondWith(fetch(req).then((r) => { const salin = r.clone(); caches.open(HALAMAN).then((c) => c.put('/', salin)); return r; })
       .catch(() => caches.match('/').then((r) => r || Response.error())));
     return;
