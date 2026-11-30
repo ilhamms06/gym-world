@@ -134,8 +134,9 @@ const LENGAN: Baris[] = [
   B(0.03, TUTUP), B(0, T(0.085, 0.02, 0.025)), B(-0.12, T(0.082, 0.02, 0.045)), B(-0.28, T(0.068, 0.015, 0.02)),
   B(-0.42, T(0.06, 0.012, 0.012)), B(-0.52, T(0.045, 0.008, 0.004)), B(-0.54, TUTUP),
 ];
+// Lengan baju diberi kubah bahu yang naik 12 cm masuk ke badan, supaya ujung atas lengan tidak terlihat sebagai cincin di bahu.
 const LENGAN_PENDEK: Baris[] = [
-  B(0.035, TUTUP), B(0, T(0.107, 0.02, 0.025)), B(-0.12, T(0.104, 0.02, 0.045)), B(-0.21, T(0.095, 0.018, 0.032)), B(-0.212, TUTUP),
+  B(0.12, TUTUP), B(0.11, T(0.05885, 0.011, 0.01375)), B(0.08, T(0.09202, 0.0172, 0.0215)), B(0.04, T(0.1049, 0.0196, 0.0245)), B(0, T(0.107, 0.02, 0.025)), B(-0.12, T(0.104, 0.02, 0.045)), B(-0.21, T(0.095, 0.018, 0.032)), B(-0.212, TUTUP),
 ];
 const TANGAN: Baris[] = [
   B(-0.5, TUTUP), B(-0.52, T(0.052, 0.005, 0.003)), B(-0.58, T(0.078, 0.008, 0.005), T(0.055, 0.005, 0.003)),
@@ -156,7 +157,7 @@ const SEPATU: Baris[] = [
 /** Tanktop: bahu menyempit dan lengan terbuka. */
 const KAOS_TANK: Baris[] = [B(0.855, TUTUP), ...TORSO.slice(2, 6).map((r) => lebihkan(r, 0.012)), B(1.42, T(0.2, 0.03, 0.05), T(0.115, 0.025, 0.02)), B(1.49, T(0.085, 0.01, 0.01), T(0.08, 0.01, 0.005)), B(1.54, TUTUP)];
 const LENGAN_PANJANG: Baris[] = [
-  B(0.035, TUTUP), B(0, T(0.107, 0.02, 0.025)), B(-0.12, T(0.104, 0.02, 0.045)), B(-0.28, T(0.09, 0.015, 0.02)), B(-0.42, T(0.082, 0.012, 0.012)), B(-0.505, T(0.066, 0.008, 0.004)), B(-0.507, TUTUP),
+  B(0.12, TUTUP), B(0.11, T(0.05885, 0.011, 0.01375)), B(0.08, T(0.09202, 0.0172, 0.0215)), B(0.04, T(0.1049, 0.0196, 0.0245)), B(0, T(0.107, 0.02, 0.025)), B(-0.12, T(0.104, 0.02, 0.045)), B(-0.28, T(0.09, 0.015, 0.02)), B(-0.42, T(0.082, 0.012, 0.012)), B(-0.505, T(0.066, 0.008, 0.004)), B(-0.507, TUTUP),
 ];
 /** Garis putih di ujung lengan baju dan di bawah celana pendek (cincin tipis tepat di atas permukaan kain). */
 const GARIS_LENGAN: Baris[] = [B(-0.172, TUTUP), B(-0.175, T(0.104, 0.02, 0.038)), B(-0.2, T(0.101, 0.019, 0.034)), B(-0.203, TUTUP)];
