@@ -1,3 +1,4 @@
+import { alihPenuh, bannerUntukMode, bisaDipasang, pasang, pasangPwa } from './ui/pasang';
 import './style.css';
 import './hud.css';
 import './layar.css';
@@ -47,6 +48,8 @@ import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from 
 import { pasangMasukan } from './ui/input';
 import { aturSuara, sfx, suaraNyala } from './ui/suara';
 import { layarClub, layarDaftar, layarKarakter, sembunyiLayar } from './ui/layar';
+// Sedini mungkin: `beforeinstallprompt` bisa datang sebelum await di tingkat atas modul ini selesai.
+pasangPwa();
 
 const kanvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas: kanvas, antialias: true });
@@ -588,6 +591,7 @@ function setMode(m: Mode): void {
   tutupAkun();
   mode = m; akhiriPakai(); snapKam = true;
   document.body.dataset.mode = m;
+  bannerUntukMode(m);
   avatar.grup.visible = m !== 'daftar';
   dunia.latarGanti.visible = m === 'karakter';
   if (m === 'main') mulaiRuang(); else akhiriRuang();
@@ -721,8 +725,10 @@ function bukaAkun(): void {
 document.querySelector('.profilPil')?.addEventListener('click', () => { if (mode === 'main') bukaAkun(); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && akunTerbuka()) tutupAkun(); });
 
+(document.getElementById('tombolPenuh') as HTMLElement).addEventListener('click', alihPenuh);
 (document.getElementById('tombolSetelan') as HTMLElement).addEventListener('click', () => {
   if (mode === 'main') panelSetelan({
+    onPasang: bisaDipasang() ? () => { void pasang(); } : undefined,
     masuk: !!S.akun?.id, onUbahKarakter: () => { sedangUbah = true; setMode('karakter'); }, onMenuClub: () => setMode('club'),
     onKeluar: () => {
       // Akun anonim tidak bisa dibuka lagi setelah keluar: progresnya hilang. Tanyakan dulu.

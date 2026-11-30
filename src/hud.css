@@ -79,6 +79,9 @@ body[data-mode=main]{background:#0e121b}
 .toolbar .taktil{height:36px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font:700 12px 'Plus Jakarta Sans',sans-serif;color:var(--sl2);padding:0}
 .toolbar .tGaya{gap:8px;padding:0 14px;color:#fff}
 .toolbar .bulatKecil{width:36px}
+/* tombol layar penuh hanya di HP yang mendukung Fullscreen API (bukan iPhone, bukan saat sudah dipasang) */
+#tombolPenuh{display:none}body.bisaPenuh #tombolPenuh{display:flex}
+#tombolPenuh .tutup,body.penuh #tombolPenuh .buka{display:none}body.penuh #tombolPenuh .tutup{display:block}
 .kartuTarget{width:256px;border-radius:20px;overflow:hidden}
 .kepalaTarget{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:none;border:0;color:inherit;text-align:left;transition:background .15s;font-family:inherit}
 .kepalaTarget:hover{background:rgba(255,255,255,.04)}
@@ -179,15 +182,44 @@ body:not([data-online]) :is(.sosial,.emoteTray,.chatBar){display:none!important}
   .banner .teks b{font-size:12px}
 }
 @media (pointer:coarse){.petunjuk{display:none}.prompt .keycap{display:none}.prompt{padding-left:20px}}
-/* HP landscape: tinggi layar sempit, jadi daftar target diperpendek dan sosial tetap tampil di tengah bawah */
+/* HP landscape: tinggi layar 320-430 px (lebih pendek lagi dengan bilah browser). Semua elemen HUD dikecilkan dan
+   dirapatkan ke tepi supaya tengah layar, tempat karakter berdiri, tetap lapang. */
 @media (orientation:landscape) and (max-height:540px){
-  .hudKiri,.hudKanan{top:calc(10px + env(safe-area-inset-top))}
-  .daftarTarget{max-height:118px}
-  .sosial{display:flex}
-  .prompt{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .hudKiri{top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));gap:6px}
+  .hudKanan{top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));gap:6px}
+  .profilPil{min-width:0;width:208px;gap:10px;border-radius:18px;padding:6px 12px 6px 6px}
+  .avatarCincin{width:36px;height:36px;border-radius:12px}.avatarDalam{border-radius:10px}#potret{width:30px;height:30px}
+  .lencanaLv{font-size:9px;padding:1px 6px;bottom:-5px;right:-5px}
+  .profilIsi{gap:4px}.profilAtas b{font-size:11px}.profilAtas span{font-size:9px}
+  .barisBar{gap:6px}.trek{height:5px}.lbl,.nilai{font-size:9px}.nilai{width:26px}
+  .chipBaris{gap:6px}.chipStat{padding:4px 10px;gap:6px}.chipStat b,.onlinePil{font-size:11px}.chipStat .ik{width:12px;height:12px}
+  .toolbar{padding:4px;gap:4px}.toolbar .taktil{height:30px}.toolbar .bulatKecil{width:30px}.toolbar .ik{width:14px;height:14px}
+  .tGaya .lebar{display:none}.toolbar .tGaya{padding:0 8px}
+  .kartuTarget{width:200px;border-radius:16px}.kepalaTarget{padding:7px 12px}.kepalaTarget>span{font-size:10px}
+  .daftarTarget{max-height:min(118px,calc(100vh - 150px))}.target{padding:7px}
+  .bawahKiri{left:calc(14px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom))}
+  .joy{width:92px;height:92px}.kenop{width:38px;height:38px;margin:-19px 0 0 -19px}
+  .bawahKanan{right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));gap:6px}
+  .aksi,.bulatBesar{width:44px;height:44px}.bulatBesar.lompat{width:52px;height:52px}
+  .sosial{display:flex;bottom:calc(8px + env(safe-area-inset-bottom));padding:3px}.taktil.polos{padding:5px 11px;font-size:11px}
+  .emoteTray,.chatBar{bottom:calc(52px + env(safe-area-inset-bottom))}
+  /* prompt pindah ke kanan, tepat di atas tombol aksi E, supaya tidak menutupi karakter di tengah */
+  .prompt{left:auto;right:calc(12px + env(safe-area-inset-right));bottom:calc(66px + env(safe-area-inset-bottom));transform:none;padding:6px 14px;font-size:12px;
+    animation:promptMasukKanan .22s var(--halus)}
+  .wadahBanner{top:calc(8px + env(safe-area-inset-top))}
+  .banner{padding:6px 14px 6px 8px;gap:8px}.banner .lingkar{width:26px;height:26px}.banner .teks b{font-size:12px}.banner .teks span{font-size:10px}
+  .popup,.komik{font-size:12px;padding:3px 10px}
+  .progres{bottom:calc(60px + env(safe-area-inset-bottom));padding:10px 16px;width:min(60vw,360px)}.progres span{font-size:13px;margin-bottom:6px}
   .dialog{bottom:calc(8px + env(safe-area-inset-bottom));width:min(520px,calc(100vw - 260px))}
   #dialogPotret{width:56px;height:56px}.dialog p{font-size:13px;min-height:0}
 }
+/* layar sangat pendek (browser dengan bilah alamat): chip koin/kalori ikut ke kanan pil profil */
+@media (orientation:landscape) and (max-height:380px){
+  .hudKiri{flex-direction:row;align-items:flex-start}
+  .chipBaris{flex-direction:column;align-items:flex-start;gap:4px}
+  .daftarTarget{max-height:calc(100vh - 180px)}
+}
+@keyframes promptMasukKanan{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* ---------- panel mini-game (prototipe: minigame-hud) ---------- */
 .mgHud{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;width:min(92vw,420px)}

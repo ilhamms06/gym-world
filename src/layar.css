@@ -231,3 +231,35 @@ body:not([data-mode=main]) button.info:hover{border-color:#64748b}
   .ccAkunIsi{padding:10px 16px;gap:12px}.ccAkunAksi{padding:10px 16px}
 }
 @media (max-width:480px){.ccAkunKisi.tiga{grid-template-columns:1fr 1fr}}
+
+/* ---------- banner pasang aplikasi (ui/pasang.ts): hanya di layar masuk dan pilih club ---------- */
+.ccPasang{position:fixed;z-index:55;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(460px,calc(100vw - 24px));
+  display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px;animation:ccMuncul .3s ease}
+body:not([data-mode=daftar]):not([data-mode=club]) .ccPasang{display:none}
+.ccPasang img{width:40px;height:40px;border-radius:10px;flex:none}
+.ccPasangTeks{flex:1;min-width:0;display:grid;gap:2px;line-height:1.3}
+.ccPasangTeks b{font:800 13px 'Plus Jakarta Sans',sans-serif;color:#fff}
+.ccPasangTeks span{font:600 11px 'Plus Jakarta Sans',sans-serif;color:#94a3b8}
+.ccPasang .ccMiring{flex:none}
+.ccPasangX{width:28px;height:28px;flex:none;display:grid;place-items:center;padding:0;border:0;background:none;color:#64748b;cursor:pointer}
+.ccPasangX svg,.ccPanduanIkon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ccPasangX:hover{color:#fff}
+/* layar pilih club: panel bawah sudah memenuhi tepi bawah, jadi banner pindah ke atas */
+body[data-mode=club] .ccPasang{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
+.ccPanduan{width:min(380px,100%);padding:20px;display:grid;gap:12px;color:#e2e8f0}
+.ccPanduan p{margin:0;font:600 13px/1.5 'Plus Jakarta Sans',sans-serif;color:#cbd5e1}
+.ccPanduanDaftar{margin:0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:l}
+.ccPanduanDaftar li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:#131C2B;border:1px solid var(--ccGaris);font:600 13px 'Plus Jakarta Sans',sans-serif}
+.ccPanduanDaftar b{color:#fff}
+.ccPanduanIkon{width:32px;height:32px;flex:none;border-radius:8px;display:grid;place-items:center;background:rgba(59,130,246,.18);color:#93c5fd}
+.ccPanduan .ccMiring{justify-self:end}
+/* HP landscape: tengah layar dipakai panel masuk dan kanan dipakai panel club, jadi banner menjadi pil kecil di pojok
+   yang kosong (kanan atas di layar masuk, kiri bawah di layar club). */
+@media (orientation:landscape) and (max-height:540px){
+  .ccPasang{width:auto;left:auto;right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));bottom:auto;transform:none;
+    padding:5px 4px 5px 6px;gap:8px;border-radius:12px}
+  .ccPasang img{width:28px;height:28px;border-radius:7px}.ccPasangTeks{display:none}.ccPasangX{width:24px;height:24px}
+  body[data-mode=club] .ccPasang{top:auto;right:auto;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom))}
+  /* panel masuk dipusatkan penuh dan bisa digulir: layar 320-400 px tidak cukup untuk seluruh isinya */
+  body[data-mode=daftar] .panel.tengah{transform:translate(-50%,-50%);max-height:calc(100vh - 16px);overflow-y:auto}
+}

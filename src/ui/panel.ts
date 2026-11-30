@@ -31,6 +31,8 @@ export function panelSetelan(opsi: {
   masuk: boolean; onUbahKarakter: () => void; onMenuClub: () => void; onKeluar: () => void;
   /** akun anonim: tampilkan ajakan menyimpan progres ke Google atau email */
   anonim?: { onGoogle: () => void; onEmail: () => void };
+  /** belum dipasang ke layar utama: tawarkan pemasangan */
+  onPasang?: () => void;
 }): void {
   const isi: HTMLElement[] = [];
   if (opsi.anonim) {
@@ -47,6 +49,11 @@ export function panelSetelan(opsi: {
   menu.onclick = () => { tutupPanel(); opsi.onMenuClub(); };
   const keluar = el('button', 'tombol sekunder', opsi.masuk ? 'Keluar akun' : 'Kembali ke layar masuk');
   keluar.onclick = () => { tutupPanel(); opsi.onKeluar(); };
+  if (opsi.onPasang) {
+    const pasang = el('button', 'tombol sekunder', 'Pasang ke layar utama');
+    pasang.onclick = () => { tutupPanel(); opsi.onPasang?.(); };
+    isi.push(pasang);
+  }
   buka('Pengaturan', [...isi, ubah, menu, keluar]);
   pasangIkon(modal());
 }
