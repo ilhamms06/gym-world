@@ -55,3 +55,18 @@ Format: keputusan, alasan, dampak. Perubahan dicatat sebagai baris baru di bagia
 - 2026-11-30: club builder tahap 1 dibuat sebagai halaman terpisah (`builder.html`) yang mengedit denah mentah dan mengekspor JSON, bukan editor yang menulis ke server. Alasannya, denah sudah berbasis data dan diperiksa skema, jadi editor cukup jadi antarmuka di atasnya. Club baru tetap lewat repo dan deploy supaya server dan klien memakai denah yang sama. Penyimpanan bersama di Supabase ditunda ke tahap 2.
 - 2026-11-30: masuk tanpa hambatan. Pemain baru langsung main dengan akun anonim Supabase (bukan tamu lokal), lalu boleh menyimpannya ke Google atau email kapan saja. Pemain lama masuk dengan Google atau kode 6 digit dari email; tautan email ditinggalkan karena tidak kembali ke PWA terpasang. Akun anonim tidak boleh melapor (RLS). Captcha Turnstile disiapkan, tetapi baru aktif kalau kuncinya diisi.
 - 2026-11-30: gaya Pebble Gym dari panduan dan mockup pemilik diterapkan (bentuk membulat, bahan PBR, mata berlapis, HUD pil kaca, Nunito dan Inter). Warna tetap dominan biru, dan suasana memakai mode malam panduan supaya FTL Mampang tetap gelap. Exposure tidak dinaikkan ke 1,24 seperti mode malam panduan, karena di adegan ini hasilnya terlalu terang dibanding keputusan nuansa gelap.
+
+## 2026-11-30 — Gaya Pebble Studio dan map Main Studio
+
+Acuan: prototipe pemilik `gymworld_new_ui_mechanic.html` (tidak di-commit).
+
+- **Alat** ditulis ulang dengan bahasa bentuk prototipe (rangka kapsul slate, dek putih lembut, pegangan tabung melengkung,
+  pelat beban tebal bertepi torus). Ukuran, tinggi permukaan, dan titik bagian bergerak sengaja tetap, karena pose di
+  `gerakan.ts` dan `sim/tempat.ts` bergantung padanya. Smith machine kini berwujud power cage prototipe.
+- **Avatar**: kepala diperbesar 1,25x di sekitar pangkal leher (rasio mendekati 1 : 2,5), mata berlapis lebih besar,
+  ahoge, gaya baju baru `hoodie` (dengan headphone LED), dan sol gelembung putih. Rangka dan panjang ruas tidak diubah.
+- **Map Main Studio** (`data/club/main-studio.json`): denah memakai `gaya: "studio"` dan `gedung.satuLantai`. Arsitektur
+  (jendela lengkung, cermin pil, cove plafon, papan nama) dibangun `render/studio.ts`; isi ruangan tetap dari data
+  sehingga server, NPC, dan builder memakai tabrakan yang sama. Gerbang kini opsional; tanpa gerbang pemain langsung masuk.
+  Tangga tetap ada di data (bentuk skema sama) tetapi tidak dibangun dan tidak dipakai navigasi.
+- Di HP, segmen sudut bulat, kapsul, dan tabung diturunkan supaya jumlah segitiga tetap masuk akal.

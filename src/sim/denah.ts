@@ -21,7 +21,7 @@ const Titik = z.object({ x: Angka, z: Angka });
 const Profil = z.object({
   nama: z.string(), kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir']),
   baju: Warna, celana: Warna, sepatu: Warna.prefault('#F5F1E8'), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
-  gayaBaju: z.enum(['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang']).default('kaos'),
+  gayaBaju: z.enum(['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang', 'hoodie']).default('kaos'),
   gayaCelana: z.enum(['pendek', 'pendekGaris', 'capri', 'panjang']).default('pendek'),
   gayaSepatu: z.enum(['sneaker', 'hightop']).default('sneaker'),
 });
@@ -37,6 +37,8 @@ const Permukaan = z.discriminatedUnion('jenis', [
   z.object({ jenis: z.literal('cahaya'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, rot: Angka.default(0) }),
   /** karpet berbintik (lounge FTL Mampang): dua warna yang dicampur acak */
   z.object({ jenis: z.literal('karpet'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, a: Warna, b: Warna }),
+  /** lempeng lantai zona bersudut bulat (Pebble Studio): karet berbintik, kayu ek, atau rumput sage */
+  z.object({ jenis: z.literal('inlay'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, r: Positif.default(1.1), bahan: z.enum(['karet', 'kayu', 'rumput']) }),
 ]);
 
 /** Garis neon melengkung (plafon dan pinggir lantai FTL Mampang): melewati titik-titik, pada tinggi `y` dari lantainya. */
@@ -83,12 +85,19 @@ const Npc = z.object({
 export const SkemaDenah = z.object({
   versi: z.literal(VERSI_DENAH),
   id: z.string().min(1), nama: z.string().min(1), tag: z.string(), deskripsi: z.string(), warna: z.string(),
-  gedung: z.object({ hx: Positif, hz: Positif, tinggiLantai: Positif, pintu: Positif, tangga: Tangga }),
+  /**
+   * `klasik` = gedung dua lantai yang dibangun dari data (FTL Mampang). `studio` = arsitektur Pebble Studio dari prototipe
+   * pemilik (jendela lengkung, cermin pil, cove plafon) yang dibangun `render/studio.ts`; isinya tetap dari data ini.
+   */
+  gaya: z.enum(['klasik', 'studio']).default('klasik'),
+  /** `satuLantai`: tanpa lantai 2. Tangga tetap ditulis (bentuk data sama), tetapi tidak dibangun dan tidak dipakai. */
+  gedung: z.object({ hx: Positif, hz: Positif, tinggiLantai: Positif, pintu: Positif, tangga: Tangga, satuLantai: z.boolean().default(false) }),
   spawn: z.object({ x: Angka, z: Angka, yaw: Angka }),
   lantaiAtas: z.object({ a: Warna, b: Warna, garis: Warna, petak: Positif }),
   permukaan: z.array(Permukaan),
   dinding: z.array(Dinding),
-  gerbang: z.object({ z: Angka, setengah: Positif, sekatKiri: Angka, sekatKanan: Angka, kios: z.object({ x: Angka, z: Angka, radius: Positif }) }),
+  /** Gate Face ID; tanpa gerbang, pemain langsung bebas masuk. */
+  gerbang: z.object({ z: Angka, setengah: Positif, sekatKiri: Angka, sekatKanan: Angka, kios: z.object({ x: Angka, z: Angka, radius: Positif }) }).optional(),
   perabot: z.array(Perabot),
   alat: z.array(z.object({ jenis: z.enum(JENIS_ALAT), x: Angka, z: Angka, rot: Angka.default(0), lantai: Lantai.default(0) })),
   papan: z.array(Papan),
@@ -133,7 +142,7 @@ export function tabrakPerabot(p: DefPerabot): Tabrak | null {
   return u ? kotakPusat(p.x, p.z, u.w, u.d, p.rot, p.lantai) : null;
 }
 
-export interface HasilTabrak { semua: Tabrak[]; gerbang: Tabrak }
+export interface HasilTabrak { semua: Tabrak[]; gerbang: Tabrak | null }
 
 /** Semua kotak tabrakan statis dari denah. `gerbang` ikut ada di `semua`; pemanggil menyalakan `mati` setelah check-in. */
 export function tabrakDari(d: Denah): HasilTabrak {
@@ -148,11 +157,12 @@ export function tabrakDari(d: Denah): HasilTabrak {
     const k = KATALOG_ALAT[a.jenis];
     semua.push(kotakPusat(a.x, a.z, k.w, k.d, a.rot, a.lantai));
   }
+  // pagar tangga: sisi bawah (hanya pemain di lantai 2) dan sisi selatan (semua lantai)
+  if (!d.gedung.satuLantai) semua.push({ minX: t.x0 - 0.2, maxX: t.x0, minZ: t.z0, maxZ: t.z1, lantai: 1 }, { minX: t.x0, maxX: t.x1, minZ: t.z1 - 0.1, maxZ: t.z1 + 0.15 });
   const g = d.gerbang;
+  if (!g) return { semua, gerbang: null };
   semua.push(garisTebal(-hx, g.z, g.sekatKiri, g.z, 0.3), garisTebal(g.sekatKanan, g.z, hx, g.z, 0.3));
   semua.push(garisTebal(g.kios.x, g.kios.z, g.kios.x, g.kios.z, 0.4));
-  // pagar tangga: sisi bawah (hanya pemain di lantai 2) dan sisi selatan (semua lantai)
-  semua.push({ minX: t.x0 - 0.2, maxX: t.x0, minZ: t.z0, maxZ: t.z1, lantai: 1 }, { minX: t.x0, maxX: t.x1, minZ: t.z1 - 0.1, maxZ: t.z1 + 0.15 });
   const gerbang: Tabrak = { minX: -g.setengah, maxX: g.setengah, minZ: g.z - 0.2, maxZ: g.z + 0.2 };
   semua.push(gerbang);
   return { semua, gerbang };
@@ -172,7 +182,7 @@ export function alatDari(d: Denah): DefAlat[] {
 export function interaksiDari(d: Denah): Interaksi[] {
   return [
     ...d.npc.map((n): Interaksi => ({ id: n.id, jenis: 'npc', x: n.titik.x, z: n.titik.z, radius: n.radius, label: `Bicara dengan ${n.nama} (${n.peran})`, npc: n })),
-    { id: 'gerbang', jenis: 'gerbang', x: d.gerbang.kios.x, z: d.gerbang.kios.z, radius: d.gerbang.kios.radius, label: 'Check-in Face ID' },
+    ...(d.gerbang ? [{ id: 'gerbang', jenis: 'gerbang', x: d.gerbang.kios.x, z: d.gerbang.kios.z, radius: d.gerbang.kios.radius, label: 'Check-in Face ID' } satisfies Interaksi] : []),
   ];
 }
 
@@ -193,7 +203,7 @@ export function periksaDenah(d: Denah): string[] {
     if (a.lantai === 1 && dalamTangga(d.gedung, a.x, a.z)) m.push(`alat ${a.id} di lubang tangga`);
   }
   const t = d.gedung.tangga;
-  if (t.z0 !== -hz || t.x0 <= -hx || t.x1 >= hx || t.x1 <= t.x0 || t.z1 <= t.z0) m.push('tangga harus menempel dinding utara dan berada di dalam gedung');
+  if (!d.gedung.satuLantai && (t.z0 !== -hz || t.x0 <= -hx || t.x1 >= hx || t.x1 <= t.x0 || t.z1 <= t.z0)) m.push('tangga harus menempel dinding utara dan berada di dalam gedung');
   if (!dalam(d.spawn.x, d.spawn.z)) m.push('spawn di luar gedung');
   const { semua } = tabrakDari(d);
   const sp: Tabrak = { minX: d.spawn.x - 0.38, maxX: d.spawn.x + 0.38, minZ: d.spawn.z - 0.38, maxZ: d.spawn.z + 0.38 };

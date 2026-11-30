@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import type { GayaBaju, GayaCelana, GayaRambut, GayaSepatu, Profil } from '../sim/profil';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PALET } from '../data/palet';
 import { bahan, bayanganKontak, tekstur } from './bahan';
 
@@ -260,6 +261,7 @@ let G: {
   celanaPanjang: THREE.BufferGeometry; garisCelana: THREE.BufferGeometry; sepatuTinggi: THREE.BufferGeometry;
   jempol: THREE.BufferGeometry; telinga: THREE.BufferGeometry; mata: THREE.BufferGeometry;
   alis: THREE.BufferGeometry; pipi: THREE.BufferGeometry; mulut: THREE.BufferGeometry;
+  sol: THREE.BufferGeometry; mansetHoodie: THREE.BufferGeometry;
 } | null = null;
 const rambut = new Map<string, THREE.BufferGeometry>();
 function geo() {
@@ -272,6 +274,7 @@ function geo() {
     jempol: new THREE.SphereGeometry(0.03, 8, 6), telinga: new THREE.SphereGeometry(0.055, 10, 8),
     mata: new THREE.SphereGeometry(0.072, 14, 10),
     alis: new THREE.CapsuleGeometry(0.012, 0.07, 3, 6), pipi: new THREE.CircleGeometry(0.055, 14), mulut: new THREE.PlaneGeometry(0.13, 0.065),
+    sol: new RoundedBoxGeometry(0.21, 0.07, 0.4, 3, 0.032), mansetHoodie: new THREE.TorusGeometry(0.07, 0.018, 8, 16).rotateX(Math.PI / 2),
   };
   return G;
 }
@@ -311,8 +314,8 @@ const matSklera = new THREE.MeshPhysicalMaterial({ color: 0xf6f8fc, roughness: 0
 const matIris = new THREE.MeshPhysicalMaterial({ color: 0x2563eb, roughness: 0.06, clearcoat: 1 });
 const matPupil = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.04 });
 const matKilau = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const geoSklera = new THREE.SphereGeometry(0.066, 16, 12), geoIris = new THREE.SphereGeometry(0.048, 16, 12), geoPupil = new THREE.SphereGeometry(0.027, 12, 10);
-const geoKilau = new THREE.SphereGeometry(0.015, 8, 6), geoKilauKecil = new THREE.SphereGeometry(0.008, 6, 5);
+const geoSklera = new THREE.SphereGeometry(0.078, 18, 14), geoIris = new THREE.SphereGeometry(0.059, 18, 14), geoPupil = new THREE.SphereGeometry(0.033, 14, 10);
+const geoKilau = new THREE.SphereGeometry(0.018, 8, 6), geoKilauKecil = new THREE.SphereGeometry(0.009, 6, 5);
 const geoHidung = new THREE.SphereGeometry(0.026, 10, 8);
 /** Kekasaran per bagian (panduan Pebble): kulit 0,46, baju 0,80, celana 0,82, sepatu 0,40, rambut 0,34, aksen 0,6. Urutan sama dengan SLOT. */
 const KASAR_SLOT = [0.46, 0.8, 0.82, 0.4, 0.34, 0.6];
@@ -328,6 +331,8 @@ function rakit(bagian: Potong[]): THREE.BufferGeometry {
   const daftar = bagian.map((b) => {
     const c = b.g.clone();
     c.deleteAttribute('uv');
+    // RoundedBoxGeometry tidak berindeks; penggabungan butuh semua bagian berindeks.
+    if (!c.index) c.setIndex(Array.from({ length: (c.getAttribute('position') as THREE.BufferAttribute).count }, (_, i) => i));
     if (b.m) c.applyMatrix4(b.m);
     const n = (c.getAttribute('position') as THREE.BufferAttribute).count;
     c.setAttribute('slot', new THREE.BufferAttribute(new Float32Array(n).fill(b.slot), 1));
@@ -391,23 +396,65 @@ export function tekukSendi(mesh: THREE.Mesh, rad: number): void {
   w[3] = r > SUDUT_TEKUK[0] ? (r - SUDUT_TEKUK[0]) / (SUDUT_TEKUK[1] - SUDUT_TEKUK[0]) : 0;
 }
 const geser = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
-const TINGGI_KEPALA = 1.86;
+/**
+ * Kepala chibi Pebble Studio (prototipe pemilik): rasio kepala ke tubuh mendekati 1 : 2,5. Kepala diperbesar 1,25x
+ * dengan dasarnya tetap di pangkal leher (1,525), jadi pusatnya naik; badan dan sendi tidak berubah supaya pose alat tetap pas.
+ */
+const SKALA_KEPALA = 1.25;
+const TINGGI_KEPALA = 1.525 + 0.335 * SKALA_KEPALA - 0.014;
+const MATRIKS_KEPALA = new THREE.Matrix4().compose(new THREE.Vector3(0, TINGGI_KEPALA, 0), new THREE.Quaternion(), new THREE.Vector3(SKALA_KEPALA, SKALA_KEPALA, SKALA_KEPALA));
 const dariKepala = (pos: THREE.Vector3, q = new THREE.Quaternion(), sk = new THREE.Vector3(1, 1, 1)) =>
-  new THREE.Matrix4().compose(pos, q, sk).premultiply(geser(0, TINGGI_KEPALA, 0));
+  new THREE.Matrix4().compose(pos, q, sk).premultiply(MATRIKS_KEPALA);
+
+/**
+ * Hoodie prototipe: lipatan bawah krem, saku kanguru, dua tali serut, dan tudung yang terlipat di tengkuk.
+ * Ukuran disesuaikan dengan badan di berkas ini (pinggang sekitar 0,19 x 0,14).
+ */
+function detailHoodie(): Potong[] {
+  const torus = (r: number, t: number) => new THREE.TorusGeometry(r, t, 10, 24);
+  const m = (x: number, y: number, z: number, e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1)) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(e), s);
+  return [
+    { g: torus(0.2, 0.034), slot: SLOT.aksen, m: m(0, 0.885, 0.004, new THREE.Euler(PI / 2, 0, 0), new THREE.Vector3(1, 0.74, 1)) },
+    { g: new RoundedBoxGeometry(0.24, 0.13, 0.06, 3, 0.028), slot: SLOT.baju, m: m(0, 1.0, 0.155) },
+    ...[-0.055, 0.055].map((dx): Potong => ({ g: new THREE.CapsuleGeometry(0.011, 0.11, 4, 8), slot: SLOT.aksen, m: m(dx, 1.33, 0.13) })),
+    { g: torus(0.15, 0.055), slot: SLOT.baju, m: m(0, 1.47, -0.05, new THREE.Euler(PI / 2 + 0.22, 0, 0), new THREE.Vector3(1.15, 1, 1)) },
+  ];
+}
+
+/** Headphone melingkar di leher dengan cincin LED biru, aksesori karakter prototipe. Mesh terpisah karena bahannya logam dan menyala. */
+const matHeadphone = new THREE.MeshStandardMaterial({ color: 0x232a38, roughness: 0.24, metalness: 0.55 });
+const matLed = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x38bdf8).multiplyScalar(2), toneMapped: false });
+function headphone(): THREE.Group {
+  const h = new THREE.Group();
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.024, 10, 24, PI * 1.25), matHeadphone);
+  band.rotation.set(PI / 2 - 0.12, 0, -PI * 0.12 - PI * 0.125); band.position.set(0, 1.5, 0.0);
+  h.add(band);
+  for (const hx of [-0.15, 0.15]) {
+    const cup = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 14), matHeadphone);
+    cup.scale.set(0.75, 1, 1); cup.position.set(hx, 1.49, 0.11); h.add(cup);
+    const led = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 8, 18), matLed);
+    led.rotation.y = PI / 2; led.position.set(hx + Math.sign(hx) * 0.045, 1.49, 0.11); h.add(led);
+  }
+  h.traverse((o) => { o.castShadow = true; o.userData.tanpaGaris = true; });
+  return h;
+}
 
 function geometriBadan(gaya: GayaRambut, baju: GayaBaju): THREE.BufferGeometry {
-  return ambilGabungan(`badan-${gaya}-${baju === 'tanktop' ? 'tank' : 'kaos'}`, () => {
+  return ambilGabungan(`badan-${gaya}-${baju === 'tanktop' ? 'tank' : baju === 'hoodie' ? 'hoodie' : 'kaos'}`, () => {
     const g = geo();
     const p: Potong[] = [
       { g: baju === 'tanktop' ? g.kaosTank : g.kaos, slot: SLOT.baju }, { g: g.celanaPinggul, slot: SLOT.celana }, { g: g.leher, slot: SLOT.kulit },
-      { g: g.kepala, slot: SLOT.kulit, m: geser(0, TINGGI_KEPALA, 0) },
+      { g: g.kepala, slot: SLOT.kulit, m: MATRIKS_KEPALA },
     ];
+    if (baju === 'hoodie') p.push(...detailHoodie());
     for (const sx of [-1, 1]) {
       p.push({ g: g.telinga, slot: SLOT.kulit, m: dariKepala(new THREE.Vector3(sx * 0.352, -0.02, -0.005), new THREE.Quaternion(), new THREE.Vector3(0.5, 1, 0.8)) });
       p.push({ g: g.alis, slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(sx * 0.14, 0.115, 0.31), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, PI / 2 + sx * 0.12))) });
     }
     if (gaya !== 'botak') {
-      p.push({ g: geoRambut(`topi${gaya}`, () => TOPI(TOPI_GAYA[gaya].turun, TOPI_GAYA[gaya].skala)), slot: SLOT.rambut, m: geser(0, TINGGI_KEPALA, 0) });
+      p.push({ g: geoRambut(`topi${gaya}`, () => TOPI(TOPI_GAYA[gaya].turun, TOPI_GAYA[gaya].skala)), slot: SLOT.rambut, m: MATRIKS_KEPALA });
+      // Ahoge: sejumput rambut berdiri di ubun-ubun, ciri karakter prototipe.
+      p.push({ g: geoRambut('ahoge', () => new THREE.CapsuleGeometry(0.03, 0.1, 4, 8)), slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(0.025, 0.41, 0.03), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.36))) });
       const up = new THREE.Vector3(0, 1, 0);
       for (const [i, r] of GAYA_RUMBAI[gaya].entries()) {
         const t = titikKepala(Math.sin(r.th) * Math.sin(r.ph), Math.cos(r.th), Math.sin(r.th) * Math.cos(r.ph), 0, 0, 1.0);
@@ -423,12 +470,15 @@ const geometriLengan = (sisi: -1 | 1, baju: GayaBaju) => ambilGabungan(`lengan${
   const p: Potong[] = [{ g: g.lengan, slot: SLOT.kulit }, { g: g.tangan, slot: SLOT.kulit }, { g: g.jempol, slot: SLOT.kulit, m: geser(-sisi * 0.058, -0.585, 0.035) }];
   if (baju === 'kaos' || baju === 'kaosFtl') p.push({ g: g.lenganPendek, slot: SLOT.baju });
   if (baju === 'kaosFtl') p.push({ g: g.garisLengan, slot: SLOT.aksen });
-  if (baju === 'lenganPanjang') p.push({ g: g.lenganPanjang, slot: SLOT.baju });
+  if (baju === 'lenganPanjang' || baju === 'hoodie') p.push({ g: g.lenganPanjang, slot: SLOT.baju });
+  if (baju === 'hoodie') p.push({ g: g.mansetHoodie, slot: SLOT.aksen, m: geser(0, -0.5, 0) });
   return p;
 }, { pivotY: -0.28, zona: 0.05, arah: -1 });
 const geometriKaki = (celana: GayaCelana, sepatu: GayaSepatu) => ambilGabungan(`kaki-${celana}-${sepatu}`, () => {
   const g = geo();
   const p: Potong[] = [{ g: g.kaki, slot: SLOT.kulit }, { g: sepatu === 'hightop' ? g.sepatuTinggi : g.sepatu, slot: SLOT.sepatu }];
+  // Sol gelembung putih tebal (chunky bubble-sole sneakers prototipe).
+  p.push({ g: g.sol, slot: SLOT.aksen, m: geser(0, -0.762, 0.062) });
   if (celana === 'pendek' || celana === 'pendekGaris') p.push({ g: g.celanaPendek, slot: SLOT.celana });
   if (celana === 'pendekGaris') p.push({ g: g.garisCelana, slot: SLOT.aksen });
   if (celana === 'capri') p.push({ g: g.celanaCapri, slot: SLOT.celana });
@@ -498,20 +548,23 @@ export function buatAvatar(pr: Profil): Avatar {
     return d;
   });
 
+  if (pr.gayaBaju === 'hoodie') badan.add(headphone());
+
   // Wajah: bagian yang bergerak sendiri (kedip, ekspresi) atau tidak berlampu, jadi tetap terpisah.
   const kepala = new THREE.Group();
   kepala.position.set(0, TINGGI_KEPALA, 0);
+  kepala.scale.setScalar(SKALA_KEPALA);
   badan.add(kepala);
   const mata: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
     // Satu grup per mata supaya kedipan (skala Y) menutup putih mata, iris, dan kilaunya bersama-sama.
     const m = new THREE.Group();
-    m.position.set(sx * 0.13, -0.03, 0.31); m.userData.sy = 1;
+    m.position.set(sx * 0.137, -0.02, 0.3); m.rotation.y = sx * 0.18; m.userData.sy = 1;
     const sklera = new THREE.Mesh(geoSklera, matSklera); sklera.scale.set(0.95, 1.12, 0.45);
-    const iris = new THREE.Mesh(geoIris, matIris); iris.scale.set(0.95, 1.12, 0.42); iris.position.set(0, -0.004, 0.012);
-    const pupil = new THREE.Mesh(geoPupil, matPupil); pupil.scale.set(1, 1.1, 0.4); pupil.position.set(0, -0.004, 0.024);
-    const kilau = new THREE.Mesh(geoKilau, matKilau); kilau.position.set(0.018, 0.022, 0.03);
-    const kilau2 = new THREE.Mesh(geoKilauKecil, matKilau); kilau2.position.set(-0.016, -0.018, 0.029);
+    const iris = new THREE.Mesh(geoIris, matIris); iris.scale.set(0.95, 1.12, 0.42); iris.position.set(0, -0.005, 0.016);
+    const pupil = new THREE.Mesh(geoPupil, matPupil); pupil.scale.set(1, 1.1, 0.4); pupil.position.set(0, -0.005, 0.029);
+    const kilau = new THREE.Mesh(geoKilau, matKilau); kilau.position.set(0.022, 0.026, 0.037);
+    const kilau2 = new THREE.Mesh(geoKilauKecil, matKilau); kilau2.position.set(-0.019, -0.022, 0.036);
     for (const o of [sklera, iris, pupil, kilau, kilau2]) { o.userData.tanpaGaris = true; m.add(o); }
     kepala.add(m); mata.push(m);
   }

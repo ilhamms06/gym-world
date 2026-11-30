@@ -19,7 +19,7 @@ const kamera = new THREE.PerspectiveCamera(26, 1, 0.1, 30);
 export type Fokus = 'kepala' | 'baju' | 'celana' | 'sepatu';
 /** Titik yang dilihat (tinggi di dunia) dan jarak kamera tiap fokus. */
 const BINGKAI: Record<Fokus, { y: number; jarak: number }> = {
-  kepala: { y: 1.86 * 0.85 - 0.02, jarak: 2.7 }, baju: { y: 1.12 * 0.85, jarak: 3.3 }, celana: { y: 0.46 * 0.85, jarak: 3.4 }, sepatu: { y: 0.1 * 0.85, jarak: 1.8 },
+  kepala: { y: 1.93 * 0.85 - 0.02, jarak: 3.1 }, baju: { y: 1.12 * 0.85, jarak: 3.3 }, celana: { y: 0.46 * 0.85, jarak: 3.4 }, sepatu: { y: 0.1 * 0.85, jarak: 1.8 },
 };
 
 /** Gambar bagian tubuh `pr` (kepala, baju, celana, atau sepatu) ke kanvas 2D `cv` (persegi). Latar transparan; beri warna lewat CSS. */

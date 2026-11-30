@@ -219,6 +219,7 @@ function terapkanCahaya(dt: number): void {
   dunia.cahaya.intensity = l(SIANG.kuat, MALAM.kuat, k);
   dunia.scene.environmentIntensity = l(SIANG.env, MALAM.env, k);
   renderer.toneMappingExposure = l(SIANG.paparan, MALAM.paparan, k);
+  dunia.gedung.aturMalam?.(k);
 }
 terapkanCahaya(0);
 
@@ -518,7 +519,7 @@ let sedangUbah = false;
 /* ---------- layar dan mode ---------- */
 let terpilih = klub.id;
 const klubTerpilih = (): Club => CLUB.find((c) => c.id === terpilih) ?? (CLUB[0] as Club);
-const taruh = (c: Club): void => { pos.set(c.denah.spawn.x, 0, c.denah.spawn.z); yawBadan = c.denah.spawn.yaw; masuk = false; };
+const taruh = (c: Club): void => { pos.set(c.denah.spawn.x, 0, c.denah.spawn.z); yawBadan = c.denah.spawn.yaw; masuk = !c.denah.gerbang; };
 
 /** Di HP, game dirancang untuk landscape. Potret tetap bisa dimainkan; sarannya muncul sekali per sesi. */
 let sudahSaranLandscape = false;
@@ -547,7 +548,7 @@ function setMode(m: Mode): void {
       onCekKode: (email, kode) => cekKode(email, kode),
     });
   } else if (m === 'karakter') {
-    pos.set(0, 0, 19); yawBadan = 0; yawPutar = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = false;
+    pos.set(0, 0, 19); yawBadan = 0; yawPutar = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = !klub.denah.gerbang;
     layarKarakter(profilAktif, {
       onUbah: gantiAvatar,
       onPutar(arah) { yawPutar += arah * Math.PI / 4; },

@@ -26,7 +26,8 @@ export function periksaClub(mentah: unknown): HasilPeriksa {
   const pintu = titikBebasTerdekat(peta, 0, d.spawn.x, d.spawn.z, 2);
   if (!pintu) { galat.push('titik lahir terkepung benda'); return { denah: d, galat, peringatan }; }
   const bawah: TitikNav = { x: peta.x0 + ((peta.bawah % peta.w) + 0.5) * 0.4, z: peta.z0 + (Math.floor(peta.bawah / peta.w) + 0.5) * 0.4, lantai: 0 };
-  if (peta.blok[0][peta.bawah] || !cariJalur(peta, pintu, bawah)) galat.push('kaki tangga tidak bisa dicapai dari pintu');
+  if (d.gedung.satuLantai) { /* tanpa tangga */ }
+  else if (peta.blok[0][peta.bawah] || !cariJalur(peta, pintu, bawah)) galat.push('kaki tangga tidak bisa dicapai dari pintu');
   else if (peta.blok[1][peta.atas]) galat.push('ujung atas tangga tertutup benda');
   for (const a of alatDari(d)) {
     const tp = titikPakai(d.gedung, a), lantai: 0 | 1 = a.lantai ? 1 : 0;

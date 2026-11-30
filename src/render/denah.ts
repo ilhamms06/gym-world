@@ -12,12 +12,15 @@ import { acak, bahan, matras, datar, kotak, silinder, tekstur, toon } from './ba
 import { gabungStatis, mandiri } from './gabung';
 import { lukisKota, lukisMural, lukisPoster } from './lukisan';
 import { buatPerabot } from './perabot';
+import { buatStudio, lempengLantai } from './studio';
 
 export interface Gedung3D {
   interaksi: Interaksi[];
   lantai2Terlihat: boolean;
   /** `segera` = lompati animasi (tembok langsung turun/naik); dipakai saat mengambil gambar pratinjau */
   perbarui(t: number, pos: THREE.Vector3, masuk: boolean, kamera: THREE.Vector3, segera?: boolean): void;
+  /** Geser warna lampu ruangan antara siang (0) dan malam (1); hanya gedung yang punya lampu bertema (studio). */
+  aturMalam?(k: number): void;
 }
 
 function papan(teks: string, w: number, h: number, latar: string, tulis: string, px: number): THREE.CanvasTexture {
@@ -100,7 +103,9 @@ function ubin(w: number, d: number, a: string, b: string, garisW: string, petak:
 }
 
 export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): Gedung3D {
+  if (d.gaya === 'studio') return buatStudio(scene, d);
   const { hx: HX, hz: HZ, tinggiLantai: H, pintu, tangga: T } = d.gedung, G = d.gerbang;
+  if (!G) throw new Error(`Gedung klasik ${d.id} butuh gerbang Face ID`);
   const akar = new THREE.Group(), g2 = new THREE.Group(), atap = new THREE.Group();
   const atas = new THREE.Group(); atas.position.y = H; g2.add(atas); // isi lantai 2, y relatif ke lantainya
   scene.add(akar, g2, atap);
@@ -156,7 +161,8 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
         x.strokeStyle = css(s.warna); x.lineWidth = 7; x.strokeRect(4, 4, x.canvas.width - 8, x.canvas.height - 8);
       });
       lantaiGrup(s.lantai).add(datar(s.w, s.d, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }), s.x, y, s.z));
-    } else {
+    } else if (s.jenis === 'inlay') lantaiGrup(s.lantai).add(lempengLantai(s));
+    else {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.d), new THREE.MeshBasicMaterial({ map: texCahaya, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
       m.rotation.x = -Math.PI / 2; m.rotation.z = s.rot; m.position.set(s.x, y, s.z);
       lantaiGrup(s.lantai).add(m);
@@ -374,7 +380,7 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
       hasil.lantai2Terlihat = !(dalam && lv === 0);
       g2.visible = hasil.lantai2Terlihat;
       atap.visible = !dalam;
-      laser.visible = !masuk; tabrak.gerbang.mati = masuk;
+      laser.visible = !masuk; if (tabrak.gerbang) tabrak.gerbang.mati = masuk;
       (layarKios.material as THREE.MeshBasicMaterial).map = masuk ? texOk : texWajah;
       for (const { def, avatar } of npc) {
         const dx = pos.x - def.x, dz = pos.z - def.z;

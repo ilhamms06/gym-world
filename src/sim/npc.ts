@@ -58,12 +58,14 @@ export function buatPetaNav(d: Denah): PetaNav {
   const p: PetaNav = { g, w, h, x0, z0, blok: [new Uint8Array(w * h), new Uint8Array(w * h)], bawah: 0, atas: 0 };
   const t = g.tangga;
   for (const lantai of [0, 1] as const) {
+    // Gedung satu lantai: lantai 2 seluruhnya terhalang, jadi jalur tidak pernah naik.
+    if (lantai === 1 && g.satuLantai) { p.blok[1].fill(1); continue; }
     const kotak = semua.filter((k: Tabrak) => k !== gerbang && (k.lantai === undefined || k.lantai === lantai));
     for (let iz = 0; iz < h; iz++) for (let ix = 0; ix < w; ix++) {
       const { x, z } = tengah(p, ix, iz);
       let b = Math.abs(x) > batas || Math.abs(z) > batasZ;
       // Di atas tangga ada lubang; di bawahnya tangga sendiri hanya dilewati lewat sambungan khusus.
-      if (!b && x >= t.x0 - JARI_NPC && x <= t.x1 + JARI_NPC && z >= t.z0 - JARI_NPC && z <= t.z1 + JARI_NPC) b = true;
+      if (!b && !g.satuLantai && x >= t.x0 - JARI_NPC && x <= t.x1 + JARI_NPC && z >= t.z0 - JARI_NPC && z <= t.z1 + JARI_NPC) b = true;
       for (let i = 0; !b && i < kotak.length; i++) {
         const k = kotak[i] as Tabrak;
         b = x > k.minX - JARI_NPC && x < k.maxX + JARI_NPC && z > k.minZ - JARI_NPC && z < k.maxZ + JARI_NPC;
@@ -71,6 +73,7 @@ export function buatPetaNav(d: Denah): PetaNav {
       if (b) p.blok[lantai][idx(p, ix, iz)] = 1;
     }
   }
+  if (g.satuLantai) { p.bawah = p.atas = -1; return p; }
   const zt = (t.z0 + t.z1) / 2;
   p.bawah = idx(p, sel(p, t.x0 - 1, x0), sel(p, zt, z0));
   p.atas = idx(p, sel(p, t.x1 + 0.6, x0), sel(p, zt, z0));
@@ -323,7 +326,7 @@ export function pikir(n: Npc, c: KonteksNpc, dt: number): 'hapus' | null {
 }
 
 /** Di tangga sel peta terhalang, jadi jalur baru tidak bisa dimulai dari sana: biarkan jalur yang berjalan selesai dulu. */
-const diTangga = (g: Gedung, n: Tubuh): boolean => n.y > 0.05 && n.y < g.tinggiLantai - 0.05 && n.x > g.tangga.x0 - 0.6 && n.x < g.tangga.x1 + 0.6;
+const diTangga = (g: Gedung, n: Tubuh): boolean => !g.satuLantai && n.y > 0.05 && n.y < g.tinggiLantai - 0.05 && n.x > g.tangga.x0 - 0.6 && n.x < g.tangga.x1 + 0.6;
 
 function bebasAcak(c: KonteksNpc, n: Npc): TitikNav | null {
   const lantai = n.lantai, g = c.gedung;

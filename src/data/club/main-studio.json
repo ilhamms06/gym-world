@@ -1,0 +1,60 @@
+{
+  "versi": 1,
+  "id": "main-studio",
+  "nama": "Main Studio",
+  "tag": "1 lantai",
+  "warna": "#38bdf8",
+  "deskripsi": "Studio butik Pebble: lantai karet berbintik, lounge kayu ek dengan sofa bouclé, rumput yoga, jendela lengkung panorama, dan cove plafon neon.",
+  "gaya": "studio",
+  "gedung": { "hx": 11, "hz": 9, "tinggiLantai": 5.5, "pintu": 2, "tangga": { "x0": -1, "x1": 1, "z0": -9, "z1": -8 }, "satuLantai": true },
+  "spawn": { "x": 0, "z": 1.4, "yaw": 3.14159 },
+  "lantaiAtas": { "a": "karet", "b": "karetTerang", "garis": "karetGelap", "petak": 1.5 },
+  "permukaan": [
+    { "jenis": "inlay", "x": -2.8, "z": 0, "w": 14.8, "d": 16.4, "r": 1.1, "bahan": "karet" },
+    { "jenis": "inlay", "x": 7.8, "z": 0, "w": 5.4, "d": 16.4, "r": 1.1, "bahan": "kayu" },
+    { "jenis": "inlay", "x": -6.1, "z": 5.5, "w": 7.4, "d": 4.6, "r": 0.9, "bahan": "rumput" }
+  ],
+  "dinding": [],
+  "perabot": [
+    { "jenis": "kolomSudut", "x": -10.65, "z": -8.65, "h": 5.5 },
+    { "jenis": "kolomSudut", "x": 10.65, "z": -8.65, "h": 5.5 },
+    { "jenis": "kolomSudut", "x": -10.65, "z": 8.65, "h": 5.5 },
+    { "jenis": "kolomSudut", "x": 10.65, "z": 8.65, "h": 5.5 },
+    { "jenis": "tiangEk", "x": -1.8, "z": -8.65, "h": 5.5 },
+    { "jenis": "tiangEk", "x": 4.9, "z": -8.65, "h": 5.5 },
+    { "jenis": "resepsionis", "x": 7.6, "z": -5.8 },
+    { "jenis": "sofaBoucle", "x": 8.6, "z": 1.2, "rot": -1.5708 },
+    { "jenis": "mejaKerikil", "x": 6.55, "z": 1.2 },
+    { "jenis": "pouf", "x": 6.8, "z": 3.2, "warna": "#CFE2D4" },
+    { "jenis": "pouf", "x": 8.4, "z": 3.5, "warna": "#F0C4B2" },
+    { "jenis": "potKeramik", "x": 5.3, "z": -7.5, "w": 1.15, "warna": "#F6EFE6" },
+    { "jenis": "potKeramik", "x": 9.5, "z": -7.4, "w": 1.05, "warna": "#E8C5B0" },
+    { "jenis": "potKeramik", "x": 9.5, "z": 5.8, "w": 1.25, "warna": "#D8E6DC" },
+    { "jenis": "potKeramik", "x": -9.6, "z": 7.3, "w": 1.1, "warna": "#F6EFE6" },
+    { "jenis": "bangkuLatihan", "x": -6.8, "z": -1.6, "rot": 1.5708 },
+    { "jenis": "bangkuLatihan", "x": -6.8, "z": 1.4, "rot": 1.5708 },
+    { "jenis": "matrasYoga", "x": -8.1, "z": 5.4, "warna": "#FDA4AF" },
+    { "jenis": "matrasYoga", "x": -6.7, "z": 5.4, "warna": "#7DD3FC" },
+    { "jenis": "kotakPlyo", "x": -4.5, "z": 6.2 },
+    { "jenis": "bolaYoga", "x": -3.2, "z": 6.5, "w": 0.38, "warna": "#FB7185" },
+    { "jenis": "bolaYoga", "x": -2.7, "z": 5.3, "w": 0.32, "warna": "#34D399" },
+    { "jenis": "kettlebell", "x": -5.4, "z": 6.6, "w": 0.15, "warna": "#F43F5E" },
+    { "jenis": "kettlebell", "x": -5.0, "z": 7.0, "w": 0.13, "warna": "#38BDF8" },
+    { "jenis": "kettlebell", "x": -5.8, "z": 7.0, "w": 0.11, "warna": "#FBBF24" }
+  ],
+  "alat": [
+    { "jenis": "treadmill", "x": 0.3, "z": 5.2, "rot": 3.14159 },
+    { "jenis": "treadmill", "x": 1.9, "z": 5.2, "rot": 3.14159 },
+    { "jenis": "treadmill", "x": 3.5, "z": 5.2, "rot": 3.14159 },
+    { "jenis": "smith", "x": -7.2, "z": -6.4 },
+    { "jenis": "bench", "x": -3.0, "z": -6.2 },
+    { "jenis": "rak", "x": -9.9, "z": -0.2 }
+  ],
+  "papan": [],
+  "lampu": [
+    { "x": -6.0, "z": -1.5, "y": 3.8, "kuat": 1.95, "warna": "#38BDF8" },
+    { "x": 0.8, "z": 2.5, "y": 3.8, "kuat": 1.95, "warna": "#F472B6" },
+    { "x": 7.4, "z": -1.5, "y": 3.8, "kuat": 1.95, "warna": "#FBBF24" }
+  ],
+  "npc": []
+}

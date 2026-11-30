@@ -14,7 +14,7 @@ const Warna = z.number().int().min(0).max(0xffffff);
 export const SkemaPenampilan = z.object({
   kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir']), baju: Warna, celana: Warna, sepatu: Warna.default(0xf5f1e8), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
   // Bidang gaya baru berisi bawaan: baris lama di cloud (sebelum ada pilihan baju, celana, sepatu) tetap terbaca.
-  gayaBaju: z.enum(['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang']).default('kaos'),
+  gayaBaju: z.enum(['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang', 'hoodie']).default('kaos'),
   gayaCelana: z.enum(['pendek', 'pendekGaris', 'capri', 'panjang']).default('pendek'),
   gayaSepatu: z.enum(['sneaker', 'hightop']).default('sneaker'),
 });

@@ -12,7 +12,7 @@ export const GAYA_RAMBUT: { id: GayaRambut; label: string }[] = [
   { id: 'jabrik', label: 'Jabrik' }, { id: 'cepak', label: 'Cepak' }, { id: 'kuncir', label: 'Kuncir' }, { id: 'botak', label: 'Botak' },
 ];
 export const GAYA_BAJU: { id: GayaBaju; label: string }[] = [
-  { id: 'kaosFtl', label: 'Kaos FTL' }, { id: 'kaos', label: 'Kaos polos' }, { id: 'tanktop', label: 'Tanktop' }, { id: 'lenganPanjang', label: 'Lengan panjang' },
+  { id: 'hoodie', label: 'Hoodie' }, { id: 'kaosFtl', label: 'Kaos FTL' }, { id: 'kaos', label: 'Kaos polos' }, { id: 'tanktop', label: 'Tanktop' }, { id: 'lenganPanjang', label: 'Lengan panjang' },
 ];
 export const GAYA_CELANA: { id: GayaCelana; label: string }[] = [
   { id: 'pendekGaris', label: 'Pendek garis' }, { id: 'pendek', label: 'Pendek' }, { id: 'capri', label: 'Capri' }, { id: 'panjang', label: 'Panjang' },

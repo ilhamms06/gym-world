@@ -10,6 +10,7 @@ export const dalamGedung = (g: Gedung, x: number, z: number): boolean => Math.ab
 
 /** Tinggi tempat berpijak. `y` = tinggi pemain sekarang, untuk membedakan lantai 1 dan 2 di bawah/atas yang sama. */
 export function tinggiTanah(g: Gedung, x: number, z: number, y: number): number {
+  if (g.satuLantai) return 0;
   const t = g.tangga;
   if (x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1) return g.tinggiLantai * (x - t.x0) / (t.x1 - t.x0);
   if (lantaiDari(g, y) === 1 && dalamGedung(g, x, z)) return g.tinggiLantai;
