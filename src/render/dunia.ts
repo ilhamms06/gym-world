@@ -43,7 +43,7 @@ export function buatDunia(club: Club): Dunia {
   cahaya.shadow.mapSize.set(2048, 2048);
   const sc = cahaya.shadow.camera;
   sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 90;
-  cahaya.shadow.bias = -0.00045; cahaya.shadow.normalBias = 0.02;
+  cahaya.shadow.bias = -0.0004; cahaya.shadow.normalBias = 0.02; cahaya.shadow.radius = 3.5; // tepi bayangan lembut (panduan Pebble)
   scene.add(cahaya, cahaya.target);
 
   const hasilTabrak = tabrakDari(club.denah);

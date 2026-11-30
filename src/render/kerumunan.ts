@@ -4,7 +4,6 @@
  */
 import * as THREE from 'three';
 import type { DefAlat } from '../data/alat';
-import { css, PALET } from '../data/palet';
 import type { Gedung } from '../sim/denah';
 import { lantaiDari } from '../sim/lantai';
 import { poseDariKode, type InfoPemain, type PoseKode, type Siaran } from '../sim/protokol';
@@ -27,15 +26,17 @@ interface Jauh {
 }
 
 function labelNama(nama: string, lv: number): THREE.Sprite {
+  // Pil kaca gelap (panduan Pebble): latar biru gelap tembus pandang, garis tepi tipis terang, level dalam pil bergradien biru.
   const tex = tekstur(256, 64, (c) => {
-    c.font = '700 30px Fredoka, "Barlow Condensed", Arial, sans-serif';
+    c.font = '800 30px Nunito, "Barlow Condensed", Arial, sans-serif';
     const teks = nama, lebarNama = c.measureText(teks).width, lebarLv = 64;
     const total = Math.min(240, lebarNama + lebarLv + 34), x0 = (256 - total) / 2;
-    c.fillStyle = '#fff'; c.strokeStyle = '#1B2352'; c.lineWidth = 5;
+    c.fillStyle = 'rgba(14,26,58,.78)'; c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 2;
     c.beginPath(); c.roundRect(x0, 8, total, 48, 24); c.fill(); c.stroke();
-    c.fillStyle = '#1B2352'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(teks, x0 + 16, 33);
-    c.fillStyle = '#1B2352'; c.beginPath(); c.roundRect(x0 + total - lebarLv - 8, 15, lebarLv, 34, 17); c.fill();
-    c.fillStyle = css(PALET.jingga); c.font = '700 24px Fredoka, "Barlow Condensed", Arial, sans-serif'; c.textAlign = 'center'; c.fillText(`LV ${lv}`, x0 + total - lebarLv / 2 - 8, 33);
+    c.fillStyle = '#eef4ff'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(teks, x0 + 16, 33);
+    const g = c.createLinearGradient(x0 + total - lebarLv - 8, 0, x0 + total - 8, 0); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#6366f1');
+    c.fillStyle = g; c.beginPath(); c.roundRect(x0 + total - lebarLv - 8, 15, lebarLv, 34, 17); c.fill();
+    c.fillStyle = '#ffffff'; c.font = '900 22px Nunito, "Barlow Condensed", Arial, sans-serif'; c.textAlign = 'center'; c.fillText(`LV ${lv}`, x0 + total - lebarLv / 2 - 8, 33);
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   s.scale.set(1.5, 0.375, 1); s.renderOrder = 10; s.userData.tanpaGaris = true;

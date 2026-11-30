@@ -9,21 +9,21 @@ import { PALET } from '../data/palet';
  * Kekasaran dan kelogaman diambil dari tabel per warna palet; pemanggil boleh menimpanya.
  */
 const SIFAT = new Map<number, { kasar: number; logam: number; env?: number }>([
-  // angka dari prototipe pemilik (virtual_gym_3d_prototype.html)
-  [PALET.krom, { kasar: 0.22, logam: 0.82, env: 1.15 }],
+  // Panduan Pebble Gym (2026-11-30): krom 0,14/0,92, besi matte 0,40/0,53, karet 0,85/0,03, plaster 0,90/0, kulit sintetis 0,48/0,08.
+  [PALET.krom, { kasar: 0.14, logam: 0.92, env: 1.15 }],
   [PALET.logam, { kasar: 0.32, logam: 0.35 }],
-  [PALET.baja, { kasar: 0.42, logam: 0.55 }],
-  [PALET.besi, { kasar: 0.38, logam: 0.55 }],
-  [PALET.jokHitam, { kasar: 0.42, logam: 0.04 }],
-  [PALET.plat, { kasar: 0.68, logam: 0.18 }],
-  [PALET.hitam, { kasar: 0.68, logam: 0.18 }],
-  [PALET.jok, { kasar: 0.38, logam: 0.06, env: 0.85 }],
-  [PALET.biru, { kasar: 0.55, logam: 0 }],
+  [PALET.baja, { kasar: 0.4, logam: 0.53 }],
+  [PALET.besi, { kasar: 0.4, logam: 0.53 }],
+  [PALET.plat, { kasar: 0.6, logam: 0.08 }],
+  [PALET.hitam, { kasar: 0.6, logam: 0.08 }],
+  [PALET.jok, { kasar: 0.48, logam: 0.08, env: 0.85 }],
+  [PALET.jokHitam, { kasar: 0.48, logam: 0.08 }],
+  [PALET.biru, { kasar: 0.9, logam: 0 }],
   [PALET.jingga, { kasar: 0.45, logam: 0.05 }],
-  [PALET.krem, { kasar: 0.88, logam: 0 }],
-  [PALET.kusen, { kasar: 0.45, logam: 0.35 }],
+  [PALET.krem, { kasar: 0.9, logam: 0 }],
+  [PALET.kusen, { kasar: 0.4, logam: 0.53 }],
   [PALET.arang, { kasar: 0.55, logam: 0.3 }],
-  [PALET.karet, { kasar: 0.95, logam: 0 }], [PALET.karetTerang, { kasar: 0.95, logam: 0 }], [PALET.karetGelap, { kasar: 0.95, logam: 0 }],
+  [PALET.karet, { kasar: 0.85, logam: 0.03 }], [PALET.karetTerang, { kasar: 0.85, logam: 0.03 }], [PALET.karetGelap, { kasar: 0.85, logam: 0.03 }],
 ]);
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
@@ -73,8 +73,10 @@ function geometriKotak(w: number, h: number, d: number): THREE.BufferGeometry {
   const k = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}`;
   let g = geoKotak.get(k);
   if (!g) {
-    const r = Math.min(0.07, Math.min(w, h, d) * 0.35);
-    g = Math.max(w, h, d) > 8 || r < 0.012 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, r);
+    // Panduan Pebble: tanpa sudut tajam. Jari-jari sampai 12 cm (paling banyak 40% sisi terkecil) dengan 2 segmen:
+    // panduan menyarankan 4-5, tetapi segitiganya naik berlipat di HP; 2 segmen sudah terlihat bulat dari jarak kamera.
+    const r = Math.min(0.12, Math.min(w, h, d) * 0.4);
+    g = Math.max(w, h, d) > 8 || r < 0.012 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 2, r);
     geoKotak.set(k, g);
   }
   return g;

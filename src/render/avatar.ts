@@ -306,14 +306,16 @@ const logoFtl = (): THREE.CanvasTexture => texLogo ??= tekstur(128, 64, (c) => {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#F6F8FF'; c.fillText('FTL', 64, 34);
 });
 const matPipi = new THREE.MeshBasicMaterial({ color: 0xff7f8a, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-// Mata seperti prototipe pemilik: putih mata, iris gelap mengilap, dan titik kilau. Bahan dibagi semua avatar.
-const matSklera = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
-const matIris = new THREE.MeshStandardMaterial({ color: 0x1a120f, roughness: 0.1, metalness: 0.15 });
+// Mata berlapis (panduan Pebble Gym): putih mata dan iris biru berlapis bening (clearcoat), pupil, dan dua titik kilau.
+const matSklera = new THREE.MeshPhysicalMaterial({ color: 0xf6f8fc, roughness: 0.08, clearcoat: 1 });
+const matIris = new THREE.MeshPhysicalMaterial({ color: 0x2563eb, roughness: 0.06, clearcoat: 1 });
+const matPupil = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.04 });
 const matKilau = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const geoSklera = new THREE.SphereGeometry(0.066, 16, 12), geoIris = new THREE.SphereGeometry(0.046, 16, 12), geoKilau = new THREE.SphereGeometry(0.016, 8, 6);
+const geoSklera = new THREE.SphereGeometry(0.066, 16, 12), geoIris = new THREE.SphereGeometry(0.048, 16, 12), geoPupil = new THREE.SphereGeometry(0.027, 12, 10);
+const geoKilau = new THREE.SphereGeometry(0.015, 8, 6), geoKilauKecil = new THREE.SphereGeometry(0.008, 6, 5);
 const geoHidung = new THREE.SphereGeometry(0.026, 10, 8);
-/** Kekasaran per bagian (prototipe): kulit 0,56, kaos 0,68, celana 0,78, sepatu 0,36, rambut 0,45, aksen 0,6. Urutan sama dengan SLOT. */
-const KASAR_SLOT = [0.56, 0.68, 0.78, 0.36, 0.45, 0.6];
+/** Kekasaran per bagian (panduan Pebble): kulit 0,46, baju 0,80, celana 0,82, sepatu 0,40, rambut 0,34, aksen 0,6. Urutan sama dengan SLOT. */
+const KASAR_SLOT = [0.46, 0.8, 0.82, 0.4, 0.34, 0.6];
 
 /* ---------- penggabungan mesh ---------- */
 /** Slot warna di atribut `slot`: warna sebenarnya datang dari palet per avatar, jadi geometri tetap bisa dibagi. */
@@ -435,8 +437,9 @@ const geometriKaki = (celana: GayaCelana, sepatu: GayaSepatu) => ambilGabungan(`
 }, { pivotY: -0.36, zona: 0.05, arah: 1 });
 
 /** Satu bahan per avatar; warna dibaca dari palet lewat atribut `slot`. Program shader dibagi semua avatar. Kain dan kulit sama-sama kasar dan tidak berlogam. */
-function bahanAvatar(pr: Profil): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.02 });
+function bahanAvatar(pr: Profil): THREE.MeshPhysicalMaterial {
+  // Panduan Pebble: kulit dan pakaian dengan sheen (kilau lembut seperti beludru), tanpa logam.
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0, sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xfff1e6) });
   const palet = [pr.kulit, pr.baju, pr.celana, pr.sepatu, pr.rambut, PALET.putih].map((c) => new THREE.Color(c));
   m.onBeforeCompile = (sh) => {
     sh.uniforms.palet = { value: palet };
@@ -449,7 +452,7 @@ function bahanAvatar(pr: Profil): THREE.MeshStandardMaterial {
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vKasar;');
   };
-  m.customProgramCacheKey = () => 'avatar-palet-pbr';
+  m.customProgramCacheKey = () => 'avatar-palet-sheen';
   return m;
 }
 
@@ -504,10 +507,12 @@ export function buatAvatar(pr: Profil): Avatar {
     // Satu grup per mata supaya kedipan (skala Y) menutup putih mata, iris, dan kilaunya bersama-sama.
     const m = new THREE.Group();
     m.position.set(sx * 0.13, -0.03, 0.31); m.userData.sy = 1;
-    const sklera = new THREE.Mesh(geoSklera, matSklera); sklera.scale.set(1, 1.12, 0.55);
-    const iris = new THREE.Mesh(geoIris, matIris); iris.scale.set(1, 1.12, 0.5); iris.position.set(0, -0.004, 0.024);
-    const kilau = new THREE.Mesh(geoKilau, matKilau); kilau.position.set(-0.016, 0.018, 0.045);
-    for (const o of [sklera, iris, kilau]) { o.userData.tanpaGaris = true; m.add(o); }
+    const sklera = new THREE.Mesh(geoSklera, matSklera); sklera.scale.set(0.95, 1.12, 0.45);
+    const iris = new THREE.Mesh(geoIris, matIris); iris.scale.set(0.95, 1.12, 0.42); iris.position.set(0, -0.004, 0.012);
+    const pupil = new THREE.Mesh(geoPupil, matPupil); pupil.scale.set(1, 1.1, 0.4); pupil.position.set(0, -0.004, 0.024);
+    const kilau = new THREE.Mesh(geoKilau, matKilau); kilau.position.set(0.018, 0.022, 0.03);
+    const kilau2 = new THREE.Mesh(geoKilauKecil, matKilau); kilau2.position.set(-0.016, -0.018, 0.029);
+    for (const o of [sklera, iris, pupil, kilau, kilau2]) { o.userData.tanpaGaris = true; m.add(o); }
     kepala.add(m); mata.push(m);
   }
   const hidung = new THREE.Mesh(geoHidung, new THREE.MeshStandardMaterial({ color: pr.kulit, roughness: 0.56 }));

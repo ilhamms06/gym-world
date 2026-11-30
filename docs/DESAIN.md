@@ -52,7 +52,7 @@ Palet UI di atas (krem, mangga, koral, mint, anggur) tetap untuk menu dan HUD da
 
 ## Huruf
 
-Sejak 2026-11-30: judul, tombol, label, dan teks pop seperti "+12 XP!" memakai **Fredoka 700** (variabel CSS `--hud`, huruf prototipe pemilik; sempat Lilita One di Fase 8 tahap 3); isi memakai Plus Jakarta Sans; Bangers hanya untuk logo. Barlow Condensed miring dari 2026-11-28 tidak dipakai lagi di CSS (masih jadi cadangan huruf).
+Sejak 2026-11-30 (gaya Pebble): judul, tombol, label, dan teks pop memakai **Nunito 800-900**, isi memakai **Inter**; sebelumnya **Fredoka 700** (variabel CSS `--hud`, huruf prototipe pemilik; sempat Lilita One di Fase 8 tahap 3); isi memakai Plus Jakarta Sans; Bangers hanya untuk logo. Barlow Condensed miring dari 2026-11-28 tidak dipakai lagi di CSS (masih jadi cadangan huruf).
 
 ## Gaya HUD dan menu: kapsul berkilau
 
@@ -67,6 +67,15 @@ Acuan: gambar dari pemilik (2026-11-30). Hanya HUD dan menu; adegan 3D dan avata
 - HP potret tetap bisa dimainkan (statistik kisi 2x2, tombol sudut di bawah minimap, penunjuk online di bawah, menu sebagai lembar bawah), dan pemain mendapat saran sekali per sesi untuk memutar HP.
 
 ## Bentuk dan grafis
+
+- **Gaya Pebble Gym** (2026-11-30, panduan pemilik `docs/referensi/panduan_style_pebble_gym_3d.md` dan mockup `3d_chibi_gym_interior_studio.html`): rounded chibi-realistic. Yang diterapkan:
+  - Bentuk: semua balok lewat `kotak()` membulat sampai 12 cm dengan 2 segmen (panduan menyarankan 4-5; 2 dipilih demi HP).
+  - Bahan: angka panduan di tabel `SIFAT` (`render/bahan.ts`).
+  - Cahaya: mode malam (lingkungan 0,34, bayangan lembut).
+  - Karakter: mata berlapis (putih mata dan iris biru berlapis bening, pupil, dua titik kilau), serta kulit dan pakaian dengan sheen dan kekasaran per bagian.
+  - HUD dan menu: pil kaca biru gelap dengan blur, Nunito dan Inter, serta gerak pegas.
+  - Warna tetap dominan biru, dan suasana Mampang tetap gelap (pilihan pemilik).
+  - Belum diterapkan: proporsi kepala 1:2,5, kelopak mata terpisah, hoodie dan headphone, lantai zona `ExtrudeGeometry`, sudut ruangan melengkung, dan jendela melengkung.
 
 - **Nuansa gelap** (2026-11-30, FTL Mampang): ruangan redup dan suasana datang dari neon, lampu kristal, dan lampu ruangan berwarna. Cahaya umum (exposure 0,85, lingkungan 0,28, hemisfer 0,3, matahari 0,55) sengaja rendah; jangan dinaikkan supaya ruangan tidak terlihat terang.
 

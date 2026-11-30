@@ -77,7 +77,7 @@ const dunia = buatDunia(klub);
 {
   const pmrem = new THREE.PMREMGenerator(renderer);
   dunia.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  dunia.scene.environmentIntensity = 0.28;
+  dunia.scene.environmentIntensity = 0.34; // mode malam panduan Pebble Gym
   pmrem.dispose();
   if (HP) dunia.cahaya.shadow.mapSize.set(1024, 1024);
 }

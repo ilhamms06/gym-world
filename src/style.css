@@ -2,8 +2,8 @@
 :root{
   --tinta:#1B2352;--biru:#2D5BE3;--biruTua:#1F3FA8;--krem:#F7F3EA;--jingga:#FF9A2E;--kuning:#FFC83D;--putih:#fff;--pil:#202B63;
   --teks2:#5A6491;--galat:#C0243A;color-scheme:light;
-  --navy:#0E2A66;--bayang:rgba(8,20,60,.35);--hud:'Fredoka','Barlow Condensed',Arial,sans-serif;
-  --judul:'Barlow Condensed','Helvetica Neue',Arial,sans-serif;--isi:'Plus Jakarta Sans','Helvetica Neue',Arial,sans-serif;
+  --navy:#0E2A66;--bayang:rgba(8,20,60,.35);--hud:'Nunito','Barlow Condensed',Arial,sans-serif;
+  --judul:'Barlow Condensed','Helvetica Neue',Arial,sans-serif;--isi:'Inter','Plus Jakarta Sans','Helvetica Neue',Arial,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#BFE6FF;color:var(--tinta);font-family:var(--isi);-webkit-font-smoothing:antialiased;
@@ -309,6 +309,101 @@ body:not([data-online]) :is(.sosial,.emoteTray,.chatBar){display:none!important}
 .dialogKepala span{background:linear-gradient(180deg,#3a4a8c,#232f66);font:700 13px var(--hud)}
 .dialog small{border:0;border-radius:14px;background:radial-gradient(circle at 50% 28%,#fff7b0,#ffd02e 55%,#f09a00);box-shadow:0 0 0 3px var(--navy);font:700 14px var(--hud)}
 #dialogPotret{border:3px solid var(--navy);box-shadow:0 0 0 4px #e1e8f5,0 0 0 7px var(--navy)}
+
+/* ===== Gaya pil kaca (panduan Pebble Gym, 2026-11-30) =====
+   Semua wadah berbentuk pil atau membulat, latar kaca biru gelap tembus pandang dengan blur, garis tepi tipis terang, dan
+   sorotan halus di tepi atas. Tombol aktif bergradien biru langit ke nila. Blok ini menimpa warna dan bingkai gaya
+   kapsul sebelumnya; ukuran dan tata letak tetap dari aturan di atas (termasuk blok HP landscape di bawah). */
+:root{--kaca:rgba(14,26,58,.58);--kacaTerang:rgba(255,255,255,.1);--kacaGaris:rgba(255,255,255,.18);
+  --kacaBayang:0 10px 30px rgba(6,10,24,.32),inset 0 1px 0 rgba(255,255,255,.14);
+  --aktif:linear-gradient(135deg,rgba(56,189,248,.78),rgba(99,102,241,.72));--teksKaca:#eef4ff;--teksRedup:rgba(226,236,255,.68);
+  --pegas:cubic-bezier(.34,1.56,.64,1)}
+.kacaDasar,.bars,.stat,.onlinePil,.bulat,.prompt,.toast div,.panel,.chatBar,.emoteTray,.dialog,.info,.tautan,.wizIsi,.maskot p,.wizJudul{
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.bars{background:var(--kaca);border:1px solid var(--kacaGaris);border-left:0;box-shadow:var(--kacaBayang)}
+.bar{background:rgba(255,255,255,.1);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+.bar.xp i{background:linear-gradient(90deg,#38bdf8,#6366f1)}
+.bar.energi i{background:linear-gradient(90deg,#fb7185,#f97316)}
+.bar i::after{background:rgba(255,255,255,.35)}
+.lv{text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.cincin{background:linear-gradient(160deg,rgba(255,255,255,.55),rgba(56,189,248,.35));box-shadow:0 0 0 1px var(--kacaGaris),var(--kacaBayang)}
+#potret{border-color:rgba(255,255,255,.4)}
+.stat,.stat.l,.stat.o{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang);color:var(--teksKaca);text-shadow:none;font-weight:800}
+.stat.k,.stat.s{background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(14,26,58,.6))}
+.stat.l,.stat.o{background:linear-gradient(135deg,rgba(129,140,248,.24),rgba(14,26,58,.6))}
+.stat b{font-weight:900}
+#mini{background:linear-gradient(#0b2a3a,#0b2a3a) padding-box,linear-gradient(160deg,rgba(255,255,255,.5),rgba(56,189,248,.35)) border-box;box-shadow:var(--kacaBayang)}
+.onlinePil,.onlinePil.putus{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang);color:var(--teksKaca);text-shadow:none;font-weight:800}
+.onlinePil::before{box-shadow:0 0 10px #4ade80;background:#4ade80}
+.onlinePil.putus::before{background:#fbbf24;box-shadow:0 0 10px #fbbf24}
+.bulat,.bulat.kuning,.bulat.ungu{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang);transition:transform .22s var(--pegas),background .22s}
+.bulat:hover{background:rgba(255,255,255,.16);transform:translateY(-1.5px)}
+.bulat:active,.ikonTombol:active>.bulat{transform:scale(.94)}
+.bulat.kuning{background:linear-gradient(135deg,rgba(56,189,248,.5),rgba(14,26,58,.6))}
+.bulat.ungu{background:linear-gradient(135deg,rgba(99,102,241,.5),rgba(14,26,58,.6))}
+.ikonTombol>b{text-shadow:0 1px 4px rgba(0,0,0,.7);font-weight:800}
+.prompt,.prompt.mati{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang);color:var(--teksKaca);font-weight:800}
+.prompt.mati{color:var(--teksRedup)}
+.prompt kbd,.prompt.mati kbd{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.26);box-shadow:none;color:#fff}
+.progres span{-webkit-text-stroke:0;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.progres .bar{box-shadow:var(--kacaBayang)}.progres .bar i{background:linear-gradient(90deg,#38bdf8,#6366f1)}
+.toast div,.toast div.b,.toast div.r{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang);color:var(--teksKaca);text-shadow:none;font-weight:800}
+.toast div.b{border-color:rgba(74,222,128,.55)}.toast div.r{border-color:rgba(251,113,133,.6)}
+.komik{-webkit-text-stroke:5px #0b1530;text-shadow:0 4px 18px rgba(56,189,248,.45);color:#7dd3fc}
+.komik.lv{color:#c7d2fe}
+.joy{background:var(--kaca);box-shadow:0 0 0 1px var(--kacaGaris),var(--kacaBayang)}
+.kenop{background:var(--aktif);box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.aksi,.aksi.siap{background:var(--kaca);color:var(--teksRedup);box-shadow:0 0 0 1px var(--kacaGaris),var(--kacaBayang);font-weight:900}
+.aksi.siap{background:var(--aktif);color:#fff}
+.petunjuk{background:var(--kaca);box-shadow:0 0 0 1px var(--kacaGaris)}
+/* panel dan menu */
+.panel{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang);color:var(--teksKaca)}
+.panel>h2{background:none;box-shadow:none;border-bottom:1px solid var(--kacaGaris);text-shadow:none;font-weight:900;color:#fff}
+.panel>h2::after{opacity:.6}
+.catatan{color:var(--teksRedup)}
+.galat{color:#fda4af}
+.panel input,.chatBar input{background:rgba(255,255,255,.08);border:1px solid var(--kacaGaris);box-shadow:none;color:#fff}
+.panel input::placeholder,.chatBar input::placeholder{color:rgba(226,236,255,.45)}
+.tombol{background:var(--aktif);color:#fff;border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 18px rgba(56,189,248,.28),inset 0 1px 0 rgba(255,255,255,.25);font-weight:900;transition:transform .22s var(--pegas)}
+.tombol:hover{transform:translateY(-1.5px)}.tombol:active{transform:scale(.96)}
+.tombol.sekunder{background:var(--kacaTerang);color:var(--teksKaca);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.tautanKecil{color:#7dd3fc}
+.pemisah{color:var(--teksRedup)}.pemisah::before,.pemisah::after{background:var(--kacaGaris)}
+.chatBar,.emoteTray{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang)}
+.chatBar button{background:var(--aktif);color:#fff;box-shadow:none}
+.emoteTray button{background:var(--kacaTerang);box-shadow:0 0 0 1px var(--kacaGaris)}
+.barisPemain{background:var(--kacaTerang);box-shadow:0 0 0 1px var(--kacaGaris)}
+.barisPemain b{color:#fff}.barisPemain b small{color:var(--teksRedup)}
+.barisPemain button,.alasanLapor button{background:var(--kacaTerang);color:var(--teksKaca);box-shadow:0 0 0 1px var(--kacaGaris)}
+.barisPemain button.bahaya{background:linear-gradient(135deg,rgba(251,113,133,.7),rgba(225,29,72,.6));color:#fff}
+.simpanProgres{background:linear-gradient(135deg,rgba(56,189,248,.18),rgba(99,102,241,.18));box-shadow:0 0 0 1px var(--kacaGaris)}
+.simpanProgres b{color:#fff}
+.dialog{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang);color:var(--teksKaca)}
+.dialogKepala span,.dialog small{background:var(--aktif);color:#fff;box-shadow:none}
+#dialogPotret{border-color:rgba(255,255,255,.4);box-shadow:var(--kacaBayang)}
+.info{background:var(--kaca);border:1px solid var(--kacaGaris);box-shadow:var(--kacaBayang);color:var(--teksKaca)}
+.info span{background:var(--aktif);color:#fff}
+.tautan{background:var(--kaca);box-shadow:0 0 0 1px var(--kacaGaris)}
+.kartu{background:var(--kacaTerang);box-shadow:0 0 0 1px var(--kacaGaris);color:var(--teksKaca)}
+.kartu p{color:var(--teksRedup)}.kartu .meta{color:#7dd3fc}
+.kartu.on{box-shadow:0 0 0 2px #38bdf8,0 6px 22px rgba(56,189,248,.3)}
+.chip{background:var(--aktif)}
+.wizJudul{background:var(--kaca);box-shadow:0 0 0 1px var(--kacaGaris),var(--kacaBayang)}
+.wizIsi{background:var(--kaca);box-shadow:0 0 0 1px var(--kacaGaris),var(--kacaBayang)}
+.baris label{color:var(--teksRedup)}
+.tab{background:var(--kacaTerang);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 0 1px var(--kacaGaris);color:var(--teksKaca)}
+.tab .ikon{color:var(--teksKaca)}
+.tab.on{background:var(--aktif);color:#fff}
+.sel{background:var(--kacaTerang);box-shadow:0 0 0 1px var(--kacaGaris)}
+.sel.on{background:linear-gradient(135deg,rgba(56,189,248,.3),rgba(99,102,241,.3));box-shadow:0 0 0 2px #38bdf8}
+.pil2,.pilBentuk{background:var(--kacaTerang);color:var(--teksKaca);box-shadow:0 0 0 1px var(--kacaGaris)}
+.pil2.on,.pilBentuk.on{background:var(--aktif);color:#fff}
+.langkah b{background:var(--kaca);color:var(--teksKaca);box-shadow:0 0 0 1px var(--kacaGaris)}
+.langkah b.on{background:var(--aktif);color:#fff}
+.langkah i{background:var(--kacaGaris);border:0}.langkah i.on{background:#38bdf8}
+.putar{background:var(--kaca);box-shadow:0 0 0 1px var(--kacaGaris),var(--kacaBayang)}
+.maskot p{background:var(--kaca);color:var(--teksKaca);box-shadow:0 0 0 1px var(--kacaGaris),var(--kacaBayang)}
+.modal{background:rgba(6,10,24,.45)}
 
 /* ===== HP landscape: prioritas utama di HP =====
    Layar pendek (tinggi sekitar 360 sampai 430 px): HUD dipadatkan ke tepi atas, kontrol jempol ke tepi bawah, menu di samping.
