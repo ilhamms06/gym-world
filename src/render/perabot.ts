@@ -2,127 +2,153 @@
 import * as THREE from 'three';
 import { PALET } from '../data/palet';
 import type { DefPerabot } from '../sim/denah';
-import { bahan, bahanBoucle, balok, bola, cincin, geoKerikil, geoLempeng as geoLempengLokal, kapsul, kotak, PEBBLE, silinder, teksturPlester } from './bahan';
+import { bahan, bahanBoucle, balok, bola, cincin, geoKerikil, geoLempeng, kapsul, PEBBLE, silinder, teksturPlester } from './bahan';
 
-const gelap = () => bahan(PALET.arang);
-const kayu = () => bahan(0xb77a42);
-const kayuTua = () => bahan(0xc27428);
+
+/*
+ * Perabot FTL Mampang dalam bahasa bentuk Pebble Studio: balok membulat, kaki kapsul, kain bouclé, lempeng pil.
+ * Warna identitas Mampang (biru FTL, booth merah-krem, kayu hangat) tetap; ukuran tabrakan di data/perabot.ts tidak berubah.
+ */
+const ekGelap = () => bahan(0xb98a5a, 0.45, 0.04);
 
 function tanaman(g: THREE.Group): void {
-  silinder(g, 0.3, 0.55, bahan(0xf1f0f6), 0, 0.27, 0, 0, 0, 14);
-  silinder(g, 0.27, 0.04, bahan(0x5a4538), 0, 0.55, 0, 0, 0, 14);
-  const hijau = [PALET.hijau, 0x2fa85e, 0x58d07f];
-  const daun = new THREE.SphereGeometry(1, 8, 6);
-  // Daun lebar dan lonjong yang mengipas keluar dari pot, seperti tanaman di gambar acuan.
-  for (let i = 0; i < 8; i++) {
-    const pivot = new THREE.Group();
-    pivot.position.y = 0.55; pivot.rotation.y = (i * Math.PI) / 4 + 0.25 * (i % 3); pivot.rotation.x = 0.55 + 0.2 * (i % 3);
-    const d = new THREE.Mesh(daun, bahan(hijau[i % 3] as number));
-    d.scale.set(0.2, 0.55 + 0.08 * (i % 2), 0.05); d.position.y = 0.52; d.castShadow = true;
-    pivot.add(d); g.add(pivot);
-  }
+  potKeramik(g, { jenis: 'potKeramik', x: 0, z: 0, rot: 0, lantai: 0, w: 0.95, warna: 0xe9e4dc });
 }
 
 function dispenser(g: THREE.Group): void {
-  kotak(g, 0.42, 0.98, 0.4, bahan(0xf3f6ff), 0, 0, 0);
-  kotak(g, 0.3, 0.2, 0.05, bahan(PALET.biruMuda), 0, 0.62, 0.21);
-  silinder(g, 0.17, 0.4, bahan(0x9dd8ff), 0, 1.18, 0, 0, 0, 14);
-  silinder(g, 0.08, 0.06, bahan(PALET.biru), 0, 1.41, 0, 0, 0, 10);
+  balok(g, 0.42, 0.98, 0.4, 0.1, bahan(0xf3f6ff, 0.3, 0.05), 0, 0.49, 0);
+  balok(g, 0.3, 0.2, 0.05, 0.03, bahan(PALET.biruMuda), 0, 0.72, 0.2);
+  const galon = new THREE.MeshPhysicalMaterial({ color: 0x9dd8ff, roughness: 0.08, transparent: true, opacity: 0.7, clearcoat: 1 });
+  kapsul(g, 0.17, 0.2, galon, 0, 1.2, 0);
+  silinder(g, 0.08, 0.06, bahan(PALET.biru), 0, 1.0, 0, 0, 0, 12);
 }
 
+/** Bangku lobi bouclé berkaki kayu, sandaran membulat. */
 function bangkuLobi(g: THREE.Group): void {
-  kotak(g, 2.4, 0.15, 0.7, kayuTua(), 0, 0.5, 0); kotak(g, 2.4, 0.5, 0.1, kayuTua(), 0, 0.65, -0.3);
-  for (const sx of [-1.0, 1.0]) kotak(g, 0.1, 0.5, 0.5, gelap(), sx, 0, 0);
+  const kain = bahanBoucle(0xa8a3b6);
+  balok(g, 2.36, 0.22, 0.66, 0.1, kain, 0, 0.5, 0, 5);
+  balok(g, 2.36, 0.48, 0.16, 0.08, kain, 0, 0.82, -0.27, 5);
+  for (const sx of [-1.0, 1.0]) for (const sz of [-0.22, 0.22]) kapsul(g, 0.045, 0.3, ekGelap(), sx, 0.2, sz);
 }
 
+/** Meja front office: badan putih membulat, deret bilah kayu di depan, daun meja pil biru, dua layar kios, kursi bouclé di belakang. */
 function mejaFo(g: THREE.Group): void {
-  kotak(g, 6.4, 1.1, 1.0, bahan(PALET.putih), 0, 0, 0);
-  kotak(g, 6.6, 0.1, 1.2, bahan(PALET.biru), 0, 1.1, 0);
-  kotak(g, 6.0, 0.5, 0.08, bahan(PALET.biruMuda), 0, 0.3, 0.54);
+  balok(g, 6.4, 1.04, 0.96, 0.32, bahan(PALET.putih, 0.35, 0.02), 0, 0.52, 0, 5);
+  for (let i = 0; i < 40; i++) kapsul(g, 0.03, 0.82, ekGelap(), -3.0 + i * (6.0 / 39), 0.52, 0.49);
+  const daun = new THREE.Mesh(geoLempeng(6.6, 1.2, 0.08, 0.5, 0.03), bahan(PALET.biru, 0.3, 0.05));
+  daun.rotation.x = Math.PI / 2; daun.position.y = 1.1; daun.castShadow = true; g.add(daun);
+  const kursi = bahanBoucle(0x3a4278);
   for (const x of [-1.5, 1.5]) {
-    kotak(g, 0.55, 0.35, 0.06, gelap(), x, 1.25, -0.1); kotak(g, 0.14, 0.2, 0.14, gelap(), x, 1.2, -0.05);
-    kotak(g, 0.55, 0.1, 0.5, bahan(0x3a4278), x, 0.45, -2.4); kotak(g, 0.55, 0.5, 0.1, bahan(0x3a4278), x, 0.55, -2.65);
+    kapsul(g, 0.035, 0.12, PEBBLE.trim(), x, 1.22, -0.1);
+    balok(g, 0.56, 0.36, 0.05, 0.04, new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.2 }), x, 1.42, -0.06).rotation.x = -0.2;
+    balok(g, 0.56, 0.12, 0.52, 0.06, kursi, x, 0.5, -2.4, 4);
+    balok(g, 0.56, 0.5, 0.12, 0.06, kursi, x, 0.8, -2.66, 4);
+    kapsul(g, 0.035, 0.3, PEBBLE.trim(), x, 0.22, -2.4);
   }
 }
 
+/** Sofa bouclé (warna dari denah). */
 function sofa(g: THREE.Group, p: DefPerabot): void {
-  const m = bahan(p.warna ?? 0x3a9be8);
-  kotak(g, 2.6, 0.45, 1.0, m, 0, 0, 0); kotak(g, 2.6, 0.55, 0.25, m, 0, 0.45, -0.4);
-  for (const sx of [-1.3, 1.3]) kotak(g, 0.2, 0.7, 1.0, m, sx, 0, 0);
+  const kain = bahanBoucle(p.warna ?? 0x8e8a9e);
+  for (const [lx, lz] of [[-1.1, -0.35], [1.1, -0.35], [-1.1, 0.35], [1.1, 0.35]] as const) kapsul(g, 0.055, 0.12, ekGelap(), lx, 0.09, lz);
+  balok(g, 2.55, 0.36, 1.0, 0.16, kain, 0, 0.32, 0, 5);
+  for (const sx of [-0.74, 0, 0.74]) balok(g, 0.72, 0.18, 0.84, 0.09, kain, sx, 0.52, 0.05, 5);
+  balok(g, 2.52, 0.56, 0.32, 0.16, kain, 0, 0.74, -0.34, 5);
+  for (const ax of [-1.16, 1.16]) balok(g, 0.3, 0.44, 0.96, 0.15, kain, ax, 0.56, 0, 5);
 }
 
+/** Meja kopi kerikil kayu (dipipihkan ke ukuran 1,3 x 0,8). */
 function mejaKopi(g: THREE.Group): void {
-  kotak(g, 1.3, 0.1, 0.8, kayu(), 0, 0.45, 0);
-  for (const [dx, dz] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]] as const) kotak(g, 0.08, 0.45, 0.08, gelap(), dx, 0, dz);
+  const s = new THREE.Group(); s.scale.set(0.8, 1, 0.6); g.add(s);
+  mejaKerikil(s);
 }
 
+/** Bar jus: konter kayu membulat, daun pil biru, bangku kapsul berjok bulat, botol warna-warni. */
 function barJus(g: THREE.Group): void {
-  kotak(g, 1.3, 1.1, 5.0, kayu(), 0, 0, 0); kotak(g, 1.5, 0.1, 5.2, bahan(PALET.biru), 0, 1.1, 0);
-  for (const z of [-1.9, 0, 1.9]) silinder(g, 0.25, 0.6, bahan(PALET.jingga), -1.5, 0.3, z, 0, 0, 12);
-  kotak(g, 0.1, 0.1, 5.0, gelap(), 1.2, 1.7, 0);
-  for (const [i, c] of [0xffc83d, 0xff6a3d, 0x3dd68c, 0xa06bff, 0x3fa2ff].entries()) silinder(g, 0.11, 0.4, bahan(c), 1.15, 1.95, -1.9 + i * 0.9, 0, 0, 8);
+  balok(g, 1.3, 1.1, 5.0, 0.3, bahan(0xb77a42, 0.45, 0.04), 0, 0.55, 0, 5);
+  const daun = new THREE.Mesh(geoLempeng(1.5, 5.2, 0.08, 0.6, 0.03), bahan(PALET.biru, 0.3, 0.05));
+  daun.rotation.x = Math.PI / 2; daun.position.y = 1.12; daun.castShadow = true; g.add(daun);
+  for (const z of [-1.9, 0, 1.9]) {
+    kapsul(g, 0.04, 0.5, PEBBLE.trim(), -1.5, 0.32, z);
+    bola(g, 0.24, bahanBoucle(0xf59e0b), -1.5, 0.66, z, 1, 0.38, 1, 18);
+    cincin(g, 0.18, 0.025, PEBBLE.trim(), -1.5, 0.04, z);
+  }
+  kapsul(g, 0.04, 5.0, PEBBLE.trim(), 1.2, 1.72, 0, Math.PI / 2);
+  for (const [i, c] of [0xffc83d, 0xff6a3d, 0x3dd68c, 0xa06bff, 0x3fa2ff].entries()) kapsul(g, 0.1, 0.2, bahan(c, 0.25, 0), 1.15, 1.95, -1.9 + i * 0.9);
 }
 
 function tv(g: THREE.Group, p: DefPerabot): void {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(p.w ?? 2.6, p.h ?? 1.4, 0.1), new THREE.MeshBasicMaterial({ color: 0x2a4a7a }));
-  m.position.y = p.y ?? 1.8; g.add(m);
+  const w = p.w ?? 2.6, h = p.h ?? 1.4;
+  balok(g, w + 0.12, h + 0.12, 0.1, 0.06, PEBBLE.trim(), 0, p.y ?? 1.8, -0.02);
+  const layar = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x2a4a7a }));
+  layar.position.set(0, p.y ?? 1.8, 0.04); layar.userData.tanpaGaris = true; g.add(layar);
 }
 
+/** Loker membulat berwarna dengan kisi ventilasi dan gagang kapsul. */
 function lokerBaris(g: THREE.Group, p: DefPerabot): void {
   const warna = [PALET.biru, PALET.jingga, PALET.biruMuda, PALET.putih], n = p.n ?? 1, sumbuX = p.sumbu === 'x';
   for (let i = 0; i < n; i++) {
-    const m = bahan(warna[(i + (sumbuX ? 1 : 0)) % 4] as number);
-    if (sumbuX) kotak(g, 0.9, 2.0, 0.7, m, i, 0, 0); else kotak(g, 0.7, 2.0, 0.9, m, 0, 0, i);
+    const m = bahan(warna[(i + (sumbuX ? 1 : 0)) % 4] as number, 0.45, 0.1);
+    const [x, z] = sumbuX ? [i, 0] : [0, i];
+    balok(g, sumbuX ? 0.86 : 0.7, 2.0, sumbuX ? 0.7 : 0.86, 0.1, m, x, 1.0, z, 4);
+    // gagang di sisi depan (menghadap ruangan): +Z untuk deret sepanjang X, +X untuk deret sepanjang Z
+    if (sumbuX) kapsul(g, 0.022, 0.18, PEBBLE.krom(), x + 0.25, 1.05, z + 0.37);
+    else kapsul(g, 0.022, 0.18, PEBBLE.krom(), x + 0.37, 1.05, z + 0.25);
   }
 }
 
 function bangkuLoker(g: THREE.Group): void {
-  kotak(g, 0.7, 0.14, 4.0, kayuTua(), 0, 0.45, 0);
-  for (const dz of [-2, 2]) kotak(g, 0.5, 0.45, 0.1, gelap(), 0, 0, dz);
+  balok(g, 0.66, 0.14, 3.96, 0.07, ekGelap(), 0, 0.52, 0, 4);
+  for (const dz of [-1.8, 1.8]) for (const dx of [-0.22, 0.22]) kapsul(g, 0.04, 0.32, PEBBLE.trim(), dx, 0.22, dz);
 }
 
+/** Bilik kamar mandi: sekat pil putih dan kloset membulat. */
 function bilik(g: THREE.Group): void {
-  kotak(g, 2.0, 1.8, 0.1, bahan(0xe8f2f0), 0.45, 0, 0);
-  kotak(g, 0.5, 0.4, 0.6, bahan(0xffffff), -0.95, 0, -0.5);
+  balok(g, 2.0, 1.8, 0.1, 0.05, bahan(0xe8f2f0, 0.4, 0), 0.45, 0.9, 0, 3);
+  kapsul(g, 0.06, 1.7, PEBBLE.trim(), 1.45, 0.9, 0);
+  balok(g, 0.46, 0.4, 0.58, 0.18, bahan(0xffffff, 0.2, 0), -0.95, 0.2, -0.5, 4);
 }
 
+/** Wastafel: lemari membulat, mangkuk bulat, cermin pil di dinding. */
 function wastafel(g: THREE.Group): void {
-  kotak(g, 1.4, 0.9, 0.6, bahan(0xf5f1e8), 0, 0, 0);
-  silinder(g, 0.22, 0.06, bahan(0x9fdcff), 0, 0.93, 0, 0, 0, 14);
-  kotak(g, 1.2, 1.0, 0.05, new THREE.MeshBasicMaterial({ color: 0xbfe6ff }), 0, 1.2, 0.4);
+  balok(g, 1.4, 0.88, 0.6, 0.14, bahan(0xf5f1e8, 0.45, 0), 0, 0.44, 0, 4);
+  bola(g, 0.22, bahan(0xffffff, 0.15, 0), 0, 0.92, 0, 1, 0.35, 0.8, 18);
+  kapsul(g, 0.018, 0.12, PEBBLE.krom(), 0, 1.02, -0.22, Math.PI / 2.4);
+  const cermin = new THREE.Mesh(geoLempeng(1.2, 1.0, 0.03, 0.45, 0.01), bahan(0xdfeaf5, 0.05, 0.96));
+  cermin.position.set(0, 1.7, -0.36); g.add(cermin);
 }
 
+/** Cermin dinding gym bergaya pil, bingkai gelap; logam penuh dan sangat licin, jadi memantulkan ruangan. */
 function cermin(g: THREE.Group, p: DefPerabot): void {
-  // Cermin gelap seperti dinding gym FTL Mampang: logam penuh dan sangat licin, jadi memantulkan ruangan dari lingkungan.
-  const m = new THREE.Mesh(new THREE.BoxGeometry(p.w ?? 2, p.h ?? 2, 0.08), bahan(0x8f97a8, 0.04, 1));
-  m.position.y = p.y ?? 1.5; g.add(m);
+  const w = p.w ?? 2, h = p.h ?? 2, y = p.y ?? 1.5;
+  const bingkai = new THREE.Mesh(geoLempeng(w + 0.2, h + 0.2, 0.06, Math.min(0.9, (h + 0.2) / 2), 0.02), PEBBLE.trim());
+  bingkai.position.set(0, y, -0.02); g.add(bingkai);
+  const kaca = new THREE.Mesh(geoLempeng(w, h, 0.04, Math.min(0.8, h / 2), 0.01), bahan(0x8f97a8, 0.04, 1));
+  kaca.position.set(0, y, 0.03); g.add(kaca);
 }
 
-/** Booth lounge (foto lobi FTL Mampang): dua bangku merah berpunggung krem tinggi saling berhadapan, meja putih di tengah. */
+/** Booth lounge (foto lobi FTL Mampang): jok merah bouclé, sandaran krem tinggi membulat, meja kerikil putih di tengah. */
 function booth(g: THREE.Group): void {
-  const merah = bahan(0x8a1c2b, 0.45, 0), krem = bahan(0xcfc6bd, 0.6, 0), putihMeja = bahan(0xf4f4f6, 0.25, 0);
-  kotak(g, 0.75, 0.04, 0.9, putihMeja, 0, 0.74, 0);
-  silinder(g, 0.05, 0.72, bahan(PALET.arang), 0, 0.36, 0, 0, 0, 10);
-  silinder(g, 0.25, 0.03, bahan(PALET.arang), 0, 0.015, 0, 0, 0, 16);
+  const merah = bahanBoucle(0xa0283a), krem = bahanBoucle(0xd8cfc4), putihMeja = bahan(0xf4f4f6, 0.25, 0);
+  const meja = new THREE.Mesh(geoKerikil(0.04, 0.02), putihMeja);
+  meja.rotation.x = Math.PI / 2; meja.scale.set(0.5, 0.62, 1); meja.position.y = 0.76; meja.castShadow = true; g.add(meja);
+  kapsul(g, 0.05, 0.64, PEBBLE.trim(), 0, 0.38, 0);
+  cincin(g, 0.22, 0.03, PEBBLE.trim(), 0, 0.03, 0);
   for (const s of [-1, 1]) {
-    kotak(g, 1.35, 0.45, 0.55, merah, 0, 0, s * 0.82);
-    kotak(g, 1.45, 1.25, 0.16, krem, 0, 0, s * 1.13);
-    kotak(g, 1.2, 0.6, 0.1, merah, 0, 0.5, s * 1.03);
+    balok(g, 1.35, 0.45, 0.55, 0.14, merah, 0, 0.225, s * 0.82, 5);
+    balok(g, 1.45, 1.25, 0.18, 0.09, krem, 0, 0.625, s * 1.13, 5);
+    balok(g, 1.2, 0.6, 0.12, 0.06, merah, 0, 0.8, s * 1.03, 5);
   }
 }
 
-/** Bonsai dalam bak berkerikil putih, dengan lampu sorot kecil hangat di kakinya. */
+/** Bonsai dalam bak membulat berkerikil putih. */
 function bonsai(g: THREE.Group): void {
-  kotak(g, 0.9, 0.22, 0.9, bahan(0x3a3c42, 0.7, 0), 0, 0, 0);
-  kotak(g, 0.82, 0.03, 0.82, bahan(0xeeeae2, 0.95, 0), 0, 0.22, 0);
+  balok(g, 0.9, 0.24, 0.9, 0.1, bahan(0x3a3c42, 0.7, 0), 0, 0.12, 0, 4);
+  balok(g, 0.8, 0.03, 0.8, 0.012, bahan(0xeeeae2, 0.95, 0), 0, 0.245, 0, 2);
   const batang = bahan(0x5b3a24, 0.8, 0), daun = bahan(0x3f7d3a, 0.85, 0);
-  const b1 = silinder(g, 0.05, 0.6, batang, 0, 0.5, 0, 0, 0.25, 8);
-  b1.position.x = 0.07;
-  silinder(g, 0.035, 0.45, batang, -0.12, 0.85, 0, 0, -0.6, 8);
-  for (const [x, y, z, r] of [[0.15, 0.95, 0, 0.3], [-0.28, 1.05, 0.05, 0.26], [0.02, 1.2, -0.06, 0.24], [0.3, 1.12, 0.12, 0.18]] as const) {
-    const d = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), daun);
-    d.scale.y = 0.55; d.position.set(x, y, z); d.castShadow = true; g.add(d);
-  }
+  kapsul(g, 0.05, 0.5, batang, 0.07, 0.5, 0, 0, 0.25);
+  kapsul(g, 0.035, 0.38, batang, -0.12, 0.85, 0, 0, -0.6);
+  for (const [x, y, z, r] of [[0.15, 0.95, 0, 0.3], [-0.28, 1.05, 0.05, 0.26], [0.02, 1.2, -0.06, 0.24], [0.3, 1.12, 0.12, 0.18]] as const) bola(g, r, daun, x, y, z, 1, 0.55, 1, 12);
 }
 
 /** Lampu kristal gantung (lubang tangga FTL Mampang): tirai untaian kristal sian yang menyala, menggantung dari plafon. */
@@ -148,13 +174,13 @@ function kristal(g: THREE.Group, p: DefPerabot): void {
 
 /** Meja resepsionis melengkung: inti gelap, bilah kayu ek berderet, daun meja putih, kios layar biru. */
 function resepsionis(g: THREE.Group): void {
-  const inti = new THREE.Mesh(geoLempengLokal(3.2, 1.05, 0.98, 0.52, 0.05), bahan(0x3b3129, 0.7, 0));
+  const inti = new THREE.Mesh(geoLempeng(3.2, 1.05, 0.98, 0.52, 0.05), bahan(0x3b3129, 0.7, 0));
   inti.rotation.x = Math.PI / 2; inti.position.y = 0.5; inti.castShadow = inti.receiveShadow = true; g.add(inti);
   for (let i = 0; i <= 26; i++) {
     const a = Math.PI * (0.1 + (i / 26) * 0.8);
     kapsul(g, 0.036, 0.92, PEBBLE.ek(), Math.cos(a) * 1.56, 0.5, Math.sin(a) * 0.54);
   }
-  const daun = new THREE.Mesh(geoLempengLokal(3.38, 1.2, 0.09, 0.58, 0.04), bahan(0xf8f5f0, 0.25, 0));
+  const daun = new THREE.Mesh(geoLempeng(3.38, 1.2, 0.09, 0.58, 0.04), bahan(0xf8f5f0, 0.25, 0));
   daun.rotation.x = Math.PI / 2; daun.position.y = 1.04; daun.castShadow = true; g.add(daun);
   kapsul(g, 0.04, 0.16, PEBBLE.trim(), -0.5, 1.18, 0);
   const layar = balok(g, 0.46, 0.3, 0.04, 0.03, new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.2 }), -0.5, 1.35, 0.04);
@@ -174,7 +200,7 @@ export function sofaBoucle(g: THREE.Group): void {
 }
 
 /** Meja kopi kerikil dari kayu ek dengan tiga kaki dan cangkir merah muda. */
-function mejaKerikil(g: THREE.Group): void {
+function mejaKerikil(g: THREE.Object3D): void {
   const ek = PEBBLE.ekLounge();
   const atas = new THREE.Mesh(geoKerikil(0.06, 0.03), ek);
   atas.rotation.x = Math.PI / 2; atas.position.y = 0.44; atas.castShadow = atas.receiveShadow = true; g.add(atas);
@@ -193,7 +219,7 @@ function pouf(g: THREE.Group, p: DefPerabot): void {
 }
 
 /** Pot keramik bulat dengan tanaman rimbun. `warna` = warna pot, `w` = skala. */
-function potKeramik(g: THREE.Group, p: DefPerabot): void {
+function potKeramik(g: THREE.Object3D, p: DefPerabot): void {
   const s = new THREE.Group(); s.scale.setScalar(p.w ?? 1); g.add(s);
   const pot = bahan(p.warna ?? 0xf4ede4, 0.28, 0.04);
   bola(s, 0.34, pot, 0, 0.28, 0, 1, 0.92, 1, 24);
@@ -221,7 +247,7 @@ function bangkuLatihan(g: THREE.Group): void {
 
 /** Matras yoga: lempeng pil tipis di lantai. `warna` = warna matras. */
 export function matrasYoga(g: THREE.Group, p: DefPerabot): void {
-  const m = new THREE.Mesh(geoLempengLokal(0.82, 1.94, 0.022, 0.22, 0.01), bahan(p.warna ?? 0x7dd3fc, 0.86, 0.02));
+  const m = new THREE.Mesh(geoLempeng(0.82, 1.94, 0.022, 0.22, 0.01), bahan(p.warna ?? 0x7dd3fc, 0.86, 0.02));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.036; m.receiveShadow = true; g.add(m);
 }
 
