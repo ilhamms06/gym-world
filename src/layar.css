@@ -1,0 +1,195 @@
+/* Layar awal gaya "Studio 3D" (mockup pemilik gym_world_studio_3d_character_creator.html): panel navy solid tanpa blur,
+   tombol miring, aksen kobalt dan amber, judul Barlow Condensed miring. Berlaku untuk layar masuk, buat karakter, dan
+   pilih club; panel di dalam permainan tetap kaca (hud.css). Ukuran dari kelas Tailwind mockup. */
+:root{--ccAtas:#182235;--ccBawah:#111927;--ccTile:#1E293B;--ccGaris:#334155;--ccKobalt:#2563EB;--ccKobaltMuda:#3B82F6;--ccAmber:#F59E0B;--ccAmberMuda:#FBBF24}
+.ccPanel,body:not([data-mode=main]) .panel{background:linear-gradient(180deg,var(--ccAtas) 0%,var(--ccBawah) 100%);border:1px solid var(--ccGaris);
+  box-shadow:0 22px 48px rgba(3,7,18,.65),inset 0 1px 0 rgba(255,255,255,.07);border-radius:14px;backdrop-filter:none;-webkit-backdrop-filter:none;color:#F8FAFC}
+.ccLabel{font:italic 700 12px 'Barlow Condensed',sans-serif;letter-spacing:.1em;color:#cbd5e1;text-transform:uppercase}
+.ccLabel.redup{color:#94a3b8}
+.cc svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* logo metalik kiri atas */
+.ccLogo,body:not([data-mode=main]) .logo{position:absolute;left:calc(28px + env(safe-area-inset-left));top:calc(24px + env(safe-area-inset-top));pointer-events:none;text-align:left;transform:none;
+  -webkit-text-stroke:0;text-shadow:none;font:inherit}
+.ccLogo h1,body:not([data-mode=main]) .logo b{display:block;margin:0;font:italic 800 56px/0.88 'Barlow Condensed',sans-serif;letter-spacing:.025em;
+  background:linear-gradient(180deg,#FFFFFF 0%,#E2E8F0 52%,#94A3B8 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
+  filter:drop-shadow(0 3px 0 #0B1120) drop-shadow(0 8px 18px rgba(0,0,0,.6))}
+.ccLogo span,body:not([data-mode=main]) .logo span{display:block;margin:4px 2px 0 0;text-align:right;font:italic 700 14px 'Barlow Condensed',sans-serif;letter-spacing:.22em;color:#e2e8f0;
+  -webkit-text-fill-color:#e2e8f0;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85))}
+
+/* kanan atas: suara, judul langkah, titik langkah */
+.ccLangkah{position:absolute;top:calc(24px + env(safe-area-inset-top));right:calc(28px + env(safe-area-inset-right));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.ccBarisJudul{display:flex;align-items:center;gap:12px}
+.ccBarisJudul h2{margin:0;font:italic 700 20px 'Barlow Condensed',sans-serif;letter-spacing:.05em;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.85))}
+.ccSuara{width:28px;height:28px;border-radius:6px;background:#131C2B;border:1px solid var(--ccGaris);display:grid;place-items:center;color:#cbd5e1;cursor:pointer;padding:0}
+.ccSuara:hover{border-color:#94a3b8;color:#fff}.ccSuara svg.mati{color:#64748b}
+.ccTitik{display:flex;align-items:center;gap:8px}
+.ccTitik i{width:6px;height:6px;border-radius:50%;background:rgba(148,163,184,.5)}.ccTitik i.on{background:rgba(203,213,225,.8)}
+.ccTitik button{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:800 12px 'Plus Jakarta Sans',sans-serif;cursor:pointer;padding:0;
+  background:#1E293B;border:1px solid #475569;color:#94a3b8;transition:all .15s}
+.ccTitik button:hover{color:#fff}
+.ccTitik button.aktif{background:var(--ccKobalt);color:#fff;border:0;box-shadow:0 0 0 2px rgba(96,165,250,.7),0 4px 6px rgba(0,0,0,.3)}
+.ccTitik button.lewat{background:#1E3A8A;border-color:var(--ccKobaltMuda);color:#bae6fd}
+
+/* panel kanan */
+.ccAside{position:absolute;top:calc(106px + env(safe-area-inset-top));right:calc(28px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:428px;
+  display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.ccIsi{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;pointer-events:auto;scrollbar-width:thin}
+.ccNavi{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-top:12px;pointer-events:auto}
+
+/* tombol miring */
+.ccMiring{transform:skewX(-8deg);border-radius:7px;cursor:pointer;font:800 14px 'Plus Jakarta Sans',sans-serif;letter-spacing:.05em;
+  transition:transform .14s ease,background-color .14s ease,border-color .14s ease,box-shadow .14s ease,filter .14s ease}
+.ccMiring>span{display:inline-flex;align-items:center;justify-content:center;gap:8px;transform:skewX(8deg)}
+.ccMiring em{font-style:normal}
+.ccUtama{padding:10px 28px;font-size:16px;color:#fff;background:linear-gradient(180deg,#3B82F6 0%,#1D4ED8 100%);border:1px solid #93C5FD;box-shadow:0 4px 0 #1E3A8A,0 12px 24px rgba(29,78,216,.45)}
+.ccUtama em{color:var(--ccAmberMuda);font-size:18px;line-height:1}
+.ccUtama:hover{filter:brightness(1.08);transform:skewX(-8deg) translateY(-1px)}
+.ccUtama:active{transform:skewX(-8deg) translateY(2px);box-shadow:0 1px 0 #1E3A8A,0 4px 12px rgba(29,78,216,.35)}
+.ccUtama:disabled{filter:grayscale(.5) brightness(.8);cursor:default}
+.ccSekunder{padding:10px 20px;font-size:13px;color:#cbd5e1;background:#1E293B;border:1px solid #475569;box-shadow:0 4px 0 #0F172A}
+.ccSekunder em{color:#94a3b8}
+.ccSekunder:hover{background:#263449;color:#fff;border-color:#64748B}
+.ccSekunder:active{transform:skewX(-8deg) translateY(2px);box-shadow:0 1px 0 #0F172A}
+.ccMiring[hidden]{display:none}
+
+/* gender */
+.ccGender{padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ccGenderPilih{display:flex;align-items:center;gap:10px;flex:1;max-width:264px}
+.ccGenderPilih .ccMiring{flex:1;padding:6px 12px;font-size:12px}
+.ccGenderPilih i{display:inline-flex}
+.ccGenderAktif{background:linear-gradient(180deg,#3B82F6 0%,#2563EB 100%);border:1px solid #93C5FD;color:#fff;box-shadow:0 4px 14px rgba(37,99,235,.42),inset 0 1px 0 rgba(255,255,255,.3)}
+.ccGenderPasif{background:#1E293B;border:1px solid var(--ccGaris);color:#94a3b8}
+.ccGenderPasif:hover{background:#263449;color:#e2e8f0;border-color:#475569}
+
+/* katalog: tab, kisi 4x2, warna */
+.ccKatalog{overflow:hidden;display:flex;flex-direction:column}
+.ccTabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--ccGaris);background:#101827}
+.ccTab{padding:12px 4px;display:flex;align-items:center;justify-content:center;gap:6px;font:700 12px 'Plus Jakarta Sans',sans-serif;letter-spacing:.05em;
+  border:0;border-bottom:3px solid transparent;background:none;color:#94a3b8;cursor:pointer;transition:all .15s}
+.ccTab:hover{color:#e2e8f0}
+.ccTab.on{font-weight:800;border-bottom-color:var(--ccAmber);color:#fff;background:var(--ccAtas)}
+.ccTab.on svg{color:var(--ccAmber)}
+.ccKatalogIsi{padding:16px}
+.ccKisi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-height:236px;overflow-y:auto;scrollbar-width:thin;padding:2px}
+.ccTile{position:relative;background:linear-gradient(180deg,#223047 0%,#182334 100%);border:1px solid var(--ccGaris);border-radius:10px;box-shadow:inset 0 2px 6px rgba(0,0,0,.25);
+  transition:border-color .14s ease,transform .14s ease,background .14s ease;cursor:pointer;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#f8fafc;font-family:'Plus Jakarta Sans',sans-serif}
+.ccTile:hover{background:linear-gradient(180deg,#2A3B56 0%,#1F2D42 100%);border-color:#64748B;transform:translateY(-1px)}
+.ccTile.on{background:linear-gradient(180deg,#263752 0%,#1A273B 100%);border:2px solid var(--ccAmber);box-shadow:0 0 0 1px rgba(245,158,11,.28),inset 0 1px 0 rgba(255,255,255,.12)}
+.ccTile canvas{width:54px;height:54px;pointer-events:none}
+.ccTile>span{font-size:9px;font-weight:700;color:#cbd5e1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.ccCentang{position:absolute;bottom:6px;right:6px;width:16px;height:16px;border-radius:50%;background:var(--ccAmber);color:#0F1724;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.ccCentang svg{width:10px;height:10px;stroke-width:3.5}
+.ccWarnaBaris{margin-top:16px;padding-top:14px;border-top:1px solid #263449}
+.ccKepalaWarna{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ccNamaWarna{font-size:11px;font-weight:700;color:#94a3b8}
+.ccSwatch{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ccWarna{width:30px;height:30px;border-radius:50%;border:2px solid var(--ccGaris);transition:transform .15s,border-color .15s,box-shadow .15s;cursor:pointer;padding:0;flex:none}
+.ccWarna:hover{transform:scale(1.12)}
+.ccWarna.on{border-color:#fff;box-shadow:0 0 0 2.5px var(--ccBawah),0 0 0 4.5px var(--ccAmber);transform:scale(1.12)}
+.ccSwatchKulit{justify-content:flex-start;gap:12px;margin-top:8px}
+
+/* langkah 2 */
+.ccProfil{padding:20px;display:flex;flex-direction:column;gap:16px}
+.ccProfil .ccLabel{display:block;margin-bottom:6px}
+.ccBarisNama{display:flex;align-items:center;gap:8px}
+.ccInput{flex:1;min-width:0;padding:10px 14px;font:700 14px 'Plus Jakarta Sans',sans-serif;background:#0E1523;border:1px solid var(--ccGaris);border-radius:8px;color:#F8FAFC;
+  user-select:text;-webkit-user-select:text;transition:border-color .15s}
+.ccInput:focus{outline:none;border-color:var(--ccKobaltMuda)}
+.ccRot{background:linear-gradient(180deg,#1E293B 0%,#131C2B 100%);border:1px solid var(--ccGaris);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.45);color:#cbd5e1;
+  transition:all .14s ease;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ccRot:hover{background:#263449;border-color:#64748B;color:#fff}.ccRot:active{transform:scale(.94)}
+.ccAcak{height:42px;padding:0 12px;gap:6px;font:800 12px 'Plus Jakarta Sans',sans-serif;letter-spacing:.03em;flex:none}
+.ccAcak svg{width:16px;height:16px}.ccAcak svg.amber{color:var(--ccAmber)}
+.ccGoal{display:flex;flex-direction:column;gap:10px}
+.ccGoalKartu{flex-direction:row;justify-content:space-between;gap:12px;padding:12px 14px;text-align:left}
+.ccGoalKiri{display:flex;align-items:center;gap:12px;min-width:0}
+.ccGoalIkon{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;flex:none;background:#131C2B;color:#cbd5e1;border:1px solid var(--ccGaris)}
+.ccGoalIkon.on{background:var(--ccKobalt);color:#fff;border-color:#93C5FD}
+.ccGoalIkon svg{width:20px;height:20px}
+.ccGoalTeks{min-width:0}.ccGoalTeks b{display:block;font-size:14px;font-weight:800;color:#fff;line-height:1.2}
+.ccGoalTeks small{display:block;margin-top:2px;font-size:11px;font-weight:600;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccBulat{width:20px;height:20px;border-radius:50%;flex:none;border:1px solid #475569;background:#131C2B;display:grid;place-items:center}
+.ccBulat.on{background:var(--ccAmber);border:0;color:#0F1724;box-shadow:0 1px 3px rgba(0,0,0,.4)}.ccBulat svg{width:12px;height:12px;stroke-width:3.5}
+.ccGalat{margin:6px 0 0;min-height:0;color:#fda4af;font-size:12px;font-weight:700}
+
+/* langkah 3 */
+.ccRingkas{padding:20px;display:flex;flex-direction:column;gap:16px}
+.ccKartu{border-radius:12px;background:#101827;border:1px solid var(--ccGaris);padding:16px}
+.ccKartuAtas{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.ccKartuAtas h3{margin:0;font:italic 800 30px/1.15 'Barlow Condensed',sans-serif;letter-spacing:.025em;color:#fff;overflow-wrap:anywhere}
+.ccChip{padding:4px 10px;border-radius:6px;background:#1E293B;border:1px solid var(--ccGaris);font-size:11px;font-weight:800;color:#7dd3fc}
+.ccBaris{border-radius:8px;background:#182336;border:1px solid #263449;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ccBaris small{display:block;font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em}
+.ccBaris b{display:block;margin-top:2px;font-size:14px;font-weight:800}.ccBaris b.amber{color:var(--ccAmberMuda)}
+.ccKetGoal{font-size:11px;font-weight:600;color:#cbd5e1;text-align:right}
+.ccKisi2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.ccKisi2 .ccBaris{margin:0;padding:8px 12px}
+.ccNamaItem{display:flex;align-items:center;gap:8px;margin-top:2px;min-width:0}
+.ccNamaItem b{margin:0;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccTitikWarna{width:10px;height:10px;border-radius:50%;border:1px solid rgba(255,255,255,.5);flex:none}
+.ccSiap{display:flex;align-items:center;gap:8px;font-size:11px;color:#cbd5e1}
+.ccSiap i,.ccToastIsi i{width:8px;height:8px;border-radius:50%;background:#34d399;flex:none}.ccSiap strong{color:#fff}
+.ccCatatan{margin:0;font-size:12px;line-height:1.6;color:#94a3b8}
+
+/* tombol putar dan toast */
+.ccPutar{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:28%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+.ccPutar .ccRot{width:40px;height:36px;padding:0}.ccPutar svg{width:16px;height:16px;stroke-width:2.5}
+.ccToast{position:absolute;top:calc(20px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);pointer-events:none;z-index:5}
+.ccToastIsi{padding:12px 20px;display:flex;align-items:center;gap:12px;white-space:nowrap;border-color:var(--ccAmber);font-size:14px;font-weight:800;color:#fff;animation:ccToast 3.4s ease forwards}
+@keyframes ccToast{0%{opacity:0;transform:translateY(-14px)}10%{opacity:1;transform:none}88%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+
+/* ---------- layar masuk dan pilih club dalam gaya yang sama ---------- */
+body:not([data-mode=main]) .panel>h2{background:none;box-shadow:none;border-bottom:1px solid var(--ccGaris);text-shadow:none;color:#fff;
+  font:italic 800 26px 'Barlow Condensed',sans-serif;letter-spacing:.05em;border-radius:14px 14px 0 0}
+body:not([data-mode=main]) .panel>h2::after{opacity:.5}
+body:not([data-mode=main]) .tombol{transform:skewX(-8deg);border-radius:7px;font:800 15px 'Plus Jakarta Sans',sans-serif;letter-spacing:.05em;color:#fff;
+  background:linear-gradient(180deg,#3B82F6 0%,#1D4ED8 100%);border:1px solid #93C5FD;box-shadow:0 4px 0 #1E3A8A,0 12px 24px rgba(29,78,216,.45);padding:11px 18px}
+body:not([data-mode=main]) .tombol:hover{filter:brightness(1.08);transform:skewX(-8deg) translateY(-1px)}
+body:not([data-mode=main]) .tombol:active{transform:skewX(-8deg) translateY(2px);box-shadow:0 1px 0 #1E3A8A,0 4px 12px rgba(29,78,216,.35)}
+body:not([data-mode=main]) .tombol.sekunder{background:#1E293B;border-color:#475569;color:#cbd5e1;box-shadow:0 4px 0 #0F172A;font-size:13px}
+body:not([data-mode=main]) .tombol.sekunder:hover{background:#263449;color:#fff}
+body:not([data-mode=main]) .panel input{background:#0E1523;border:1px solid var(--ccGaris);border-radius:8px;color:#f8fafc;font:700 14px 'Plus Jakarta Sans',sans-serif}
+body:not([data-mode=main]) .panel input:focus{outline:none;border-color:var(--ccKobaltMuda)}
+body:not([data-mode=main]) .catatan{color:#94a3b8}
+body:not([data-mode=main]) .pemisah{color:#64748b}
+body:not([data-mode=main]) .pemisah::before,body:not([data-mode=main]) .pemisah::after{background:#263449}
+body:not([data-mode=main]) .tautanKecil{color:#7dd3fc}
+body:not([data-mode=main]) .kartu{background:linear-gradient(180deg,#223047 0%,#182334 100%);border:1px solid var(--ccGaris);border-radius:10px;box-shadow:inset 0 2px 6px rgba(0,0,0,.25);color:#f8fafc}
+body:not([data-mode=main]) .kartu.on{border:2px solid var(--ccAmber);box-shadow:0 0 0 1px rgba(245,158,11,.28),inset 0 1px 0 rgba(255,255,255,.12)}
+body:not([data-mode=main]) .kartu b{font:italic 800 24px 'Barlow Condensed',sans-serif;letter-spacing:.03em}
+body:not([data-mode=main]) .kartu p{color:#94a3b8}
+body:not([data-mode=main]) .kartu .meta{color:#7dd3fc}
+body:not([data-mode=main]) .chip{background:#1E293B;border:1px solid var(--ccGaris);color:#7dd3fc;border-radius:6px}
+body:not([data-mode=main]) .info,body:not([data-mode=main]) .tautan{background:linear-gradient(180deg,var(--ccAtas),var(--ccBawah));border:1px solid var(--ccGaris);border-radius:10px;
+  box-shadow:0 12px 24px rgba(3,7,18,.5);backdrop-filter:none;-webkit-backdrop-filter:none;color:#f8fafc}
+body:not([data-mode=main]) .info span{background:var(--ccKobalt);color:#fff;border-radius:6px}
+/* logo layar masuk di kiri atas seperti creator; profil di layar club pindah ke kanan atas supaya tidak bertabrakan */
+body[data-mode=club] .profilBar{left:auto;right:calc(14px + env(safe-area-inset-right));justify-content:flex-end;gap:10px}
+
+/* ---------- layar sempit dan HP ---------- */
+@media (max-width:1023px){.ccAside{width:404px}.ccLogo h1,body:not([data-mode=main]) .logo b{font-size:48px}}
+@media (max-width:639px){
+  .ccLogo,body:not([data-mode=main]) .logo{left:calc(20px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top))}
+  .ccLogo h1,body:not([data-mode=main]) .logo b{font-size:36px}.ccLogo span,body:not([data-mode=main]) .logo span{font-size:12px}
+  .ccLangkah{top:calc(16px + env(safe-area-inset-top));right:calc(20px + env(safe-area-inset-right))}.ccBarisJudul h2{font-size:16px}
+  .ccAside{top:calc(96px + env(safe-area-inset-top));right:16px;left:16px;width:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+  .ccAside .ccIsi{margin-top:auto;max-height:58vh}
+  .ccPutar{left:50%;bottom:auto;top:calc(42vh - 20px)}
+  .ccTile canvas{width:48px;height:48px}.ccTab{font-size:11px}
+}
+/* HP landscape (prioritas): panel kanan dipadatkan, isi bergulir, logo dan judul mengecil */
+@media (orientation:landscape) and (max-height:540px){
+  .ccLogo,body:not([data-mode=main]) .logo{top:calc(8px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left))}
+  .ccLogo h1,body:not([data-mode=main]) .logo b{font-size:30px}.ccLogo span,body:not([data-mode=main]) .logo span{font-size:10px;margin-top:2px}
+  .ccLangkah{top:calc(8px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));flex-direction:row-reverse;align-items:center;gap:12px}
+  .ccBarisJudul h2{font-size:15px}.ccTitik button{width:24px;height:24px}
+  .ccAside{top:calc(48px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:min(400px,50vw)}
+  .ccNavi{padding-top:8px}.ccUtama{padding:8px 22px;font-size:14px}.ccSekunder{padding:8px 16px}
+  .ccGender{padding:6px 12px}.ccTab{padding:8px 4px}.ccKatalogIsi{padding:10px}
+  .ccKisi{gap:5px;max-height:none}.ccTile{padding:3px}.ccTile canvas{width:30px;height:30px}.ccTile>span{font-size:8px}
+  .ccGender{padding:4px 12px}.ccGenderPilih .ccMiring{padding:4px 10px}.ccTab{padding:6px 4px}
+  .ccWarnaBaris{margin-top:10px;padding-top:8px}.ccKepalaWarna{margin-bottom:6px}.ccWarna{width:24px;height:24px}
+  .ccProfil,.ccRingkas{padding:12px;gap:10px}.ccKartu{padding:12px}.ccKartuAtas h3{font-size:24px}
+  .ccPutar{left:25%;bottom:calc(10px + env(safe-area-inset-bottom))}
+}

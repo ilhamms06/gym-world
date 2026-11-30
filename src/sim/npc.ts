@@ -207,6 +207,7 @@ export function majukan(g: Gedung, n: Tubuh, jalur: TitikNav[], dt: number): boo
 }
 
 /* ---------- penampilan ---------- */
+const WANITA = new Set(['Sari', 'Putri', 'Nadia', 'Intan', 'Maya', 'Citra', 'Lina', 'Wulan']);
 const NAMA = ['Rama', 'Sari', 'Dimas', 'Putri', 'Fajar', 'Nadia', 'Bayu', 'Intan', 'Rizky', 'Maya', 'Yoga', 'Citra', 'Andre', 'Lina', 'Hendra', 'Wulan'];
 const RAMBUT_GAYA: GayaRambut[] = ['jambul', 'pendek', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir', 'botak'];
 const BAJU_GAYA: GayaBaju[] = ['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang'];
@@ -219,6 +220,8 @@ export function buatTampilan(rng: () => number, nama: string): { profil: Profil;
   const profil: Profil = {
     nama, kulit: pilih(rng, KULIT), rambut: pilih(rng, RAMBUT), gayaRambut: pilih(rng, RAMBUT_GAYA), baju: pilih(rng, BAJU), celana: pilih(rng, CELANA),
     sepatu: pilih(rng, SEPATU), bentuk, gayaBaju: pilih(rng, BAJU_GAYA), gayaCelana: pilih(rng, CELANA_GAYA), gayaSepatu: pilih(rng, ['sneaker', 'hightop'] as const),
+    // Gender dari nama (tanpa memanggil rng lagi, supaya urutan acak NPC lain tidak bergeser); goal tidak terlihat.
+    gender: WANITA.has(nama) ? 'wanita' : 'pria', goal: 'maintenance',
   };
   // Level tinggi sedikit lebih berotot dan kurus: cukup untuk tidak terlihat seperti kembar.
   return { profil, lv, lemak: Math.max(0, Math.min(1, lemak - lv * 0.015 + (rng() - 0.5) * 0.1)), otot: Math.max(0, Math.min(1, otot + lv * 0.02 + (rng() - 0.5) * 0.06)) };

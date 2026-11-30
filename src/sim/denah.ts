@@ -8,6 +8,7 @@ import { JENIS_ALAT, KATALOG_ALAT, type DefAlat } from '../data/alat';
 import { warna, warnaValid } from '../data/palet';
 import { JENIS_PERABOT, UKURAN_PERABOT } from '../data/perabot';
 import type { Tabrak } from './tabrak';
+import { GAYA_BAJU_ID, GAYA_CELANA_ID, GAYA_RAMBUT_ID, GAYA_SEPATU_ID, GENDER_ID, GOAL_ID } from './profil';
 
 export const VERSI_DENAH = 1;
 
@@ -19,11 +20,13 @@ const Warna = z.string().refine(warnaValid, 'warna harus nama palet atau #RRGGBB
 const Titik = z.object({ x: Angka, z: Angka });
 
 const Profil = z.object({
-  nama: z.string(), kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir']),
+  nama: z.string(), kulit: Warna, rambut: Warna, gayaRambut: z.enum(GAYA_RAMBUT_ID),
   baju: Warna, celana: Warna, sepatu: Warna.prefault('#F5F1E8'), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
-  gayaBaju: z.enum(['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang', 'hoodie']).default('kaos'),
-  gayaCelana: z.enum(['pendek', 'pendekGaris', 'capri', 'panjang']).default('pendek'),
-  gayaSepatu: z.enum(['sneaker', 'hightop']).default('sneaker'),
+  gayaBaju: z.enum(GAYA_BAJU_ID).default('kaos'),
+  gayaCelana: z.enum(GAYA_CELANA_ID).default('pendek'),
+  gayaSepatu: z.enum(GAYA_SEPATU_ID).default('sneaker'),
+  gender: z.enum(GENDER_ID).default('pria'),
+  goal: z.enum(GOAL_ID).default('maintenance'),
 });
 
 const Tangga = z.object({ x0: Angka, x1: Angka, z0: Angka, z1: Angka });

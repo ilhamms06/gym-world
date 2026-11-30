@@ -1,5 +1,6 @@
 import './style.css';
 import './hud.css';
+import './layar.css';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -12,6 +13,7 @@ import { KUNCI_DRAF } from './builder/kunci';
 import { buatAvatar, terapkanTubuh, type Avatar } from './render/avatar';
 import { animasiAvatar, pulihkanBagian, type Pose } from './render/gerakan';
 import { buatDunia, type Tabrak } from './render/dunia';
+import { TINGGI_PEDESTAL } from './render/ruangGanti';
 import type { Interaksi } from './sim/denah';
 import { buatEfek } from './render/efek';
 import { garis } from './render/garis';
@@ -564,7 +566,7 @@ function ambilPratinjau(): Record<string, string> {
   return pratinjauClubCache;
 }
 
-let yawPutar = 0;
+let yawPutar = 0, putarTahan: -1 | 0 | 1 = 0;
 /** true saat layar karakter dibuka dari Pengaturan: yang diubah hanya penampilan, tubuh dan progres tetap. */
 let sedangUbah = false;
 
@@ -600,10 +602,12 @@ function setMode(m: Mode): void {
       onCekKode: (email, kode) => cekKode(email, kode),
     });
   } else if (m === 'karakter') {
-    pos.set(0, 0, 19); yawBadan = 0; yawPutar = 0; kam.yaw = 0; kam.pitch = 0.12; masuk = !klub.denah.gerbang;
+    pos.set(0, 0, 19); yawBadan = 0.34; yawPutar = 0.34; putarTahan = 0; kam.yaw = 0; kam.pitch = 0.1; masuk = !klub.denah.gerbang;
     layarKarakter(profilAktif, {
       onUbah: gantiAvatar,
-      onPutar(arah) { yawPutar += arah * Math.PI / 4; },
+      onPutarTahan(arah) { putarTahan = arah; },
+      onRayakan() { lompat.v = 6.5; squash.set(0.86, 1.22, 0.86); sfx.sempurna(); },
+      suaraNyala, onSuara: () => { aturSuara(!suaraNyala()); tampilSuara(); sfx.klik(); }, klik: () => sfx.klik(),
       ubah: sedangUbah ? { onBatal() { gantiAvatar(S.profil ?? profilAktif); sedangUbah = false; setMode('club'); } } : undefined,
       async onSelesai(pr) {
         if (S.akun?.id) {
@@ -723,7 +727,7 @@ function loop(now: number): void {
   terakhir = now; waktu += dt;
 
   const r = masukan.ambilPutar();
-  kam.yaw += r.yaw;
+  if (mode !== 'karakter') kam.yaw += r.yaw;
   kam.pitch = Math.max(0.12, Math.min(1.2, kam.pitch + r.pitch));
   if (mode === 'main') kam.jarak = Math.max(2.6, Math.min(kamBebas ? 24 : 16.5, kam.jarak + r.zoom * 1.2));
   terapkanCahaya(dt);
@@ -782,10 +786,11 @@ function loop(now: number): void {
   } else squashTuju.set(1, 1, 1);
   squash.lerp(squashTuju, Math.min(1, dt * 14));
   avatar.grup.scale.set(0.85 * squash.x, 0.85 * squash.y, 0.85 * squash.z);
-  avatar.grup.position.set(pos.x, pos.y + tinggi + lompat.y, pos.z);
+  avatar.grup.position.set(pos.x, pos.y + tinggi + lompat.y + (mode === 'karakter' ? TINGGI_PEDESTAL : 0), pos.z);
   avatar.grup.rotation.y = yawBadan;
   animasiAvatar(avatar, dt, kec, pose, waktu, pakai ? dunia.bagianAlat.get(pakai.alat.id) : undefined, mini.lajuAnimasi());
-  if (mode === 'karakter') yawBadan = sudut(yawBadan, yawPutar, Math.min(1, dt * 8));
+  // Studio creator: tombol putar ditahan memutar karakter terus, dan geser di layar memutar karakter (bukan kamera).
+  if (mode === 'karakter') { yawPutar += putarTahan * dt * 2.4 - r.yaw * 2; yawBadan = sudut(yawBadan, yawPutar, Math.min(1, dt * 12)); }
   const sasaran = mode === 'karakter' ? bentukAwal(profilAktif.bentuk) : P;
   const kb = 1 - Math.exp(-dt * (mode === 'karakter' ? 5 : 2));
   tampilTubuh.lemak += (sasaran.lemak - tampilTubuh.lemak) * kb;
@@ -795,7 +800,8 @@ function loop(now: number): void {
   // Kamera orbit halus mengikuti pemain.
   let jarak = kam.jarak, laju = 9;
   if (mode === 'daftar') { tujuan.set(0, 2, 0); jarak = 28; laju = 3; }
-  else if (mode === 'karakter') { tujuan.set(pos.x, pos.y + 0.95, pos.z); jarak = 3.6; laju = 6; }
+  // Studio creator (mockup): karakter di kiri layar, panel di kanan; di layar sempit potret karakter di tengah.
+  else if (mode === 'karakter') { tujuan.set(pos.x + (innerWidth >= 640 && innerWidth > innerHeight * 0.9 ? 1.35 : 0), pos.y + 1.05, pos.z); jarak = 5.4; laju = 5; }
   else if (mode === 'club') { tujuan.set(pos.x, pos.y + 1.1, pos.z); jarak = 9; laju = 3; }
   else if (kamBebas) tujuan.set(0, lantaiDari(gedung, pos.y) * gedung.tinggiLantai + 1.4, 0);
   else tujuan.set(pos.x, pos.y + 1.2, pos.z);

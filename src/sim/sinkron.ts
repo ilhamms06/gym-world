@@ -3,7 +3,7 @@
  * Data dari cloud tidak pernah dipercaya: selalu lewat skema sebelum menyentuh keadaan permainan.
  */
 import { z } from 'zod';
-import type { Profil } from './profil';
+import { GAYA_BAJU_ID, GAYA_CELANA_ID, GAYA_RAMBUT_ID, GAYA_SEPATU_ID, GENDER_ID, GOAL_ID, type Profil } from './profil';
 import { migrasi } from './migrasi';
 import { ENERGI_MAKS, VERSI_SIMPANAN, type Pemain } from './state';
 import { KOIN_AWAL } from '../data/mini';
@@ -13,11 +13,13 @@ export const NAMA_VALID = /^[\p{L}\p{N} ._-]{2,20}$/u;
 
 const Warna = z.number().int().min(0).max(0xffffff);
 export const SkemaPenampilan = z.object({
-  kulit: Warna, rambut: Warna, gayaRambut: z.enum(['jambul', 'pendek', 'botak', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir']), baju: Warna, celana: Warna, sepatu: Warna.default(0xf5f1e8), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
+  kulit: Warna, rambut: Warna, gayaRambut: z.enum(GAYA_RAMBUT_ID), baju: Warna, celana: Warna, sepatu: Warna.default(0xf5f1e8), bentuk: z.enum(['kurus', 'normal', 'gemuk']),
   // Bidang gaya baru berisi bawaan: baris lama di cloud (sebelum ada pilihan baju, celana, sepatu) tetap terbaca.
-  gayaBaju: z.enum(['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang', 'hoodie']).default('kaos'),
-  gayaCelana: z.enum(['pendek', 'pendekGaris', 'capri', 'panjang']).default('pendek'),
-  gayaSepatu: z.enum(['sneaker', 'hightop']).default('sneaker'),
+  gayaBaju: z.enum(GAYA_BAJU_ID).default('kaos'),
+  gayaCelana: z.enum(GAYA_CELANA_ID).default('pendek'),
+  gayaSepatu: z.enum(GAYA_SEPATU_ID).default('sneaker'),
+  gender: z.enum(GENDER_ID).default('pria'),
+  goal: z.enum(GOAL_ID).default('maintenance'),
 });
 export const SkemaPemain = z.object({
   lv: z.number().int().min(1).max(999), xp: z.number().min(0), energi: z.number().min(0).max(ENERGI_MAKS),
