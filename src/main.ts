@@ -25,11 +25,12 @@ import { bentukAwal, metabolisme, pemainBaru, pulih } from './sim/state';
 import { bolehMulai, daftarTarget, kurasLari, napasYoga, repBeban, tickKardio, tickSofa, type HasilMain } from './sim/latihan';
 import { MINI, TARGET_HARIAN, type Nilai } from './data/mini';
 import { pasangMini } from './ui/mini';
+import { akunTerbuka, panelAkun, tutupAkun } from './ui/akun';
 import { bukaToko, segarkanToko } from './ui/toko';
 import { beliGaya, punyaGaya } from './sim/latihan';
 import type { ItemGaya, KategoriGaya } from './data/mini';
 import { pilihProgres } from './sim/sinkron';
-import { cekKode, keluarCloud, kirimKode, mainSekarang, masukGoogle, padaUbahSesi, sesiSaatIni, simpanDenganEmail, simpanDenganGoogle, type Sesi } from './net/akun';
+import { cekKode, detailAkun, keluarCloud, kirimKode, mainSekarang, masukGoogle, padaUbahSesi, sesiSaatIni, simpanDenganEmail, simpanDenganGoogle, type Sesi } from './net/akun';
 import { muatCloud, simpanProfil } from './net/cloud';
 import { cloudAktif } from './net/supabase';
 import { sambungRuang, SELANG_POS_MS, type Ruang } from './net/ruang';
@@ -197,7 +198,7 @@ let lajuSaatIni = 0;
 masukan.saatLepas = () => { if (pakai) mini.lepas(); };
 masukan.saatLompat = () => {
   if (pakai) { mini.tekan(); return; }
-  if (mode !== 'main' || pakai || spot || dialogAktif() || pindaiAktif() || panelTerbuka()) return;
+  if (mode !== 'main' || pakai || spot || dialogAktif() || pindaiAktif() || panelTerbuka() || akunTerbuka()) return;
   if (lompat.y > 0 || lompat.v > 0) return;
   lompat.v = 6.5;
   squash.set(0.86, 1.22, 0.86);
@@ -584,6 +585,7 @@ function sarankanLandscape(): void {
 }
 
 function setMode(m: Mode): void {
+  tutupAkun();
   mode = m; akhiriPakai(); snapKam = true;
   document.body.dataset.mode = m;
   avatar.grup.visible = m !== 'daftar';
@@ -630,6 +632,7 @@ function setMode(m: Mode): void {
       onPilih(id) { terpilih = id; if (id !== klub.id) { S.club = id; simpan(S); location.reload(); } },
       onMain() { setMode('main'); },
       onKeluar() { void keluarAkun(); },
+      onAkun: bukaAkun,
     });
   } else {
     sembunyiLayar();
@@ -677,6 +680,26 @@ function saatBeliGagal(alasan: string): void {
   else toast('Belum bisa membeli', 'r', 'Coba lagi sebentar lagi');
   segarkanToko();
 }
+/** Panel detail akun: dari pil profil di layar pilih club dan dari pil profil HUD di dalam game. */
+function bukaAkun(): void {
+  sfx.klik();
+  panelAkun({
+    profil: profilAktif, pemain: P, akun: S.akun, namaClub: klub.nama, muatDetail: detailAkun, klik: () => sfx.klik(),
+    onUbahKarakter: () => { sedangUbah = true; setMode('karakter'); },
+    onKeluar: () => {
+      // Akun anonim tidak bisa dibuka lagi setelah keluar: progresnya hilang. Tanyakan dulu.
+      if (S.akun?.anonim && !confirm('Kamu belum menyimpan akun. Kalau keluar sekarang, progresmu hilang. Tetap keluar?')) return;
+      void keluarAkun();
+    },
+    ...(S.akun?.anonim ? {
+      onSimpanGoogle: () => { void simpanDenganGoogle().then((g) => { if (g) toast(g, 'r'); }); },
+      onSimpanEmail: () => panelSimpanEmail({ kirim: simpanDenganEmail, cek: (email, kode) => cekKode(email, kode, true) }),
+    } : {}),
+  });
+}
+document.querySelector('.profilPil')?.addEventListener('click', () => { if (mode === 'main') bukaAkun(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && akunTerbuka()) tutupAkun(); });
+
 (document.getElementById('tombolSetelan') as HTMLElement).addEventListener('click', () => {
   if (mode === 'main') panelSetelan({
     masuk: !!S.akun?.id, onUbahKarakter: () => { sedangUbah = true; setMode('karakter'); }, onMenuClub: () => setMode('club'),
@@ -745,7 +768,7 @@ function loop(now: number): void {
     }
   }
   if (mode === 'main' && spot && mag > 0.4) berhentiSpot();
-  const beku = dialogAktif() || pindaiAktif() || panelTerbuka();
+  const beku = dialogAktif() || pindaiAktif() || panelTerbuka() || akunTerbuka();
   if (mode === 'main' && !pakai && !spot && !beku) {
     if (mag > 0.05) {
       // Lari menguras energi (aturan yang sama dengan server); di bawah batasnya pemain hanya bisa berjalan.

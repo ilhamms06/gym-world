@@ -360,10 +360,13 @@ export function layarClub(opsi: {
   /** gambar pratinjau (URL data) tiap club; kosong = tanpa foto */
   pratinjau: Record<string, string>;
   onPilih: (id: string) => void; onMain: (id: string) => void; onKeluar: () => void;
+  /** pil profil diklik: buka panel detail akun */
+  onAkun: () => void;
 }): void {
   let id = opsi.terpilih;
   const atas = h('div', 'profilBar');
-  const info = h('div', 'info');
+  const info = h('button', 'info'); info.title = 'Detail akun';
+  info.onclick = () => opsi.onAkun();
   const foto = document.createElement('canvas'); foto.width = foto.height = 96; gambarPotret(foto, opsi.profil);
   info.append(foto, h('b', '', opsi.profil.nama), h('span', '', `LV ${opsi.lv}`));
   const keluar = h('button', 'tautan', 'Keluar'); setIkon(keluar, 'keluar', 18); keluar.onclick = opsi.onKeluar;

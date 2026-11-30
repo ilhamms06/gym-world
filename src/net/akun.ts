@@ -103,3 +103,20 @@ export function padaUbahSesi(f: (s: Sesi | null, peristiwa: string) => void): vo
     setTimeout(() => f(dariSesi(s as { user: UserSb } | null), peristiwa), 0);
   }));
 }
+
+export interface DetailAkun {
+  email: string | null; anonim: boolean;
+  /** cara masuk yang tertaut ke akun ini */
+  metode: ('google' | 'email')[];
+  dibuat: string | null; terakhirMasuk: string | null;
+}
+/** Detail akun dari Supabase (bukan dari cache sesi), untuk panel akun. null kalau tidak masuk atau tanpa koneksi. */
+export async function detailAkun(): Promise<DetailAkun | null> {
+  const sb = await klien();
+  if (!sb) return null;
+  const { data, error } = await sb.auth.getUser();
+  if (error || !data.user) return null;
+  const u = data.user;
+  const metode = [...new Set((u.identities ?? []).map((i) => i.provider).filter((p): p is 'google' | 'email' => p === 'google' || p === 'email'))];
+  return { email: u.email ?? null, anonim: !!u.is_anonymous, metode, dibuat: u.created_at ?? null, terakhirMasuk: u.last_sign_in_at ?? null };
+}
