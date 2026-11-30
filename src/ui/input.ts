@@ -2,9 +2,14 @@
 export interface Masukan {
   gerak: { x: number; y: number };
   lari: boolean;
+  /** tombol Lari di layar: lari terus sampai ditekan lagi */
+  lariTetap: boolean;
   /** ambil dan nol-kan perubahan sudut kamera sejak pemanggilan terakhir */
   ambilPutar(): { yaw: number; pitch: number; zoom: number };
   saatAksi: (() => void) | null;
+  /** Spasi atau tombol Lompat; saat memakai alat, spasi jadi tombol mini-game (lepas = `saatLepas`) */
+  saatLompat: (() => void) | null;
+  saatLepas: (() => void) | null;
 }
 
 export function pasangMasukan(kanvas: HTMLElement): Masukan {
@@ -12,7 +17,7 @@ export function pasangMasukan(kanvas: HTMLElement): Masukan {
   const joy = { x: 0, y: 0 };
   const putar = { yaw: 0, pitch: 0, zoom: 0 };
   const m: Masukan = {
-    gerak: { x: 0, y: 0 }, lari: false, saatAksi: null,
+    gerak: { x: 0, y: 0 }, lari: false, lariTetap: false, saatAksi: null, saatLompat: null, saatLepas: null,
     ambilPutar() { const r = { ...putar }; putar.yaw = putar.pitch = putar.zoom = 0; return r; },
   };
 
@@ -21,16 +26,17 @@ export function pasangMasukan(kanvas: HTMLElement): Masukan {
     let y = (tombol.has('w') || tombol.has('arrowup') ? 1 : 0) - (tombol.has('s') || tombol.has('arrowdown') ? 1 : 0);
     if (x || y) { const n = Math.hypot(x, y); x /= n; y /= n; }
     m.gerak.x = x || joy.x; m.gerak.y = y || joy.y;
-    m.lari = tombol.has('shift') || Math.hypot(joy.x, joy.y) > 0.85;
+    m.lari = tombol.has('shift') || m.lariTetap;
   };
 
   window.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
-    if (k === 'e' || k === ' ' || k === 'enter') { if (!e.repeat) m.saatAksi?.(); e.preventDefault(); return; }
+    if (k === 'e' || k === 'enter') { if (!e.repeat) m.saatAksi?.(); e.preventDefault(); return; }
+    if (k === ' ') { if (!e.repeat) m.saatLompat?.(); e.preventDefault(); return; }
     tombol.add(k); hitung();
   });
-  window.addEventListener('keyup', (e) => { tombol.delete(e.key.toLowerCase()); hitung(); });
+  window.addEventListener('keyup', (e) => { if (e.key === ' ') m.saatLepas?.(); tombol.delete(e.key.toLowerCase()); hitung(); });
   window.addEventListener('blur', () => { tombol.clear(); hitung(); });
 
   // Geser di kanvas untuk memutar kamera (mouse dan sentuh).
@@ -68,5 +74,8 @@ export function pasangMasukan(kanvas: HTMLElement): Masukan {
   dasar.addEventListener('pointerup', selesai); dasar.addEventListener('pointercancel', selesai);
 
   (document.getElementById('tombolAksi') as HTMLElement).addEventListener('pointerdown', (e) => { e.preventDefault(); m.saatAksi?.(); });
+  (document.getElementById('tombolLompat') as HTMLElement).addEventListener('pointerdown', (e) => { e.preventDefault(); m.saatLompat?.(); });
+  const tLari = document.getElementById('tombolLari') as HTMLElement;
+  tLari.addEventListener('click', () => { m.lariTetap = !m.lariTetap; tLari.classList.toggle('aktif', m.lariTetap); hitung(); });
   return m;
 }

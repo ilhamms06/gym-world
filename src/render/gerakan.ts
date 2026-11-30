@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { JenisAlat } from '../data/alat';
 import { atur, tekukSendi, type Avatar, type Ekspresi } from './avatar';
 
-export type Pose = 'diam' | 'jalan' | 'lari' | JenisAlat;
+export type Pose = 'diam' | 'jalan' | 'lari' | 'lompat' | JenisAlat;
 /** Bagian alat yang bergerak (palang, pedal, pegangan), dari `userData.gerak` grup alat. */
 export type BagianAlat = Record<string, THREE.Object3D>;
 
@@ -116,6 +116,14 @@ function ayun(r: Rangka, fase: number, kec: number, lari: boolean): void {
   }
   r.py = TINGGI_PINGGUL - (lari ? 0.05 : 0.02) * kec + (lari ? 0.04 : 0.02) * kec * Math.abs(Math.cos(fase));
   r.pitch = (lari ? 0.16 : 0.04) * kec;
+}
+
+/** Di udara: kedua lengan terangkat ke depan atas, satu kaki ke belakang (pose lompat prototipe). */
+function lompat(r: Rangka): void {
+  for (const l of r.lengan) { l.maju = 2.25; l.samping = 0.35; l.tekuk = 0.2; }
+  const [k0, k1] = r.kaki;
+  k0.maju = -0.48; k0.tekuk = 0.5; k1.maju = 0.35; k1.tekuk = 0.25;
+  r.pitch = 0.1;
 }
 
 function diam(r: Rangka, waktu: number): void {
@@ -272,13 +280,14 @@ const LAJU_BEBAS: Record<string, number> = { diam: 2, jalan: 8, lari: 11 };
  * (kalau `pose` adalah jenis alat).
  */
 export function animasiAvatar(a: Avatar, dt: number, kec: number, pose: Pose, waktu: number, bagian?: BagianAlat): void {
-  const alat = pose !== 'diam' && pose !== 'jalan' && pose !== 'lari' ? POSE_ALAT[pose] : null;
+  const alat = pose !== 'diam' && pose !== 'jalan' && pose !== 'lari' && pose !== 'lompat' ? POSE_ALAT[pose] : null;
   const laju = alat ? alat.laju : (LAJU_BEBAS[pose] ?? 2);
   a.fase += dt * laju * (alat ? 1 : Math.max(kec, pose === 'diam' ? 0.2 : 0.6));
 
   const target = berdiri();
   if (alat) alat.hitung(target, a.fase, bagian, a);
   else if (pose === 'diam') diam(target, waktu);
+  else if (pose === 'lompat') lompat(target);
   else ayun(target, a.fase, kec, pose === 'lari');
 
   let sekarang = saat.get(a);

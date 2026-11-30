@@ -20,6 +20,7 @@ export interface Dunia {
   scene: THREE.Scene;
   tabrak: Tabrak[];
   cahaya: THREE.DirectionalLight;
+  hemi: THREE.HemisphereLight;
   gedung: Gedung3D;
   /** bagian bergerak tiap alat (palang, pedal, pegangan), menurut id alat */
   bagianAlat: Map<string, BagianAlat>;
@@ -37,7 +38,8 @@ export function buatDunia(club: Club): Dunia {
   // Cahaya hangat dari jendela dan langit-langit, dengan isi lembut dari lingkungan ruangan (dipasang di main.ts).
   // Angka dari prototipe pemilik (virtual_gym_3d_prototype.html).
   // Nuansa gelap FTL Mampang (2026-11-30): cahaya isi redup kebiruan dan cahaya utama lemah; suasana dibentuk lampu ruangan dan neon.
-  scene.add(new THREE.HemisphereLight(0x8a96d8, 0x140f1c, 0.3));
+  const hemi = new THREE.HemisphereLight(0x8a96d8, 0x140f1c, 0.3);
+  scene.add(hemi);
   const cahaya = new THREE.DirectionalLight(0xc8d4ff, 0.55);
   cahaya.castShadow = true;
   cahaya.shadow.mapSize.set(2048, 2048);
@@ -69,7 +71,7 @@ export function buatDunia(club: Club): Dunia {
   garis(scene);
 
   return {
-    scene, tabrak, cahaya, gedung, latarGanti, bagianAlat,
+    scene, tabrak, cahaya, hemi, gedung, latarGanti, bagianAlat,
     perbarui(t, pusat, masuk, kamera, segera) {
       cahaya.position.set(pusat.x - 14, 30 + pusat.y, pusat.z + 10);
       cahaya.target.position.copy(pusat);

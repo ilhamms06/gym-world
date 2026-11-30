@@ -36,6 +36,7 @@ import { pasangSosial, tampilkanSosial } from './ui/sosial';
 import { pasangPotret, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, titikKepala, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
 import { pasangMasukan } from './ui/input';
+import { aturSuara, sfx, suaraNyala } from './ui/suara';
 import { layarClub, layarDaftar, layarKarakter, sembunyiLayar } from './ui/layar';
 
 const kanvas = document.getElementById('c') as HTMLCanvasElement;
@@ -145,6 +146,8 @@ ukuran();
 const pos = new THREE.Vector3(0, 0, 14);
 let yawBadan = Math.PI;
 const kam = { yaw: 0, pitch: 0.5, jarak: 6.8 };
+/** Kamera ikut pemain (bawaan) atau bebas mengitari tengah gedung, seperti tombol kamera di prototipe. */
+let kamBebas = false;
 const kamPos = new THREE.Vector3();
 let waktu = 0;
 let snapKam = true;
@@ -170,6 +173,54 @@ function akhiriPakai(cara: 'selesai' | 'batal' | 'diam' = 'batal'): void {
 }
 
 const masukan = pasangMasukan(kanvas);
+/** Lompat hanya tampilan: `pos.y` tetap di tanah supaya pemeriksaan gerak server dan tabrakan tidak berubah. */
+const lompat = { y: 0, v: 0 };
+const squash = new THREE.Vector3(1, 1, 1), squashTuju = new THREE.Vector3(1, 1, 1);
+let lajuSaatIni = 0;
+masukan.saatLompat = () => {
+  if (mode !== 'main' || pakai || spot || dialogAktif() || pindaiAktif() || panelTerbuka()) return;
+  if (lompat.y > 0 || lompat.v > 0) return;
+  lompat.v = 6.5;
+  squash.set(0.86, 1.22, 0.86);
+  sfx.lompat();
+};
+
+/* ---------- toolbar: siang/malam, kamera, suara ---------- */
+const $el = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+let malam = (() => { try { return localStorage.getItem('gw-cahaya') !== 'siang'; } catch { return true; } })();
+/** 0 = siang, 1 = malam; bergeser halus ke arah pilihan seperti transisi cahaya prototipe. */
+let campurMalam = malam ? 1 : 0;
+const tampilCahaya = (): void => { $el('ikonMatahari').hidden = !malam; $el('ikonBulan').hidden = malam; };
+tampilCahaya();
+$el('tombolCahaya').addEventListener('click', () => {
+  malam = !malam; sfx.klik(); tampilCahaya();
+  try { localStorage.setItem('gw-cahaya', malam ? 'malam' : 'siang'); } catch { /* pilihan berlaku selama sesi */ }
+});
+$el('tombolKamera').addEventListener('click', (e) => {
+  kamBebas = !kamBebas; sfx.klik();
+  (e.currentTarget as HTMLElement).classList.toggle('aktif', !kamBebas);
+  kam.jarak = kamBebas ? 16 : 6.8; kam.pitch = kamBebas ? 0.55 : 0.5;
+});
+const tampilSuara = (): void => { $el('ikonSuaraNyala').hidden = !suaraNyala(); $el('ikonSuaraMati').hidden = suaraNyala(); };
+tampilSuara();
+$el('tombolSuara').addEventListener('click', () => { aturSuara(!suaraNyala()); tampilSuara(); sfx.klik(); });
+// Warna siang dari prototipe; kekuatannya dikurangi karena lantai dan dinding Mampang memantulkan lebih banyak dan bloom ikut menyala.
+const SIANG = { langit: new THREE.Color(0xfffaf0), tanah: new THREE.Color(0xcbb9a4), hemi: 0.7, matahari: new THREE.Color(0xfff1d6), kuat: 1.3, env: 0.6, paparan: 1.0 };
+const MALAM = { langit: new THREE.Color(0x8a96d8), tanah: new THREE.Color(0x140f1c), hemi: 0.3, matahari: new THREE.Color(0xc8d4ff), kuat: 0.55, env: 0.34, paparan: 0.85 };
+function terapkanCahaya(dt: number): void {
+  const tuju = malam ? 1 : 0;
+  if (Math.abs(campurMalam - tuju) < 1e-3 && dt > 0) return;
+  campurMalam += (tuju - campurMalam) * Math.min(1, dt * 4.2);
+  const k = campurMalam, l = THREE.MathUtils.lerp;
+  dunia.hemi.color.copy(SIANG.langit).lerp(MALAM.langit, k);
+  dunia.hemi.groundColor.copy(SIANG.tanah).lerp(MALAM.tanah, k);
+  dunia.hemi.intensity = l(SIANG.hemi, MALAM.hemi, k);
+  dunia.cahaya.color.copy(SIANG.matahari).lerp(MALAM.matahari, k);
+  dunia.cahaya.intensity = l(SIANG.kuat, MALAM.kuat, k);
+  dunia.scene.environmentIntensity = l(SIANG.env, MALAM.env, k);
+  renderer.toneMappingExposure = l(SIANG.paparan, MALAM.paparan, k);
+}
+terapkanCahaya(0);
 
 /* ---------- tabrakan ---------- */
 const RADIUS = 0.38;
@@ -284,7 +335,7 @@ function tampilkanHasil(h: Hasil): void {
   if (h.dLemak < -0.0005) toast(`Lemak turun ${persen(h.dLemak)}`, 'b');
   if (h.dOtot > 0.0005) toast(`Otot naik ${persen(h.dOtot)}`, 'b');
   else if (h.stat === 'kekuatan') toast('Otot mentok. Naik level dulu.', 'r');
-  if (h.naikLv) setTimeout(() => teksKomik(`LEVEL ${P.lv}!`, 'lv'), 700);
+  if (h.naikLv) setTimeout(() => { teksKomik(`LEVEL ${P.lv}!`, 'lv'); sfx.naikLevel(); }, 700);
   // Sekali saja, setelah pemain anonim mulai serius: ajak menyimpan akun sebelum progresnya terlalu berharga untuk hilang.
   if (S.akun?.anonim && P.sesi === 3) setTimeout(() => toast('Amankan progresmu: Settings > Simpan dengan Google.', 'b'), 1800);
   efek.debu(pos.x, pos.z, 8, 1, pos.y);
@@ -376,7 +427,7 @@ function mulaiRuang(): void {
         Object.assign(P, m.saya);
         teksKomik(`+${m.hasil.xp} XP!`);
         toast(`Spotter: +${m.hasil.xp} XP`, 'b');
-        if (m.hasil.naikLv) setTimeout(() => teksKomik(`LEVEL ${P.lv}!`, 'lv'), 700);
+        if (m.hasil.naikLv) setTimeout(() => { teksKomik(`LEVEL ${P.lv}!`, 'lv'); sfx.naikLevel(); }, 700);
       } else toast(m.sah ? 'Terima kasih sudah jadi spotter!' : 'Spotter selesai. Tidak ada hadiah kali ini.');
     },
     saatKoreksi(x, y, z) { pos.set(x, y, z); },
@@ -586,7 +637,8 @@ function loop(now: number): void {
   const r = masukan.ambilPutar();
   kam.yaw += r.yaw;
   kam.pitch = Math.max(0.12, Math.min(1.2, kam.pitch + r.pitch));
-  if (mode === 'main') kam.jarak = Math.max(4, Math.min(14, kam.jarak + r.zoom * 1.2));
+  if (mode === 'main') kam.jarak = Math.max(2.6, Math.min(kamBebas ? 24 : 16.5, kam.jarak + r.zoom * 1.2));
+  terapkanCahaya(dt);
   if (mode === 'daftar' || mode === 'club') kam.yaw += dt * 0.12;
 
   let pose: Pose = 'diam', kec = 0, tinggi = 0;
@@ -604,14 +656,15 @@ function loop(now: number): void {
   const beku = dialogAktif() || pindaiAktif() || panelTerbuka();
   if (mode === 'main' && !pakai && !spot && !beku) {
     if (mag > 0.05) {
-      const laju = masukan.lari ? 6.8 : 3.9;
+      const lajuMaks = masukan.lari ? 5.6 : 3.25;
       arahMaju.set(-Math.sin(kam.yaw), 0, -Math.cos(kam.yaw));
       arahKanan.set(Math.cos(kam.yaw), 0, -Math.sin(kam.yaw));
       tujuan.set(0, 0, 0).addScaledVector(arahMaju, g.y).addScaledVector(arahKanan, g.x);
       const n = tujuan.length();
       if (n > 0.001) {
         tujuan.multiplyScalar(1 / Math.max(1, n));
-        pos.addScaledVector(tujuan, laju * Math.min(1, n) * dt);
+        lajuSaatIni += (lajuMaks * Math.min(1, n) - lajuSaatIni) * Math.min(1, dt * 11);
+        pos.addScaledVector(tujuan, lajuSaatIni * dt);
         yawBadan = sudut(yawBadan, Math.atan2(tujuan.x, tujuan.z), Math.min(1, dt * 12));
         pose = masukan.lari ? 'lari' : 'jalan'; kec = Math.min(1, n);
       }
@@ -621,13 +674,24 @@ function loop(now: number): void {
       pos.z = Math.max(-gedung.hz + RADIUS, Math.min(gedung.hz - RADIUS, pos.z));
       pos.y = tinggiTanah(gedung, pos.x, pos.z, pos.y);
     }
+    else lajuSaatIni += (0 - lajuSaatIni) * Math.min(1, dt * 12);
     pulih(P, dt, mag < 0.05);
     metabolisme(P, dt);
   }
 
   if (pose === 'lari') { tDebu -= dt; if (tDebu <= 0) { tDebu = 0.14; efek.debu(pos.x - Math.sin(yawBadan) * 0.3, pos.z - Math.cos(yawBadan) * 0.3, 1, 1, pos.y); } }
   efek.perbarui(dt);
-  avatar.grup.position.set(pos.x, pos.y + tinggi, pos.z);
+  // Lompat dan squash-stretch: regang saat di udara, pipih sesaat saat mendarat, lalu kembali halus.
+  if (lompat.y > 0 || lompat.v > 0) {
+    lompat.y += lompat.v * dt; lompat.v -= 17 * dt;
+    const regang = Math.max(1, Math.min(1.18, 1 + Math.abs(lompat.v) * 0.025)), balik = 1 / Math.sqrt(regang);
+    squashTuju.set(balik, regang, balik);
+    if (lompat.y <= 0) { lompat.y = 0; lompat.v = 0; squash.set(1.18, 0.78, 1.18); squashTuju.set(1, 1, 1); }
+    else if (!pakai) pose = 'lompat';
+  } else squashTuju.set(1, 1, 1);
+  squash.lerp(squashTuju, Math.min(1, dt * 14));
+  avatar.grup.scale.set(0.85 * squash.x, 0.85 * squash.y, 0.85 * squash.z);
+  avatar.grup.position.set(pos.x, pos.y + tinggi + lompat.y, pos.z);
   avatar.grup.rotation.y = yawBadan;
   animasiAvatar(avatar, dt, kec, pose, waktu, pakai ? dunia.bagianAlat.get(pakai.alat.id) : undefined);
   if (mode === 'karakter') yawBadan = sudut(yawBadan, yawPutar, Math.min(1, dt * 8));
@@ -642,6 +706,7 @@ function loop(now: number): void {
   if (mode === 'daftar') { tujuan.set(0, 2, 0); jarak = 28; laju = 3; }
   else if (mode === 'karakter') { tujuan.set(pos.x, pos.y + 0.95, pos.z); jarak = 3.6; laju = 6; }
   else if (mode === 'club') { tujuan.set(pos.x, pos.y + 1.1, pos.z); jarak = 9; laju = 3; }
+  else if (kamBebas) tujuan.set(0, lantaiDari(gedung, pos.y) * gedung.tinggiLantai + 1.4, 0);
   else tujuan.set(pos.x, pos.y + 1.2, pos.z);
   const cp = Math.cos(kam.pitch);
   ideal.set(tujuan.x + Math.sin(kam.yaw) * cp * jarak, tujuan.y + Math.sin(kam.pitch) * jarak, tujuan.z + Math.cos(kam.yaw) * cp * jarak);
