@@ -34,6 +34,8 @@ interface Helai {
   lebar: number; tebal?: number;
   /** panjang bagian yang menjuntai setelah lepas dari kulit kepala, dan arah ayunnya (x, z) */
   gantung?: number; ayun?: [number, number];
+  /** amplitudo ombak pada bagian menjuntai (rambut bergelombang) */
+  ombak?: number;
 }
 
 const PUSAT = new THREE.Vector3(0, -0.04, -0.02);
@@ -50,9 +52,10 @@ function sapu(h: Helai, pos: number[], uv: number[], idx: number[]): void {
   if (h.gantung) {
     const akhir = titik[titik.length - 1] as V, [ax, az] = h.ayun ?? [0, 0];
     const keluar = akhir.clone().sub(PUSAT).setY(0).normalize();
-    for (let i = 1; i <= 8; i++) {
-      const s = i / 8;
-      titik.push(akhir.clone().add(new THREE.Vector3(keluar.x * 0.025 * s + ax * s, -h.gantung * s, keluar.z * 0.025 * s + az * s)));
+    const sisi = new THREE.Vector3(-keluar.z, 0, keluar.x), ombak = h.ombak ?? 0;
+    for (let i = 1; i <= 10; i++) {
+      const s = i / 10, w = Math.sin(s * PI * 3) * ombak * s;
+      titik.push(akhir.clone().add(new THREE.Vector3(keluar.x * 0.025 * s + ax * s + sisi.x * w, -h.gantung * s, keluar.z * 0.025 * s + az * s + sisi.z * w)));
     }
   }
   const kurva = new THREE.CatmullRomCurve3(titik, false, 'centripetal');
@@ -154,6 +157,37 @@ const GAYA: Record<GayaRambut, { turun: number; depan: number; helai: () => Hela
     const cepol = arah(0.26 * PI, sisi * 0.95);
     return deret(9, (u) => { const ph = sisi * antara(0.05, PI * 0.95, u); return { akar: arah(garisRambut(ph, 0.31, 0.62), ph), ujung: cepol, angkat: 0.03, lebar: 0.13 }; });
   }) },
+  // Slicked Back: semua helai tersisir lurus ke belakang dari dahi, rapat dan rapi.
+  slick: { turun: -0.02, depan: 0.28, helai: () => [
+    ...lapisSisi(1.2, 2 * PI - 1.2, 12, 0.11, 0.6),
+    ...deret(11, (u) => { const ph = antara(-1.15, 1.15, u); return { akar: arah(antara(0.3, 0.34, Math.abs(ph) / 1.15) * PI, ph), ujung: arah(0.58 * PI, PI - ph * 0.55), angkat: 0.06, lebar: 0.13 }; }),
+  ] },
+  // Long Straight: belah tengah, rambut lurus menjuntai melewati bahu, membingkai wajah.
+  panjang: { turun: 0.35, depan: 0.28, helai: () => [
+    ...deret(16, (u) => { const ph = antara(0.7, 2 * PI - 0.7, u); return { akar: arah(0.07 * PI, ph), ujung: arah(0.56 * PI, ph), angkat: 0.04, lebar: 0.15, gantung: 0.42 }; }),
+    ...[-1, 1].flatMap((sisi) => deret(3, (u) => ({ akar: arah(0.06 * PI, sisi * 0.15), ujung: arah(antara(0.36, 0.48, u) * PI, sisi * antara(0.55, 0.9, u)), angkat: 0.04, lebar: 0.14, gantung: 0.34, ayun: [sisi * 0.02, 0.02] }))),
+  ] },
+  // Long Waves: seperti rambut panjang, tetapi bagian bawahnya bergelombang.
+  gelombang: { turun: 0.35, depan: 0.28, helai: () => [
+    ...deret(16, (u) => { const ph = antara(0.7, 2 * PI - 0.7, u); return { akar: arah(0.07 * PI, ph), ujung: arah(0.56 * PI, ph), angkat: 0.05, lebar: 0.16, gantung: 0.4, ombak: 0.035 }; }),
+    ...[-1, 1].flatMap((sisi) => deret(3, (u) => ({ akar: arah(0.06 * PI, sisi * 0.2), ujung: arah(antara(0.36, 0.48, u) * PI, sisi * antara(0.55, 0.9, u)), angkat: 0.05, lebar: 0.15, gantung: 0.32, ayun: [sisi * 0.02, 0.02], ombak: 0.03 }))),
+  ] },
+  // Back Braid: rambut tersisir ke tengkuk, lalu satu kepang menjuntai di punggung (lihat `kepang` di geometriRambut).
+  kepang: { turun: -0.02, depan: 0.28, helai: () => {
+    const ikat = arah(0.6 * PI, PI);
+    return deret(18, (u) => { const ph = antara(-PI * 0.92, PI * 0.92, u); return { akar: arah(garisRambut(ph, 0.31, 0.6), ph), ujung: ikat, angkat: 0.04, lebar: 0.13 }; });
+  } },
+  // Pixie Cut: pendek bertekstur, poni samping agak panjang, tengkuk dipangkas.
+  pixie: { turun: -0.08, depan: 0.28, helai: () => [
+    ...lapisSisi(0.9, 2 * PI - 0.9, 14, 0.1, 0.56),
+    ...deret(8, (u) => { const ph = antara(-1.0, 0.8, u); return { akar: arah(0.1 * PI, ph - 0.4), ujung: arah(0.36 * PI, ph + 0.35), angkat: 0.07, lebar: 0.12 }; }),
+    ...deret(6, (u) => { const ph = antara(-0.8, 0.8, u) + PI; return { akar: arah(0.15 * PI, ph), ujung: arah(0.3 * PI, ph), angkat: 0.08, lebar: 0.1 }; }),
+  ] },
+  // Top Bun: semua rambut tersisir ke sanggul di ubun-ubun belakang.
+  sanggul: { turun: -0.02, depan: 0.28, helai: () => {
+    const puncak = arah(0.14 * PI, PI);
+    return deret(20, (u) => { const ph = antara(-PI * 0.95, PI * 0.95, u); return { akar: arah(garisRambut(ph, 0.31, 0.6), ph), ujung: puncak, angkat: 0.03, lebar: 0.13 }; });
+  } },
   // Sleek Bob: rambut lurus sampai dagu, poni rata di dahi.
   bob: { turun: 0.3, depan: 0.28, helai: () => [
     ...deret(16, (u) => { const ph = antara(0.75, 2 * PI - 0.75, u); return { akar: arah(0.08 * PI, ph), ujung: arah(0.58 * PI, ph), angkat: 0.05, lebar: 0.15, gantung: 0.13 }; }),
@@ -175,16 +209,21 @@ export function geometriRambut(gaya: GayaRambut): THREE.BufferGeometry | null {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  // Cepol: dua bola rambut berserat di titik ikatan.
-  if (gaya === 'cepol') {
-    const bagian = [geo];
-    for (const sisi of [-1, 1]) {
-      const b = new THREE.SphereGeometry(0.14, 18, 14);
-      const p = kepala(arah(0.26 * PI, sisi * 0.95), 1.32);
-      b.translate(p.x, p.y, p.z);
-      bagian.push(b);
+  // Bentuk tambahan dari bola-bola berserat: dua cepol, sanggul di ubun-ubun, atau ruas kepang yang menjuntai.
+  const bola = (r: number, p: V, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry => { const b = new THREE.SphereGeometry(r, 18, 14); b.scale(sx, sy, sz); b.translate(p.x, p.y, p.z); return b; };
+  const ekstra: THREE.BufferGeometry[] = [];
+  if (gaya === 'cepol') for (const sisi of [-1, 1]) ekstra.push(bola(0.14, kepala(arah(0.26 * PI, sisi * 0.95), 1.32)));
+  if (gaya === 'sanggul') ekstra.push(bola(0.16, kepala(arah(0.14 * PI, PI), 1.38), 1, 0.85, 1));
+  if (gaya === 'kepang') {
+    const pangkal = kepala(arah(0.6 * PI, PI), 1.1);
+    for (let i = 0; i < 7; i++) {
+      // ruas berselang-seling kiri-kanan, mengecil ke bawah, sedikit menjauh dari punggung
+      const r = 0.075 - i * 0.005, p = pangkal.clone().add(new THREE.Vector3((i % 2 ? 1 : -1) * 0.022, -0.06 - i * 0.085, -0.03 - i * 0.012));
+      ekstra.push(bola(r, p, 1, 1.3, 0.85));
     }
-    const gabung = gabungSederhana(bagian);
+  }
+  if (ekstra.length) {
+    const gabung = gabungSederhana([geo, ...ekstra]);
     cache.set(gaya, gabung);
     return gabung;
   }

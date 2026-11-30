@@ -174,6 +174,15 @@ const SEPATU_TINGGI: Baris[] = [
 /* Gaya Pebble Studio (creator 2026-11-30): pakaian dan celana baru, dibangun dari tabung yang sama dengan badan. */
 /** Kaos crop: berhenti di atas pusar, perut kulit terlihat di bawahnya. */
 const KAOS_CROP: Baris[] = [B(1.05, TUTUP), ...TORSO.slice(3, -1).map((r) => lebihkan(r, 0.014)), B(1.54, TUTUP)];
+/** Sports bra dan crop tank: bagian atas tanktop yang berhenti di bawah dada / di atas pusar. */
+const BAHU_TANK: Baris[] = [B(1.42, T(0.2, 0.03, 0.05), T(0.115, 0.025, 0.02)), B(1.49, T(0.085, 0.01, 0.01), T(0.08, 0.01, 0.005)), B(1.54, TUTUP)];
+const KAOS_BRA: Baris[] = [B(1.18, TUTUP), lebihkan(TORSO[5] as Baris, 0.014), ...BAHU_TANK];
+const KAOS_TANK_CROP: Baris[] = [B(1.06, TUTUP), ...TORSO.slice(4, 6).map((r) => lebihkan(r, 0.014)), ...BAHU_TANK];
+/** Rok olahraga (skort): melebar dari pinggang ke paha, celana pendek ketat di dalamnya. */
+const ROK: Baris[] = [
+  B(0.99, T(0.19, 0.15, 0), T(0.142, 0.16, 0), T(0, 0.1)), B(0.9, T(0.215, 0.15, 0), T(0.165, 0.16, 0), T(0, 0.09)),
+  B(0.78, T(0.255, 0.15, 0), T(0.2, 0.15, 0), T(0, 0.06)), B(0.68, T(0.28, 0.15, 0), T(0.22, 0.15, 0), T(0, 0.04)),
+];
 /** Legging: menempel di kaki sampai pergelangan. */
 const CELANA_LEGGING: Baris[] = [
   B(0.035, TUTUP), B(0, T(0.122, 0.035, 0.025)), B(-0.18, T(0.114, 0.035, 0.03)), B(-0.36, T(0.087, 0.025, 0.015)), B(-0.5, T(0.081, 0.025, 0.015)), B(-0.57, T(0.058, 0.012, 0.005)), B(-0.572, TUTUP),
@@ -210,7 +219,7 @@ let G: {
   jempol: THREE.BufferGeometry; telinga: THREE.BufferGeometry; mata: THREE.BufferGeometry;
   alis: THREE.BufferGeometry; pipi: THREE.BufferGeometry; mulut: THREE.BufferGeometry;
   sol: THREE.BufferGeometry; mansetHoodie: THREE.BufferGeometry;
-  kaosCrop: THREE.BufferGeometry; celanaLegging: THREE.BufferGeometry; celanaLonggar: THREE.BufferGeometry; celanaKompresi: THREE.BufferGeometry;
+  kaosCrop: THREE.BufferGeometry; kaosBra: THREE.BufferGeometry; kaosTankCrop: THREE.BufferGeometry; rok: THREE.BufferGeometry; celanaLegging: THREE.BufferGeometry; celanaLonggar: THREE.BufferGeometry; celanaKompresi: THREE.BufferGeometry;
 } | null = null;
 const rambut = new Map<string, THREE.BufferGeometry>();
 function geo() {
@@ -223,7 +232,7 @@ function geo() {
     jempol: new THREE.SphereGeometry(0.03, 8, 6), telinga: new THREE.SphereGeometry(0.055, 10, 8),
     mata: new THREE.SphereGeometry(0.072, 14, 10),
     alis: new THREE.CapsuleGeometry(0.012, 0.07, 3, 6), pipi: new THREE.CircleGeometry(0.055, 14), mulut: new THREE.PlaneGeometry(0.13, 0.065),
-    kaosCrop: tabung(KAOS_CROP), celanaLegging: tabung(CELANA_LEGGING, false), celanaLonggar: tabung(CELANA_LONGGAR, false), celanaKompresi: tabung(CELANA_KOMPRESI, false),
+    kaosCrop: tabung(KAOS_CROP), kaosBra: tabung(KAOS_BRA), kaosTankCrop: tabung(KAOS_TANK_CROP), rok: tabung(ROK), celanaLegging: tabung(CELANA_LEGGING, false), celanaLonggar: tabung(CELANA_LONGGAR, false), celanaKompresi: tabung(CELANA_KOMPRESI, false),
     sol: new RoundedBoxGeometry(0.21, 0.07, 0.4, 3, 0.032), mansetHoodie: new THREE.TorusGeometry(0.07, 0.018, 8, 16).rotateX(Math.PI / 2),
   };
   return G;
@@ -385,6 +394,7 @@ function detailBaju(baju: GayaBaju): Potong[] {
   const kerah = (r: number, t: number, slot: number): Potong => ({ g: new THREE.TorusGeometry(r, t, 8, 20), slot, m: m(0, 1.47, -0.01, new THREE.Euler(PI / 2 + 0.12, 0, 0), new THREE.Vector3(1.15, 1, 1)) });
   const lis = (slot: number): Potong => ({ g: new THREE.TorusGeometry(0.2, 0.028, 8, 24), slot, m: m(0, 0.885, 0.004, new THREE.Euler(PI / 2, 0, 0), new THREE.Vector3(1, 0.74, 1)) });
   if (baju === 'jaket') return [ritsleting(), kerah(0.12, 0.035, SLOT.baju), lis(SLOT.aksen)];
+  if (baju === 'bra') return [{ g: new THREE.TorusGeometry(0.21, 0.022, 8, 24), slot: SLOT.aksen, m: m(0, 1.2, 0.01, new THREE.Euler(PI / 2, 0, 0), new THREE.Vector3(1.08, 0.74, 1)) }];
   if (baju === 'varsity') return [ritsleting(), kerah(0.12, 0.035, SLOT.aksen), lis(SLOT.aksen)];
   if (baju === 'polo') return [kerah(0.13, 0.026, SLOT.aksen), { g: new RoundedBoxGeometry(0.05, 0.14, 0.025, 2, 0.01), slot: SLOT.aksen, m: m(0, 1.38, 0.15, new THREE.Euler(-0.15, 0, 0)) }];
   return [];
@@ -408,17 +418,19 @@ function headphone(): THREE.Group {
   return h;
 }
 
-function geometriBadan(gaya: GayaRambut, baju: GayaBaju, wanita: boolean): THREE.BufferGeometry {
+function geometriBadan(gaya: GayaRambut, baju: GayaBaju, wanita: boolean, rok: boolean): THREE.BufferGeometry {
   const kunciBaju = baju === 'kaos' || baju === 'kaosFtl' || baju === 'lenganPanjang' ? 'kaos' : baju;
-  return ambilGabungan(`badan-${gaya}-${kunciBaju}-${wanita ? 'w' : 'p'}`, () => {
+  return ambilGabungan(`badan-${gaya}-${kunciBaju}-${wanita ? 'w' : 'p'}${rok ? '-rok' : ''}`, () => {
     const g = geo();
     const crop = baju === 'hoodieCrop';
+    const atasan = baju === 'tanktop' ? g.kaosTank : crop ? g.kaosCrop : baju === 'bra' ? g.kaosBra : baju === 'tankCrop' ? g.kaosTankCrop : g.kaos;
     const p: Potong[] = [
-      { g: baju === 'tanktop' ? g.kaosTank : crop ? g.kaosCrop : g.kaos, slot: SLOT.baju }, { g: g.celanaPinggul, slot: SLOT.celana }, { g: g.leher, slot: SLOT.kulit },
+      { g: atasan, slot: SLOT.baju }, { g: g.celanaPinggul, slot: SLOT.celana }, { g: g.leher, slot: SLOT.kulit },
       { g: g.kepala, slot: SLOT.kulit, m: MATRIKS_KEPALA },
     ];
     // Perut di bawah kaos crop: badan kulit di bawah pakaian.
-    if (crop) p.push({ g: g.torso, slot: SLOT.kulit });
+    if (crop || baju === 'bra' || baju === 'tankCrop') p.push({ g: g.torso, slot: SLOT.kulit });
+    if (rok) p.push({ g: g.rok, slot: SLOT.celana });
     if (baju === 'hoodie' || crop) p.push(...detailHoodie(crop));
     p.push(...detailBaju(baju));
     for (const sx of [-1, 1]) {
@@ -462,7 +474,7 @@ const geometriKaki = (sisi: -1 | 1, celana: GayaCelana, sepatu: GayaSepatu) => a
   if (panjang) p.push({ g: g.celanaPanjang, slot: SLOT.celana });
   if (celana === 'legging') p.push({ g: g.celanaLegging, slot: SLOT.celana });
   if (celana === 'sweat') p.push({ g: g.celanaLonggar, slot: SLOT.celana });
-  if (celana === 'kompresi') p.push({ g: g.celanaKompresi, slot: SLOT.celana });
+  if (celana === 'kompresi' || celana === 'rok') p.push({ g: g.celanaKompresi, slot: SLOT.celana });
   // Garis samping (jogger dan track) di sisi luar kaki, manset pergelangan (jogger dan kargo), saku kargo di paha luar.
   if (celana === 'jogger' || celana === 'track') p.push({ g: geoRambut(`garisCelana${celana}`, () => new RoundedBoxGeometry(0.02, 0.52, celana === 'track' ? 0.05 : 0.035, 2, 0.008)), slot: SLOT.aksen, m: geser(sisi * 0.118, -0.27, 0) });
   if (celana === 'jogger' || celana === 'kargo') p.push({ g: geoRambut('mansetCelana', () => new THREE.TorusGeometry(0.07, 0.016, 8, 18).rotateX(PI / 2)), slot: SLOT.celana, m: geser(0, -0.56, 0) });
@@ -513,7 +525,7 @@ export function buatAvatar(pr: Profil): Avatar {
   };
 
   const wanita = pr.gender === 'wanita';
-  pasang(badan, geometriBadan(pr.gayaRambut, pr.gayaBaju, wanita));
+  pasang(badan, geometriBadan(pr.gayaRambut, pr.gayaBaju, wanita, pr.gayaCelana === 'rok'));
   const geoRambutnya = geometriRambut(pr.gayaRambut);
   if (geoRambutnya) {
     const r = new THREE.Mesh(geoRambutnya, bahanRambut(pr.rambut));

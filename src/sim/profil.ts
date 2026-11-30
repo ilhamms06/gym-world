@@ -4,9 +4,9 @@ export type Bentuk = 'kurus' | 'normal' | 'gemuk';
  * Daftar gaya. Urutan bebas, tetapi nilai yang sudah tersimpan di cloud tidak boleh dihapus (profil lama harus tetap terbaca).
  * Gaya Pebble Studio (creator 2026-11-30) ditambahkan di akhir tiap daftar.
  */
-export const GAYA_RAMBUT_ID = ['jambul', 'pendek', 'botak', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir', 'cepol', 'bob'] as const;
-export const GAYA_BAJU_ID = ['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang', 'hoodie', 'jaket', 'hoodieCrop', 'polo', 'varsity'] as const;
-export const GAYA_CELANA_ID = ['pendek', 'pendekGaris', 'capri', 'panjang', 'jogger', 'track', 'legging', 'kargo', 'sweat', 'kompresi'] as const;
+export const GAYA_RAMBUT_ID = ['jambul', 'pendek', 'botak', 'cepak', 'poni', 'belah', 'jabrik', 'kuncir', 'cepol', 'bob', 'slick', 'panjang', 'gelombang', 'kepang', 'pixie', 'sanggul'] as const;
+export const GAYA_BAJU_ID = ['kaos', 'kaosFtl', 'tanktop', 'lenganPanjang', 'hoodie', 'jaket', 'hoodieCrop', 'polo', 'varsity', 'bra', 'tankCrop'] as const;
+export const GAYA_CELANA_ID = ['pendek', 'pendekGaris', 'capri', 'panjang', 'jogger', 'track', 'legging', 'kargo', 'sweat', 'kompresi', 'rok'] as const;
 export const GAYA_SEPATU_ID = ['sneaker', 'hightop', 'knit', 'court', 'slipon', 'crossfit', 'retro', 'angkat'] as const;
 export const GENDER_ID = ['pria', 'wanita'] as const;
 /** Goal latihan; menentukan bentuk tubuh awal karakter baru (lihat BENTUK_GOAL). */

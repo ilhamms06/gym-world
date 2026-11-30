@@ -144,7 +144,6 @@ export function layarKarakter(awal: Profil, opsi: {
   ubah?: { onBatal: () => void };
 }): void {
   const pr: Profil = { ...awal };
-  if (!pr.nama && !opsi.ubah) pr.nama = NAMA_ACAK[pr.gender][0] as string;
   let langkah = 1, kat: KategoriCreator = 'rambut';
   const ubah = (f: Partial<Profil>) => { Object.assign(pr, f); opsi.onUbah({ ...pr }); };
 
@@ -193,8 +192,15 @@ export function layarKarakter(awal: Profil, opsi: {
       b.onclick = () => {
         if (pr.gender === gd) return;
         opsi.klik();
-        const lamaAcak = NAMA_ACAK[pr.gender].includes(pr.nama);
-        ubah({ gender: gd, ...GAYA_GENDER[gd], ...(lamaAcak || !pr.nama ? { nama: NAMA_ACAK[gd][0] as string } : {}) });
+        // Katalog pria dan wanita berbeda: gaya yang tidak ada di katalog gender baru diganti gaya bawaannya.
+        const baru = CREATOR[gd], awal = GAYA_GENDER[gd];
+        const ada = (k: KategoriCreator, id: string) => (baru[k].item as { id: string }[]).some((i) => i.id === id);
+        ubah({
+          gender: gd,
+          gayaRambut: ada('rambut', pr.gayaRambut) ? pr.gayaRambut : awal.gayaRambut,
+          gayaBaju: ada('baju', pr.gayaBaju) ? pr.gayaBaju : awal.gayaBaju,
+          gayaCelana: ada('celana', pr.gayaCelana) ? pr.gayaCelana : awal.gayaCelana,
+        });
         isi();
       };
       pilihan.append(b);
@@ -205,11 +211,11 @@ export function layarKarakter(awal: Profil, opsi: {
     const tabs = h('div', 'ccTabs');
     for (const k of ['rambut', 'baju', 'celana', 'sepatu'] as const) {
       const b = h('button', `ccTab${k === kat ? ' on' : ''}`);
-      b.innerHTML = IKON_TAB[k]; b.append(h('span', '', CREATOR[k].label));
+      b.innerHTML = IKON_TAB[k]; b.append(h('span', '', CREATOR[pr.gender][k].label));
       b.onclick = () => { opsi.klik(); kat = k; isi(); };
       tabs.append(b);
     }
-    const data = CREATOR[kat] as IsiKategori<string>, kunci = KUNCI_GAYA[kat];
+    const data = CREATOR[pr.gender][kat] as IsiKategori<string>, kunci = KUNCI_GAYA[kat];
     const kisi = h('div', 'ccKisi');
     for (const it of data.item) {
       const dipilih = (pr[kunci] as string) === it.id;
@@ -295,7 +301,7 @@ export function layarKarakter(awal: Profil, opsi: {
     goal.append(gKiri, h('span', 'ccKetGoal', gl.ket));
     const kisi = h('div', 'ccKisi2');
     for (const k of ['rambut', 'baju', 'celana', 'sepatu'] as const) {
-      const data = CREATOR[k] as IsiKategori<string>;
+      const data = CREATOR[pr.gender][k] as IsiKategori<string>;
       const sel = h('div', 'ccBaris kecil');
       const titikWarna = h('i', 'ccTitikWarna'); titikWarna.style.background = css(pr[k]);
       const isiSel = h('div'); isiSel.append(h('small', '', data.label.charAt(0) + data.label.slice(1).toLowerCase()));
