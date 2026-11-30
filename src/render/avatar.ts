@@ -124,8 +124,9 @@ const TORSO: Baris[] = [
 ];
 const lebihkan = (r: Baris, e: number): Baris => ({ ...r, w: T(r.w[0] + e, r.w[1], r.w[2]), d: T(r.d[0] + e, r.d[1], r.d[2]) });
 const KAOS: Baris[] = [B(0.855, TUTUP), ...TORSO.slice(2, -1).map((r) => lebihkan(r, 0.012)), B(1.54, TUTUP)];
+// Bagian bawah pinggul turun dan melebar sampai pangkal paha, supaya tidak ada celah kulit antara pinggul dan pipa celana.
 const CELANA_PINGGUL: Baris[] = [
-  B(0.735, TUTUP), B(0.775, T(0.135, 0.04), T(0.105, 0.03), T(0, 0.015)), B(0.86, T(0.19, 0.12), T(0.14, 0.11), T(0, 0.07)),
+  B(0.69, TUTUP), B(0.72, T(0.17, 0.04), T(0.115, 0.03), T(0, 0.015)), B(0.78, T(0.2, 0.06), T(0.13, 0.05), T(0, 0.03)), B(0.86, T(0.19, 0.12), T(0.14, 0.11), T(0, 0.07)),
   B(0.95, T(0.186, 0.15), T(0.14, 0.16), T(0, 0.1)), B(0.96, TUTUP),
 ];
 const LEHER: Baris[] = [B(1.42, TUTUP), B(1.45, T(0.075, 0.025, 0.01)), B(1.62, T(0.07, 0.02, 0.008)), B(1.66, TUTUP)];
@@ -145,7 +146,7 @@ const KAKI: Baris[] = [
   B(-0.5, T(0.075, 0.025, 0.015)), B(-0.62, T(0.05, 0.012, 0.005)), B(-0.65, TUTUP),
 ];
 const CELANA_PENDEK: Baris[] = [
-  B(0.035, TUTUP), B(0, T(0.127, 0.035, 0.025)), B(-0.18, T(0.12, 0.035, 0.03)), B(-0.3, T(0.105, 0.03, 0.025)), B(-0.302, TUTUP),
+  B(0.12, TUTUP), B(0.08, T(0.127, 0.035, 0.025)), B(0, T(0.127, 0.035, 0.025)), B(-0.18, T(0.12, 0.035, 0.03)), B(-0.3, T(0.105, 0.03, 0.025)), B(-0.302, TUTUP),
 ];
 const SEPATU: Baris[] = [
   B(-0.565, TUTUP), B(-0.58, T(0.062, 0.01), T(0.062, 0.01)), B(-0.66, T(0.085, 0.015), T(0.12, 0.015), T(0.035)),
@@ -161,10 +162,10 @@ const LENGAN_PANJANG: Baris[] = [
 const GARIS_LENGAN: Baris[] = [B(-0.172, TUTUP), B(-0.175, T(0.104, 0.02, 0.038)), B(-0.2, T(0.101, 0.019, 0.034)), B(-0.203, TUTUP)];
 const GARIS_CELANA: Baris[] = [B(-0.238, TUTUP), B(-0.241, T(0.118, 0.033, 0.028)), B(-0.268, T(0.113, 0.032, 0.027)), B(-0.271, TUTUP)];
 const CELANA_CAPRI: Baris[] = [
-  B(0.035, TUTUP), B(0, T(0.127, 0.035, 0.025)), B(-0.18, T(0.12, 0.035, 0.03)), B(-0.36, T(0.092, 0.025, 0.015)), B(-0.46, T(0.088, 0.025, 0.015)), B(-0.462, TUTUP),
+  B(0.12, TUTUP), B(0.08, T(0.127, 0.035, 0.025)), B(0, T(0.127, 0.035, 0.025)), B(-0.18, T(0.12, 0.035, 0.03)), B(-0.36, T(0.092, 0.025, 0.015)), B(-0.46, T(0.088, 0.025, 0.015)), B(-0.462, TUTUP),
 ];
 const CELANA_PANJANG: Baris[] = [
-  B(0.035, TUTUP), B(0, T(0.127, 0.035, 0.025)), B(-0.18, T(0.12, 0.035, 0.03)), B(-0.36, T(0.092, 0.025, 0.015)), B(-0.5, T(0.087, 0.025, 0.015)), B(-0.58, T(0.068, 0.015, 0.008)), B(-0.582, TUTUP),
+  B(0.12, TUTUP), B(0.08, T(0.127, 0.035, 0.025)), B(0, T(0.127, 0.035, 0.025)), B(-0.18, T(0.12, 0.035, 0.03)), B(-0.36, T(0.092, 0.025, 0.015)), B(-0.5, T(0.087, 0.025, 0.015)), B(-0.58, T(0.068, 0.015, 0.008)), B(-0.582, TUTUP),
 ];
 const SEPATU_TINGGI: Baris[] = [
   B(-0.47, TUTUP), B(-0.485, T(0.08, 0.025, 0.015)), B(-0.58, T(0.072, 0.02, 0.01)), B(-0.66, T(0.085, 0.02), T(0.12, 0.015), T(0.035)),
@@ -185,14 +186,14 @@ const ROK: Baris[] = [
 ];
 /** Legging: menempel di kaki sampai pergelangan. */
 const CELANA_LEGGING: Baris[] = [
-  B(0.035, TUTUP), B(0, T(0.122, 0.035, 0.025)), B(-0.18, T(0.114, 0.035, 0.03)), B(-0.36, T(0.087, 0.025, 0.015)), B(-0.5, T(0.081, 0.025, 0.015)), B(-0.57, T(0.058, 0.012, 0.005)), B(-0.572, TUTUP),
+  B(0.12, TUTUP), B(0.08, T(0.122, 0.035, 0.025)), B(0, T(0.122, 0.035, 0.025)), B(-0.18, T(0.114, 0.035, 0.03)), B(-0.36, T(0.087, 0.025, 0.015)), B(-0.5, T(0.081, 0.025, 0.015)), B(-0.57, T(0.058, 0.012, 0.005)), B(-0.572, TUTUP),
 ];
 /** Celana longgar (sweatpants): lebih lebar dan menggembung di pergelangan. */
 const CELANA_LONGGAR: Baris[] = [
-  B(0.035, TUTUP), B(0, T(0.135, 0.035, 0.025)), B(-0.18, T(0.13, 0.035, 0.03)), B(-0.36, T(0.108, 0.025, 0.015)), B(-0.5, T(0.1, 0.025, 0.015)), B(-0.56, T(0.085, 0.015, 0.008)), B(-0.562, TUTUP),
+  B(0.12, TUTUP), B(0.08, T(0.135, 0.035, 0.025)), B(0, T(0.135, 0.035, 0.025)), B(-0.18, T(0.13, 0.035, 0.03)), B(-0.36, T(0.108, 0.025, 0.015)), B(-0.5, T(0.1, 0.025, 0.015)), B(-0.56, T(0.085, 0.015, 0.008)), B(-0.562, TUTUP),
 ];
 /** Celana pendek ketat (compression shorts). */
-const CELANA_KOMPRESI: Baris[] = [B(0.035, TUTUP), B(0, T(0.121, 0.035, 0.025)), B(-0.18, T(0.113, 0.035, 0.03)), B(-0.22, T(0.108, 0.033, 0.028)), B(-0.222, TUTUP)];
+const CELANA_KOMPRESI: Baris[] = [B(0.12, TUTUP), B(0.08, T(0.121, 0.035, 0.025)), B(0, T(0.121, 0.035, 0.025)), B(-0.18, T(0.113, 0.035, 0.03)), B(-0.22, T(0.108, 0.033, 0.028)), B(-0.222, TUTUP)];
 
 /** Kepala: bola yang rahangnya meruncing; lemak melebarkan pipi dan rahang, otot sedikit menegaskan rahang. */
 function titikKepala(dx: number, dy: number, dz: number, L: number, O: number, k = 1): Titik {
