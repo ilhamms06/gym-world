@@ -6,6 +6,7 @@ import { NAMA_VALID } from '../sim/sinkron';
 import { ikon, type NamaIkon } from './ikon';
 import type { Fokus } from '../render/potret3d';
 import { gambarPotret } from './potret';
+import urlLogo from '../assets/main-logo.png';
 
 const akar = () => document.getElementById('layar') as HTMLElement;
 const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
@@ -120,9 +121,10 @@ const CENTANG = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></s
 const FOKUS: Record<KategoriCreator, Fokus> = { rambut: 'kepala', baju: 'baju', celana: 'celana', sepatu: 'sepatu' };
 const KUNCI_GAYA = { rambut: 'gayaRambut', baju: 'gayaBaju', celana: 'gayaCelana', sepatu: 'gayaSepatu' } as const;
 
-/** Logo "GYM WORLD / STUDIO 3D" metalik (dipakai layar masuk, buat karakter, dan pilih club). */
-const logoStudio = (sub = 'STUDIO 3D'): HTMLElement => {
-  const l = h('header', 'ccLogo'); l.append(h('h1', '', 'GYM WORLD'), h('span', '', sub));
+/** Logo Gym World (dipakai layar masuk, buat karakter, dan pilih club). */
+const logoStudio = (): HTMLElement => {
+  const l = h('header', 'ccLogo'); const img = h('img'); img.src = urlLogo; img.alt = 'Gym World'; img.draggable = false;
+  l.append(img);
   return l;
 };
 /** Tombol miring gaya game; teks di dalam span supaya tidak ikut miring. */

@@ -8,14 +8,9 @@
 .ccLabel.redup{color:#94a3b8}
 .cc svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-/* logo metalik kiri atas */
-.ccLogo,body:not([data-mode=main]) .logo{position:absolute;left:calc(28px + env(safe-area-inset-left));top:calc(24px + env(safe-area-inset-top));pointer-events:none;text-align:left;transform:none;
-  -webkit-text-stroke:0;text-shadow:none;font:inherit}
-.ccLogo h1,body:not([data-mode=main]) .logo b{display:block;margin:0;font:italic 800 56px/0.88 'Barlow Condensed',sans-serif;letter-spacing:.025em;
-  background:linear-gradient(180deg,#FFFFFF 0%,#E2E8F0 52%,#94A3B8 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
-  filter:drop-shadow(0 3px 0 #0B1120) drop-shadow(0 8px 18px rgba(0,0,0,.6))}
-.ccLogo span,body:not([data-mode=main]) .logo span{display:block;margin:4px 2px 0 0;text-align:right;font:italic 700 14px 'Barlow Condensed',sans-serif;letter-spacing:.22em;color:#e2e8f0;
-  -webkit-text-fill-color:#e2e8f0;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85))}
+/* logo kiri atas */
+.ccLogo{position:absolute;left:calc(24px + env(safe-area-inset-left));top:calc(18px + env(safe-area-inset-top));pointer-events:none;margin:0}
+.ccLogo img{display:block;height:132px;width:auto;user-select:none;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
 
 /* kanan atas: suara, judul langkah, titik langkah */
 .ccLangkah{position:absolute;top:calc(24px + env(safe-area-inset-top));right:calc(28px + env(safe-area-inset-right));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
@@ -168,10 +163,10 @@ body:not([data-mode=main]) .info span{background:var(--ccKobalt);color:#fff;bord
 body[data-mode=club] .profilBar{left:auto;right:calc(14px + env(safe-area-inset-right));justify-content:flex-end;gap:10px}
 
 /* ---------- layar sempit dan HP ---------- */
-@media (max-width:1023px){.ccAside{width:404px}.ccLogo h1,body:not([data-mode=main]) .logo b{font-size:48px}}
+@media (max-width:1023px){.ccAside{width:404px}.ccLogo img{height:112px}}
 @media (max-width:639px){
-  .ccLogo,body:not([data-mode=main]) .logo{left:calc(20px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top))}
-  .ccLogo h1,body:not([data-mode=main]) .logo b{font-size:36px}.ccLogo span,body:not([data-mode=main]) .logo span{font-size:12px}
+  .ccLogo{left:calc(16px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top))}
+  .ccLogo img{height:76px}
   .ccLangkah{top:calc(16px + env(safe-area-inset-top));right:calc(20px + env(safe-area-inset-right))}.ccBarisJudul h2{font-size:16px}
   .ccAside{top:calc(96px + env(safe-area-inset-top));right:16px;left:16px;width:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
   .ccAside .ccIsi{margin-top:auto;max-height:58vh}
@@ -180,8 +175,8 @@ body[data-mode=club] .profilBar{left:auto;right:calc(14px + env(safe-area-inset-
 }
 /* HP landscape (prioritas): panel kanan dipadatkan, isi bergulir, logo dan judul mengecil */
 @media (orientation:landscape) and (max-height:540px){
-  .ccLogo,body:not([data-mode=main]) .logo{top:calc(8px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left))}
-  .ccLogo h1,body:not([data-mode=main]) .logo b{font-size:30px}.ccLogo span,body:not([data-mode=main]) .logo span{font-size:10px;margin-top:2px}
+  .ccLogo{top:calc(6px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
+  .ccLogo img{height:56px}
   .ccLangkah{top:calc(8px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));flex-direction:row-reverse;align-items:center;gap:12px}
   .ccBarisJudul h2{font-size:15px}.ccTitik button{width:24px;height:24px}
   .ccAside{top:calc(48px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:min(400px,50vw)}

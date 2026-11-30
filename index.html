@@ -24,18 +24,15 @@ html,body{background:#101622}
   background:radial-gradient(ellipse at 50% 40%,#1b2740 0%,#101622 70%);transition:opacity .45s ease}
 .muat.pergi{opacity:0;pointer-events:none}
 .muat[hidden]{display:none}
-.muatLogo{font:italic 800 56px/.88 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.025em;color:#e2e8f0;text-align:right;
-  background:linear-gradient(180deg,#fff 0%,#e2e8f0 52%,#94a3b8 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
-  filter:drop-shadow(0 3px 0 #0b1120) drop-shadow(0 8px 18px rgba(0,0,0,.6))}
-.muatLogo span{display:block;margin-top:4px;font-size:14px;letter-spacing:.22em;-webkit-text-fill-color:#cbd5e1}
+.muatLogo{display:block;height:150px;width:auto;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))}
 .muatPutar{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:#38bdf8;animation:muatPutar .8s linear infinite}
 .muat p{margin:0;font:700 13px 'Plus Jakarta Sans',sans-serif;letter-spacing:.08em;color:#94a3b8;text-transform:uppercase}
 @keyframes muatPutar{to{transform:rotate(360deg)}}
-@media (max-height:540px){.muatLogo{font-size:38px}}
+@media (max-height:540px){.muatLogo{height:96px}}
 </style>
 </head>
 <body data-mode="daftar">
-<div class="muat" id="muat"><div class="muatLogo">GYM WORLD<span>STUDIO 3D</span></div><div class="muatPutar"></div><p id="muatTeks">Menyiapkan gym</p></div>
+<div class="muat" id="muat"><img class="muatLogo" src="/src/assets/main-logo.png" alt="Gym World"><div class="muatPutar"></div><p id="muatTeks">Menyiapkan gym</p></div>
 <script>try{var n=sessionStorage.getItem('gw-pindah');if(n)document.getElementById('muatTeks').textContent='Pindah ke '+n}catch(e){}</script>
 <canvas id="c"></canvas>
 
