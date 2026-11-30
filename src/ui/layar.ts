@@ -76,7 +76,8 @@ export function layarDaftar(opsi: {
     const g = await opsi.onKirimKode(v);
     if (g) { galat.textContent = g; kirim.disabled = false; return; }
     emailTerkirim = v;
-    info.textContent = `Kode dikirim ke ${v}. Cek juga folder spam.`;
+    // Templat email bawaan Supabase (paket Free tanpa SMTP sendiri) berisi tautan; dengan SMTP sendiri berisi kode 6 digit.
+    info.textContent = `Email dikirim ke ${v} (cek juga spam). Buka tautannya di browser ini, atau ketik kodenya di bawah kalau ada.`;
     kode.hidden = false; masuk.hidden = false; kode.focus();
     kirim.textContent = 'KIRIM ULANG';
     setTimeout(() => { kirim.disabled = false; }, 30_000); // jeda agar tidak membanjiri email dan batas laju

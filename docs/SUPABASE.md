@@ -65,8 +65,10 @@ Restart `npm run dev`. Layar masuk sekarang menampilkan "Kirim tautan masuk" dan
 Pemain baru menekan **Main sekarang** dan langsung bermain dengan akun anonim Supabase: akun sungguhan (`is_anonymous = true`), jadi progres dihitung dan disimpan server dan multiplayer jalan. Akun itu bisa disimpan kapan saja lewat Settings, dengan **Simpan dengan Google** (`linkIdentity`) atau **Simpan dengan email** (`updateUser` dan kode 6 digit), tanpa kehilangan progres. Pemain lama masuk dengan Google atau kode 6 digit dari email. Tautan email tidak dipakai lagi, karena tautan terbuka di browser biasa, bukan di PWA yang terpasang.
 
 Pengaturan yang dibutuhkan:
+Status 2026-11-30: langkah 1 dan 2 terpasang lewat Management API dan diuji (akun anonim dibuat, server ruang menerima tokennya). Langkah 3 sampai 5 belum.
+
 1. Migrasi `20261130000000_akun_anonim.sql`: akun anonim tidak boleh menulis `laporan` (sekali pakai, mudah untuk membanjiri moderator). Pasang **sebelum** masuk anonim dinyalakan.
 2. Authentication > Sign In / Providers: **Allow anonymous sign-ins** dan **Allow manual linking** dinyalakan.
-3. Authentication > Emails: templat **Magic Link**, **Confirm signup**, dan **Change Email Address** memuat `{{ .Token }}` (kode 6 digit), bukan hanya tautan.
+3. Authentication > Emails: templat **Magic Link**, **Confirm signup**, dan **Change Email Address** memuat `{{ .Token }}` (kode 6 digit), bukan hanya tautan. **Belum bisa**: paket Free menolak perubahan templat selama memakai pengirim email bawaan (`entitlement_required`). Perlu SMTP sendiri dulu, misalnya Resend (gratis 3.000 email/bulan) dengan domain `hmtech.id` yang DNS-nya sudah di Cloudflare. Sampai itu terpasang, email masih berisi tautan, dan layar memberi tahu pemain untuk membukanya di browser yang sama. Panjang kode sudah 6.
 4. Google: provider Google diaktifkan dengan OAuth client dari Google Cloud (redirect `https://bpehhgcecrggvoowrmxp.supabase.co/auth/v1/callback`).
 5. Opsional, disarankan: Cloudflare Turnstile. Isi variabel GitHub `VITE_TURNSTILE_SITE_KEY` dan deploy dulu, baru nyalakan captcha di Supabase (Authentication > Attack Protection) dengan secret key-nya. Urutan ini penting: captcha yang diwajibkan sebelum klien mengirim token membuat semua pendaftaran gagal.

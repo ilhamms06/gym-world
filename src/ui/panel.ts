@@ -121,7 +121,7 @@ export function panelSimpanEmail(opsi: { kirim: (email: string) => Promise<strin
     galat.textContent = ''; kirim.disabled = true;
     const g = await opsi.kirim(v);
     if (g) { galat.textContent = g; kirim.disabled = false; return; }
-    tujuan = v; info.textContent = `Kode dikirim ke ${v}. Cek juga folder spam.`;
+    tujuan = v; info.textContent = `Email dikirim ke ${v} (cek juga spam). Buka tautannya di browser ini, atau ketik kodenya di bawah kalau ada.`;
     kode.hidden = false; simpan.hidden = false; kirim.hidden = true; kode.focus();
   };
   simpan.onclick = async () => {
