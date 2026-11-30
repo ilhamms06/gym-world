@@ -61,7 +61,33 @@
 <div class="komikWrap" id="komik"></div>
 
 <div class="prompt" id="prompt" style="display:none"><span class="keycap aksen">E</span><span id="promptTeks"></span></div>
-<div class="progres kaca" id="progres" style="display:none"><span id="progresN"></span><div class="trek"><i id="progresI"></i></div><small>Gerak untuk batal</small></div>
+<!-- Panel mini-game saat memakai alat (prototipe: minigame-hud) -->
+<div class="mgHud" id="mgHud" hidden>
+  <div class="kacaKuat mgKartu">
+    <div class="mgKepala">
+      <div class="mgIkonWadah"><div class="mgIkon" id="mgIkon"></div><div class="mgTeks"><h3 id="mgJudul"></h3><p id="mgSub"></p></div></div>
+      <button class="taktil mgKeluar" id="mgKeluar"><span class="keycap kecil">ESC</span><span>Keluar</span></button>
+    </div>
+    <div class="mgStat">
+      <div><small id="mgL1"></small><b class="angka" id="mgV1">0</b></div>
+      <div><small id="mgL2"></small><b class="angka sky" id="mgV2">0</b></div>
+      <div><small id="mgL3"></small><b class="angka mint" id="mgV3">+0 XP</b></div>
+    </div>
+    <div class="mgBar" id="mgBar">
+      <div class="mgTrek"><div class="mgZona" id="mgZona"><i></i></div><div class="mgJarum" id="mgJarum"></div></div>
+      <div class="mgUmpan" id="mgUmpan">Siap</div>
+    </div>
+    <div class="mgYoga" id="mgYoga">
+      <div class="mgNapasWadah"><div class="mgCincin"></div><div class="mgNapas" id="mgNapas"></div><span id="mgNapasLabel">TAHAN</span></div>
+      <div class="mgUmpanYoga" id="mgUmpanYoga">Tahan Spasi untuk menarik napas</div>
+    </div>
+    <div class="mgSofa" id="mgSofa">
+      <div class="mgPetir"><svg class="ik" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+      <p class="judulSofa">Mengisi Energi</p><p class="ketSofa">Santai di sofa bouclé sampai energi penuh.</p>
+    </div>
+    <button class="cta mgAksi" id="mgAksi"><span class="keycap">SPASI</span><span id="mgAksiLabel">STEP</span></button>
+  </div>
+</div>
 
 <div class="hudBawah">
   <div class="bawahKiri">

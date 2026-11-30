@@ -3,6 +3,7 @@
  * dan meneruskan pesan server ke pemanggil. Menyambung ulang sendiri dengan jeda bertambah kalau putus.
  */
 import { HZ_SIARAN, type EmoteKode, type Hello, type InfoPemain, type PesanServer, type PoseKode, type Siaran } from '../sim/protokol';
+import type { KategoriGaya, Nilai } from '../data/mini';
 import type { Pemain } from '../sim/state';
 
 export type StatusRuang = 'menyambung' | 'online' | 'putus' | 'ditolak';
@@ -34,6 +35,9 @@ export interface OpsiRuang {
   saatSpot: (m: Extract<PesanServer, { t: 'spot' }>) => void;
   saatSpotLepas: (alat: string, id: string) => void;
   saatSpotOk: (m: Extract<PesanServer, { t: 'spotOk' }>) => void;
+  /** Progres resmi dari server setelah rep, tick, napas, atau beli. */
+  saatProgres: (m: Extract<PesanServer, { t: 'progres' }>) => void;
+  saatBeliDitolak: (alasan: string) => void;
 }
 
 export interface Ruang {
@@ -57,6 +61,11 @@ export interface Ruang {
   batalAntre(): void;
   spot(alat: string): void;
   lepasSpot(): void;
+  /** Mini-game: satu ketukan timing bar, satu tick pace bar atau sofa, satu napas yoga. */
+  rep(alat: string, nilai: Nilai): void;
+  tick(alat: string, zona: boolean): void;
+  napas(alat: string, nilai: 'sempurna' | 'tenang' | 'gagal'): void;
+  beli(kategori: KategoriGaya, warna: number): void;
   tutup(): void;
 }
 
@@ -78,6 +87,10 @@ export function sambungRuang(o: OpsiRuang): Ruang {
     batalAntre() { kirim({ t: 'batalAntre' }); },
     spot(alat) { kirim({ t: 'spot', alat }); },
     lepasSpot() { kirim({ t: 'lepasSpot' }); },
+    rep(alat, nilai) { kirim({ t: 'rep', alat, nilai }); },
+    tick(alat, zona) { kirim({ t: 'tick', alat, zona }); },
+    napas(alat, nilai) { kirim({ t: 'napas', alat, nilai }); },
+    beli(kategori, warna) { kirim({ t: 'beli', kategori, warna }); },
     tutup() { sengaja = true; clearTimeout(timer); ws?.close(1000, 'selesai'); ws = null; },
   };
   const kirim = (m: object): void => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
@@ -127,6 +140,8 @@ export function sambungRuang(o: OpsiRuang): Ruang {
       case 'spot': r.spotter.set(m.alat, m.id); o.saatSpot(m); break;
       case 'spotLepas': r.spotter.delete(m.alat); o.saatSpotLepas(m.alat, m.id); break;
       case 'spotOk': o.saatSpotOk(m); break;
+      case 'progres': o.saatProgres(m); break;
+      case 'beliDitolak': o.saatBeliDitolak(m.alasan); break;
       case 'galat':
         if (KODE_FATAL.has(m.kode)) { fatal = true; o.saatStatus('ditolak', m.pesan); } else o.saatStatus('putus', m.pesan);
         break;

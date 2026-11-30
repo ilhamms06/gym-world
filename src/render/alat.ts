@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { JenisAlat } from '../data/alat';
 import { balok, bola, kapsul, nyala, pelatTebal, PEBBLE, silinder, tabungKurva, tekstur } from './bahan';
 import { mandiri } from './gabung';
+import { matrasYoga, sofaBoucle } from './perabot';
 
 const SLATE = PEBBLE.slate, PUTIH = PEBBLE.putih, KROM = PEBBLE.krom, KARET = PEBBLE.karet, JOK = PEBBLE.jok;
 /** Pelat beban dan aksen (porsi 10% palet): koral, biru langit, kuning, nila. */
@@ -183,7 +184,11 @@ function elips(g: THREE.Group): void {
   }
 }
 
-const PEMBUAT: Record<JenisAlat, (g: THREE.Group) => void> = { treadmill, bench, rak, cable, sepeda, smith, elips };
+/** Matras yoga dan sofa lounge berwujud perabot studio yang sama; sebagai alat mereka bisa dipakai mini-game. */
+const yoga = (g: THREE.Group): void => matrasYoga(g, { jenis: 'matrasYoga', x: 0, z: 0, rot: 0, lantai: 0, warna: 0x7dd3fc });
+const sofa = (g: THREE.Group): void => sofaBoucle(g);
+
+const PEMBUAT: Record<JenisAlat, (g: THREE.Group) => void> = { treadmill, bench, rak, cable, sepeda, smith, elips, yoga, sofa };
 
 export function buatAlat(j: JenisAlat): THREE.Group {
   const g = new THREE.Group();

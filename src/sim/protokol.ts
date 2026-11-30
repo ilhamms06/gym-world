@@ -9,6 +9,8 @@ import { dalamGedung, lantaiDari, tinggiTanah } from './lantai';
 import type { Profil } from './profil';
 import { NAMA_VALID, SkemaPenampilan } from './sinkron';
 import type { Hasil, Pemain } from './state';
+import { NILAI } from '../data/mini';
+import type { HasilMain } from './latihan';
 
 export const KAPASITAS_RUANG = 20;
 /** Frekuensi kirim posisi klien dan siaran server (Hz). */
@@ -51,7 +53,12 @@ export const SkemaBatalAntre = z.object({ t: z.literal('batalAntre') });
 /** Jadi spotter di alat yang sedang dipakai orang lain, dan berhenti jadi spotter. */
 export const SkemaSpot = z.object({ t: z.literal('spot'), alat: z.string().min(1).max(40) });
 export const SkemaLepasSpot = z.object({ t: z.literal('lepasSpot') });
-export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai, SkemaBatal, SkemaEmote, SkemaChat, SkemaAntre, SkemaBatalAntre, SkemaSpot, SkemaLepasSpot]);
+/* Mini-game Pebble Studio: satu ketukan timing bar, satu tick pace bar atau sofa, satu napas yoga, dan beli di toko gaya. */
+export const SkemaRep = z.object({ t: z.literal('rep'), alat: z.string().min(1).max(40), nilai: z.enum(NILAI) });
+export const SkemaTick = z.object({ t: z.literal('tick'), alat: z.string().min(1).max(40), zona: z.boolean() });
+export const SkemaNapas = z.object({ t: z.literal('napas'), alat: z.string().min(1).max(40), nilai: z.enum(['sempurna', 'tenang', 'gagal']) });
+export const SkemaBeli = z.object({ t: z.literal('beli'), kategori: z.enum(['baju', 'rambut', 'sepatu']), warna: z.number().int().min(0).max(0xffffff) });
+export const SkemaPesanKlien = z.discriminatedUnion('t', [SkemaHello, SkemaPos, SkemaPakai, SkemaSelesai, SkemaBatal, SkemaEmote, SkemaChat, SkemaAntre, SkemaBatalAntre, SkemaSpot, SkemaLepasSpot, SkemaRep, SkemaTick, SkemaNapas, SkemaBeli]);
 export type PesanKlien = z.infer<typeof SkemaPesanKlien>;
 export type Hello = z.infer<typeof SkemaHello>;
 
@@ -92,6 +99,10 @@ export type PesanServer =
   | { t: 'spotLepas'; alat: string; id: string }
   /** Untuk spotter saat tugasnya berakhir. `hasil` dan `saya` ada kalau akun dan latihan pengangkat sah. */
   | { t: 'spotOk'; alat: string; sah: boolean; hasil?: { xp: number; naikLv: boolean }; saya?: Pemain }
+  /** Progres resmi setelah rep, tick, napas, atau beli (hanya pemain akun). `hasil` = yang baru didapat. */
+  | { t: 'progres'; saya: Pemain; hasil?: HasilMain; sumber: 'rep' | 'tick' | 'napas' | 'beli' }
+  /** Beli di toko ditolak: 'koin kurang', 'sudah punya', 'tidak ada', atau 'sibuk'. */
+  | { t: 'beliDitolak'; alasan: string }
   | { t: 'galat'; kode: 'penuh' | 'butuh-akun' | 'token' | 'profil' | 'club' | 'format' | 'laju' | 'server' | 'konfigurasi'; pesan: string };
 
 /* ---------- aturan ---------- */

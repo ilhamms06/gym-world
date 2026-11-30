@@ -1,6 +1,7 @@
 /** Keadaan pemain dan aturan latihan. Murni: tanpa three, DOM, atau Math.random. */
 import type { DefAlat, NamaStat } from '../data/alat';
 import { BENTUK_AWAL, TUBUH } from '../data/tubuh';
+import { KOIN_AWAL } from '../data/mini';
 import type { Bentuk } from './profil';
 
 export const ENERGI_MAKS = 100;
@@ -11,10 +12,22 @@ export interface Pemain {
   kekuatan: number; stamina: number; sesi: number;
   /** komposisi tubuh 0..1; menentukan bentuk avatar */
   lemak: number; otot: number;
+  /** Pebble Studio: koin untuk toko gaya, kalori terbakar, XP per kategori, total rep dan jarak lari */
+  koin: number; kkal: number;
+  xpKat: { kekuatan: number; kardio: number; kelenturan: number };
+  rep: number; jarak: number;
+  /** target harian: `hari` = tanggal WIB (YYYY-MM-DD) tempat `nilai` berlaku; target lain hari dimulai dari nol */
+  target: { hari: string; nilai: Partial<Record<string, number>>; beres: string[] };
+  /** warna toko yang sudah dibeli, 'kategori:warna' (warna gratis tidak dicatat) */
+  milik: string[];
 }
 
 export const pemainBaru = (bentuk: Bentuk = 'normal'): Pemain => ({
-  lv: 1, xp: 0, energi: ENERGI_MAKS, kekuatan: 1, stamina: 1, sesi: 0, ...BENTUK_AWAL[bentuk],
+  lv: 1, xp: 0, energi: ENERGI_MAKS, kekuatan: 1, stamina: 1, sesi: 0, ...BENTUK_AWAL[bentuk], ...ekonomiBaru(),
+});
+/** Bagian Pebble Studio dari pemain baru; juga pengisi untuk progres lama yang belum punya bidang ini. */
+export const ekonomiBaru = (): Pick<Pemain, 'koin' | 'kkal' | 'xpKat' | 'rep' | 'jarak' | 'target' | 'milik'> => ({
+  koin: KOIN_AWAL, kkal: 0, xpKat: { kekuatan: 0, kardio: 0, kelenturan: 0 }, rep: 0, jarak: 0, target: { hari: '', nilai: {}, beres: [] }, milik: [],
 });
 
 export const bentukAwal = (b: Bentuk) => ({ ...BENTUK_AWAL[b] });

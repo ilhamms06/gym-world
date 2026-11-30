@@ -6,7 +6,7 @@
 import type { DefAlat } from '../../src/data/alat';
 import type { Bentuk } from '../../src/sim/profil';
 import { pemainDariCloud } from '../../src/sim/sinkron';
-import { pemainBaru, VERSI_SIMPANAN, type Hasil, type Pemain } from '../../src/sim/state';
+import { pemainBaru, VERSI_SIMPANAN, type Pemain } from '../../src/sim/state';
 import type { Env } from './env';
 
 export interface BarisProgres { p: Pemain; rev: number }
@@ -62,11 +62,12 @@ export async function tulisProgres(env: Env, id: string, p: Pemain, revLama: num
 }
 
 /** Catatan latihan; kegagalannya tidak mengubah progres, jadi hanya dicoba sekali. */
-export async function catatLog(env: Env, id: string, club: string, alat: DefAlat, h: Hasil): Promise<void> {
+/** Satu sesi latihan (dari mulai pakai sampai keluar) dengan total XP-nya. */
+export async function catatLog(env: Env, id: string, club: string, alat: DefAlat, xp: number): Promise<void> {
   try {
     await fetch(`${dasar(env)}/log_latihan`, {
       method: 'POST', headers: kepala(env), signal: jeda(),
-      body: JSON.stringify({ user_id: id, club, jenis: alat.jenis, stat: h.stat, xp: Math.min(1000, h.xp) }),
+      body: JSON.stringify({ user_id: id, club, jenis: alat.jenis, stat: alat.stat, xp: Math.min(1000, Math.round(xp)) }),
     });
   } catch { /* log hanya catatan */ }
 }

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { Profil } from './profil';
 import { migrasi } from './migrasi';
 import { ENERGI_MAKS, VERSI_SIMPANAN, type Pemain } from './state';
+import { KOIN_AWAL } from '../data/mini';
 
 /** Sama dengan batasan `nama_valid` di migrasi SQL: huruf, angka, spasi, titik, garis bawah, strip; 2 sampai 20. */
 export const NAMA_VALID = /^[\p{L}\p{N} ._-]{2,20}$/u;
@@ -22,6 +23,12 @@ export const SkemaPemain = z.object({
   lv: z.number().int().min(1).max(999), xp: z.number().min(0), energi: z.number().min(0).max(ENERGI_MAKS),
   kekuatan: z.number().min(1).max(10000), stamina: z.number().min(1).max(10000), sesi: z.number().int().min(0),
   lemak: z.number().min(0).max(1), otot: z.number().min(0).max(1),
+  // Bidang Pebble Studio berisi bawaan: progres lama tanpa bidang ini tetap terbaca, jadi versi simpanan tidak perlu naik.
+  koin: z.number().int().min(0).max(1e9).default(KOIN_AWAL), kkal: z.number().min(0).default(0),
+  xpKat: z.object({ kekuatan: z.number().min(0), kardio: z.number().min(0), kelenturan: z.number().min(0) }).default({ kekuatan: 0, kardio: 0, kelenturan: 0 }),
+  rep: z.number().int().min(0).default(0), jarak: z.number().min(0).default(0),
+  target: z.object({ hari: z.string().max(10), nilai: z.record(z.string(), z.number().min(0)), beres: z.array(z.string().max(20)).max(20) }).default({ hari: '', nilai: {}, beres: [] }),
+  milik: z.array(z.string().max(20)).max(100).default([]),
 });
 
 /** Baris tabel `profil` dari profil permainan. */

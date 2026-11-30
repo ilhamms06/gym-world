@@ -188,3 +188,82 @@ body:not([data-online]) :is(.sosial,.emoteTray,.chatBar){display:none!important}
   .dialog{bottom:calc(8px + env(safe-area-inset-bottom));width:min(520px,calc(100vw - 260px))}
   #dialogPotret{width:56px;height:56px}.dialog p{font-size:13px;min-height:0}
 }
+
+/* ---------- panel mini-game (prototipe: minigame-hud) ---------- */
+.mgHud{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;width:min(92vw,420px)}
+.mgHud[hidden]{display:none}
+body:not([data-mode=main]) .mgHud{display:none!important}
+.mgKartu{border-radius:24px;padding:20px}
+.mgKepala{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.mgIkonWadah{display:flex;align-items:center;gap:12px;min-width:0}
+.mgIkon{width:40px;height:40px;border-radius:16px;flex:none;display:grid;place-items:center;background:rgba(14,165,233,.2);border:1px solid rgba(56,189,248,.3);color:var(--sky3)}
+.mgIkon .ik{width:20px;height:20px}
+.mgTeks{min-width:0}
+.mgTeks h3{margin:0;font-size:16px;font-weight:800;color:#fff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgTeks p{margin:2px 0 0;font-size:11px;font-weight:500;color:var(--sl3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgKeluar{border-radius:9999px;padding:6px 12px;display:flex;align-items:center;gap:6px;font:700 12px 'Plus Jakarta Sans',sans-serif;flex:none}
+.keycap.kecil{height:16px;min-width:0;padding:0 6px;font-size:9px}
+.mgStat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.mgStat>div{border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);padding:8px 10px;text-align:center}
+.mgStat small{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--sl4)}
+.mgStat b{display:block;margin-top:2px;font-size:16px;font-weight:800;color:#fff}
+.mgStat b.sky{color:var(--sky3)}.mgStat b.mint{color:var(--mint3)}
+.mgBar{margin-bottom:16px}
+.mgTrek{position:relative;height:28px;border-radius:9999px;background:rgba(2,6,23,.7);border:1px solid rgba(255,255,255,.15);overflow:hidden;box-shadow:inset 0 2px 4px rgba(0,0,0,.3)}
+.mgZona{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,rgba(16,185,129,.35),rgba(52,211,153,.65),rgba(16,185,129,.35));border-left:1px solid rgba(110,231,183,.8);border-right:1px solid rgba(110,231,183,.8)}
+.mgZona i{position:absolute;left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%);background:#fcd34d;box-shadow:0 0 8px #fde047}
+.mgJarum{position:absolute;top:2px;bottom:2px;width:12px;margin-left:-6px;border-radius:9999px;background:#fff;box-shadow:0 0 12px rgba(56,189,248,.9)}
+.mgUmpan{text-align:center;font-size:12px;font-weight:700;color:var(--sl3);margin-top:8px;height:16px}
+.mgUmpan.sempurna{color:var(--amber3)}.mgUmpan.bagus,.mgUmpan.zona{color:var(--mint3)}.mgUmpan.oke{color:var(--sky3)}.mgUmpan.meleset{color:var(--rose4)}
+.mgUmpan.dinilai{font-weight:800;letter-spacing:.05em}
+.mgYoga{display:flex;flex-direction:column;align-items:center;margin-bottom:16px}
+.mgNapasWadah{position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center}
+.mgCincin{position:absolute;width:86px;height:86px;border-radius:50%;border:2px dashed rgba(110,231,183,.7)}
+.mgNapas{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#7dd3fc,#5eead4,#34d399);box-shadow:0 0 24px rgba(52,211,153,.55);transition:transform 75ms}
+.mgNapasWadah span{position:absolute;font-size:10px;font-weight:800;letter-spacing:.05em;color:#020617}
+.mgUmpanYoga{text-align:center;font-size:12px;font-weight:700;color:var(--mint3);margin-top:8px;height:16px}
+.mgSofa{text-align:center;padding:8px 0;margin-bottom:12px}
+.mgPetir{display:inline-flex;width:40px;height:40px;border-radius:50%;align-items:center;justify-content:center;background:rgba(16,185,129,.15);border:1px solid rgba(52,211,153,.3);color:var(--mint3);margin-bottom:8px;animation:denyut 2s cubic-bezier(.4,0,.6,1) infinite}
+.mgPetir .ik{width:20px;height:20px}
+@keyframes denyut{50%{opacity:.5}}
+.judulSofa{margin:0;font-size:14px;font-weight:700;color:var(--mint3)}.ketSofa{margin:2px 0 0;font-size:11px;color:var(--sl4)}
+.mgAksi{width:100%;padding:12px;border-radius:9999px;display:flex;align-items:center;justify-content:center;gap:10px;font:800 14px 'Plus Jakarta Sans',sans-serif;letter-spacing:.03em}
+.mgHud[data-jenis=sofa] .mgAksi{display:none}
+.mgHud:not([data-jenis=kardio]):not([data-jenis=beban]) .mgBar,.mgHud:not([data-jenis=yoga]) .mgYoga,.mgHud:not([data-jenis=sofa]) .mgSofa{display:none}
+body.diAlat :is(.hudBawah,.prompt){display:none!important}
+@media (orientation:landscape) and (max-height:540px){
+  .mgHud{left:auto;right:calc(16px + env(safe-area-inset-right));transform:none;width:min(46vw,380px);bottom:calc(10px + env(safe-area-inset-bottom))}
+  body.diAlat .kartuTarget{display:none}
+  .mgKartu{padding:12px 14px}.mgKepala{margin-bottom:8px}.mgStat{margin-bottom:10px}.mgBar,.mgYoga{margin-bottom:10px}
+  .mgNapasWadah{width:76px;height:76px}.mgCincin{width:68px;height:68px}
+}
+
+/* ---------- modal Gaya & Statistik (prototipe: shop-modal) ---------- */
+.toko{width:min(512px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column;overflow:hidden;border-radius:26px;color:#fff;animation:muncul .25s var(--pegas)}
+.tokoKepala{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.1)}
+.tokoKepala h2{margin:0;font-size:18px;font-weight:800;letter-spacing:-.01em}
+.tokoKoin{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:12px;font-weight:700;color:var(--amber3)}
+.tokoKoin .ik{width:14px;height:14px;stroke-width:2.2}.tokoKoin span{color:var(--sl4);font-weight:500}
+.tokoTutup{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--sl3);padding:0}
+.tokoTab{margin:16px 20px 0;padding:4px;border-radius:9999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;gap:4px}
+.tokoTab button{flex:1;padding:8px;border-radius:9999px;border:0;background:none;font:700 12px 'Plus Jakarta Sans',sans-serif;color:var(--sl4);cursor:pointer}
+.tokoTab button.on{background:rgba(255,255,255,.15);color:#fff;font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.tokoIsi{padding:20px;overflow-y:auto;display:grid;gap:10px}
+.tokoIsi h4{margin:8px 0 0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--sl4)}
+.tokoIsi h4:first-child{margin-top:0}
+.tokoKisi{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.tokoItem{border-radius:16px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;font-family:inherit;min-width:0}
+.tokoWarna{width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
+.tokoNama{font-size:10px;font-weight:700;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tokoHarga{font-size:9px;font-weight:700}.tokoHarga.pakai{color:var(--mint3)}.tokoHarga.milik{color:var(--sky3)}.tokoHarga.beli{color:var(--amber3)}
+.tokoStat .atas{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px}
+.tokoStat .atas span:last-child{color:var(--sl2)}
+.tokoStat .trek{height:10px}
+.tokoStat + .tokoStat{margin-top:4px}
+span.kekuatan{color:var(--rose3)}span.kardio{color:var(--sky3)}span.kelenturan{color:var(--mint3)}
+.isi.kekuatan{background:linear-gradient(90deg,#f43f5e,#fb923c)}.isi.kardio{background:linear-gradient(90deg,#38bdf8,#67e8f9)}.isi.kelenturan{background:linear-gradient(90deg,#34d399,#5eead4)}
+.tokoTotal{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:4px}
+.tokoTotal>div{border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);padding:12px;text-align:center}
+.tokoTotal b{display:block;font-size:18px;font-weight:800;color:#fff}.tokoTotal b.rose{color:var(--rose3)}.tokoTotal b.sky{color:var(--sky3)}
+.tokoTotal small{display:block;margin-top:2px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--sl4)}
+@media (max-width:639px){.tokoKisi{grid-template-columns:repeat(3,1fr)}}

@@ -9,11 +9,13 @@ import type { Club } from '../../src/data/club';
 import { PROFIL_BAKU, type Profil } from '../../src/sim/profil';
 import { JENIS_SPOTTER, RAMAI, SOSIAL } from '../../src/data/sosial';
 import {
-  bolehPakai, dalamJangkauan, dekatAlat, HZ_SIARAN, JATAH_CHAT, JEDA_CHAT_MS, JEDA_EMOTE_MS, jepit01, KAPASITAS_RUANG, kodePose, periksaGerak, sahLatihan, BATAS_KLAIM, SkemaPesanKlien,
+  bolehPakai, dalamJangkauan, dekatAlat, HZ_SIARAN, JATAH_CHAT, JEDA_CHAT_MS, JEDA_EMOTE_MS, jepit01, KAPASITAS_RUANG, kodePose, periksaGerak, SkemaPesanKlien,
   type EmoteKode, type Hello, type InfoPemain, type PesanServer, type PoseKode, type Siaran,
 } from '../../src/sim/protokol';
 import { saringChat } from '../../src/sim/saring';
-import { bisaPakai, hadiahSpotter, rawat, selesaiPakai as latih, type Hasil, type Pemain as Progres } from '../../src/sim/state';
+import { hadiahSpotter, rawat, type Pemain as Progres } from '../../src/sim/state';
+import { beliGaya, bolehMulai, gabungProgres, kurasLari, napasYoga, repBeban, tickKardio, tickSofa, type HasilMain } from '../../src/sim/latihan';
+import { MAIN_ALAT, MINI } from '../../src/data/mini';
 import { buatRng, buatTampilan, namaNpc, npcBaru, petaDanAlat, pikir, titikBebasTerdekat, type KonteksNpc, type Npc } from '../../src/sim/npc';
 import { titikPakai, titikSpotter } from '../../src/sim/tempat';
 import { muatProfil, verifikasiToken } from './auth';
@@ -30,7 +32,15 @@ interface Pemain extends InfoPemain {
   tChat: number; tEmote: number; riwayatChat: number[];
   /** Alat yang sedang diantre, alat yang sedang di-spotter, dan sejak kapan. */
   antre: string | null; spot: string | null; tSpot: number;
+  /** Mini-game: waktu rep atau tick terakhir, apakah sesi ini sudah memberi hadiah, dan XP sesi untuk log. */
+  tAksi: number; adaHadiah: boolean; xpSesi: number;
+  /** Progres di memori sudah berubah tetapi belum ditulis; ditulis berkala, saat keluar alat, dan saat putus. */
+  kotorProgres: boolean; tTulis: number;
+  /** Progres seperti terakhir dibaca atau ditulis ke database; dasar penggabungan kalau ruang lain menulis lebih dulu. */
+  dasar: Progres | null;
 }
+/** Progres akun ditulis paling lama sekian ms setelah berubah. */
+const SELANG_TULIS_MS = 15_000;
 interface Sambungan { pemain: Pemain | null; memeriksa: boolean; token: number; tCek: number }
 
 const MAKS_PESAN_PER_DETIK = 40;
@@ -93,6 +103,8 @@ export class Ruang extends DurableObject<Env> {
         this.kirim(ws, { t: 'koreksi', x: pemain.x, y: pemain.y, z: pemain.z });
         return;
       }
+      // Lari menguras energi selama selang sejak posisi terakhir (pose lama), dihitung server dengan aturan yang sama dengan klien.
+      if (pemain.progres && pemain.pose === 'lari') { kurasLari(pemain.progres, selang / 1000); pemain.kotorProgres = true; }
       this.rawat(pemain, sekarang, pemain.pose === 'diam');
       if (pemain.antre) this.periksaAntre(pemain, baru);
       Object.assign(pemain, baru, { yaw: p.yaw, pose: p.pose, tPos: sekarang, kotor: true });
@@ -111,6 +123,76 @@ export class Ruang extends DurableObject<Env> {
     else if (p.t === 'batalAntre') this.keluarAntre(pemain, 'batal');
     else if (p.t === 'spot') this.mulaiSpot(ws, pemain, p.alat);
     else if (p.t === 'lepasSpot') void this.akhiriSpot(pemain.spot ?? '', false);
+    else if (p.t === 'rep' || p.t === 'tick' || p.t === 'napas') this.aksiMain(ws, pemain, p, sekarang);
+    else if (p.t === 'beli') void this.beli(ws, pemain, p.kategori, p.warna);
+  }
+
+  /* ---------- mini-game ---------- */
+  /**
+   * Satu rep, tick, atau napas. Dihitung di progres memori dengan aturan `sim/latihan.ts`, langsung dikirim balik, lalu
+   * ditulis ke database berkala. Laju dibatasi per jenis: pesan yang terlalu cepat dibuang diam-diam.
+   */
+  private aksiMain(ws: WebSocket, p: Pemain, m: { t: 'rep' | 'tick' | 'napas'; alat: string; nilai?: string; zona?: boolean }, sekarang: number): void {
+    const alat = this.club?.alat.find((a) => a.id === m.alat);
+    if (!alat || p.alat !== m.alat || this.klaim.get(m.alat) !== p.id) return;
+    const jenis = MAIN_ALAT[alat.jenis];
+    const jeda = jenis === 'beban' ? MINI.beban.jedaMs : jenis === 'kardio' ? MINI.kardio.jedaMs : jenis === 'yoga' ? MINI.yoga.jedaMs : MINI.sofa.jedaMs;
+    const selang = sekarang - p.tAksi;
+    if (selang < jeda) return;
+    p.tAksi = sekarang;
+    if (!p.progres) return; // tamu: dihitung di klien, server hanya menjaga alat
+    this.rawat(p, sekarang, true);
+    const pr = p.progres;
+    let h: HasilMain | null = null;
+    if (m.t === 'rep') h = repBeban(pr, alat, m.nilai as never, sekarang);
+    else if (m.t === 'napas') h = napasYoga(pr, alat, m.nilai as 'sempurna' | 'tenang' | 'gagal', sekarang);
+    else if (jenis === 'sofa') h = tickSofa(pr, alat, selang / 1000, sekarang);
+    else h = tickKardio(pr, alat, !!m.zona, sekarang);
+    if (!h) return;
+    if (h.xp > 0 || h.jarak > 0 || h.energi > 0) {
+      if (!p.adaHadiah) { p.adaHadiah = true; pr.sesi += 1; }
+      p.xpSesi += h.xp;
+    }
+    p.kotorProgres = true;
+    Object.assign(p, { lv: pr.lv, lemak: pr.lemak, otot: pr.otot });
+    this.kirim(ws, { t: 'progres', saya: pr, hasil: h, sumber: m.t });
+  }
+
+  /** Beli warna di toko gaya: koin dipotong di server dan langsung ditulis, supaya pembelian tidak hilang. */
+  private async beli(ws: WebSocket, p: Pemain, kategori: 'baju' | 'rambut' | 'sepatu', warna: number): Promise<void> {
+    if (!p.progres) { this.kirim(ws, { t: 'beliDitolak', alasan: 'butuh akun' }); return; }
+    if (p.menulis) { this.kirim(ws, { t: 'beliDitolak', alasan: 'sibuk' }); return; }
+    let alasan = '';
+    const r = await this.tulisHadiah(p, (calon) => { const b = beliGaya(calon, kategori, warna); if (!b.ok) { alasan = b.alasan; return null; } return b; });
+    if (!r) { this.kirim(ws, { t: 'beliDitolak', alasan: alasan || 'gagal' }); return; }
+    this.kirim(ws, { t: 'progres', saya: r.saya, sumber: 'beli' });
+  }
+
+  /** Tulis progres memori kalau berubah. Bentrok dengan ruang lain: selisih ruang ini digabung ke progres terbaru, lalu dicoba lagi. */
+  private async simpanProgres(p: Pemain): Promise<void> {
+    const club = this.club;
+    if (!club || !p.progres || !p.kotorProgres || p.menulis) return;
+    p.menulis = true; p.kotorProgres = false; p.tTulis = Date.now();
+    try {
+      for (let coba = 0; coba < 3; coba++) {
+        const terkirim = structuredClone(p.progres);
+        const r = await tulisProgres(this.env, p.id, terkirim, p.rev, club.id);
+        if (r === 'ok') { p.rev += 1; p.dasar = terkirim; return; }
+        if (r === 'galat') { p.kotorProgres = true; return; }
+        if (!(await this.gabungBentrok(p))) { p.kotorProgres = true; return; }
+      }
+      p.kotorProgres = true;
+    } finally { p.menulis = false; }
+  }
+
+  /** Ruang lain menulis akun ini lebih dulu: baca yang terbaru dan tambahkan selisih ruang ini di atasnya. */
+  private async gabungBentrok(p: Pemain): Promise<boolean> {
+    const baru = await muatProgres(this.env, p.id);
+    if (!baru || !p.progres) return false;
+    p.progres = gabungProgres(p.dasar ?? baru.p, p.progres, baru.p);
+    p.dasar = structuredClone(baru.p); p.rev = baru.rev;
+    Object.assign(p, { lv: p.progres.lv, lemak: p.progres.lemak, otot: p.progres.otot });
+    return true;
   }
 
   /* ---------- antre ---------- */
@@ -194,13 +276,6 @@ export class Ruang extends DurableObject<Env> {
     this.siarkan({ t: 'spot', alat: idAlat, id: p.id, x: t.x, y: t.y, z: t.z, yaw: t.yaw });
   }
 
-  /** Spotter dianggap sah kalau sudah ada di tempat setidaknya separuh durasi latihan pengangkat. */
-  private spotterSah(idAlat: string, alat: DefAlat | undefined, sekarang: number): Pemain | null {
-    const id = this.spotter.get(idAlat), sp = id ? this.pemainDari(id) : null;
-    if (!sp || !alat || sp.spot !== idAlat || sekarang - sp.tSpot < alat.durasi * 500) return null;
-    return sp;
-  }
-
   /**
    * Spotter selesai: karena dia berhenti sendiri, pengangkat selesai, atau pergi. `sah` benar hanya kalau pengangkat menuntaskan
    * latihan yang sah; baru saat itu spotter akun menerima XP-nya.
@@ -281,6 +356,7 @@ export class Ruang extends DurableObject<Env> {
     const pemain: Pemain = {
       id, nama, lv: progres?.lv ?? h.lv, profil, lemak: progres?.lemak ?? h.lemak, otot: progres?.otot ?? h.otot, x: sp.x, y: 0, z: sp.z, yaw: sp.yaw, pose: 'diam', alat: null,
       tPos: Date.now(), tKlaim: 0, kotor: true, pelanggaran: 0, akun, progres, rev, tRawat: Date.now(), menulis: false, tChat: 0, tEmote: 0, riwayatChat: [], antre: null, spot: null, tSpot: 0,
+      tAksi: 0, adaHadiah: false, xpSesi: 0, kotorProgres: false, tTulis: Date.now(), dasar: progres ? structuredClone(progres) : null,
     };
     s.pemain = pemain;
     this.kirim(ws, { t: 'masuk', id, instance: this.instance, pemain: [...this.pemainAktif().filter((x) => x.id !== id).map(info), ...this.npcs.map(infoNpc)], klaim: Object.fromEntries(this.klaim), ...(progres ? { saya: progres } : {}) });
@@ -294,19 +370,18 @@ export class Ruang extends DurableObject<Env> {
     const club = this.club; if (!club || p.alat) return;
     const alat = club.alat.find((a) => a.id === idAlat);
     if (!alat) { this.kirim(ws, { t: 'ditolak', alat: idAlat, alasan: 'alat tidak ada' }); return; }
-    if (p.menulis) { this.kirim(ws, { t: 'ditolak', alat: idAlat, alasan: 'sibuk' }); return; }
     if (p.spot) { this.kirim(ws, { t: 'ditolak', alat: idAlat, alasan: 'sedang sibuk' }); return; }
     const c = this.cadangan.get(idAlat);
     if (c && c.id !== p.id) { this.kirim(ws, { t: 'ditolak', alat: idAlat, alasan: 'dipesan' }); return; }
     if (p.progres) {
       this.rawat(p, Date.now(), p.pose === 'diam');
-      if (!bisaPakai(p.progres, alat).ok) { this.kirim(ws, { t: 'ditolak', alat: idAlat, alasan: 'energi kurang' }); return; }
+      if (!bolehMulai(p.progres, alat).ok) { this.kirim(ws, { t: 'ditolak', alat: idAlat, alasan: 'energi kurang' }); return; }
     }
     if (this.klaim.has(idAlat)) { this.kirim(ws, { t: 'ditolak', alat: idAlat, alasan: 'sedang dipakai' }); return; }
     const boleh = bolehPakai(club.denah.gedung, alat, p);
     if (!boleh.ok) { this.kirim(ws, { t: 'ditolak', alat: idAlat, alasan: boleh.alasan }); return; }
     const t = titikPakai(club.denah.gedung, alat);
-    Object.assign(p, { x: t.x, y: t.y, z: t.z, yaw: t.yaw, pose: alat.jenis, alat: idAlat, tKlaim: Date.now(), kotor: false });
+    Object.assign(p, { x: t.x, y: t.y, z: t.z, yaw: t.yaw, pose: alat.jenis, alat: idAlat, tKlaim: Date.now(), tAksi: Date.now(), adaHadiah: false, xpSesi: 0, kotor: false });
     this.klaim.set(idAlat, p.id);
     if (c) { this.cadangan.delete(idAlat); this.siarkan({ t: 'dipesan', alat: idAlat, id: null }); }
     this.keluarAntre(p, 'pindah'); // juga melepas cadangan alat lain yang belum sempat dipakai
@@ -314,33 +389,22 @@ export class Ruang extends DurableObject<Env> {
   }
 
   /**
-   * Lepas alat. `hadiah` benar hanya kalau pemain menuntaskan latihan; XP, stat, dan tubuh dihitung di sini dengan aturan
-   * `sim/state.ts` dan ditulis ke database sebelum klien diberi tahu. Pembatalan, putus sambungan, dan klaim yang kedaluwarsa tidak memberi hadiah.
+   * Lepas alat (keluar mini-game). Hadiah sudah diberikan per rep atau tick; di sini progres ditulis ke database dan sesi
+   * dicatat di log. `sah` = sesi ini menghasilkan sesuatu; spotter hanya mendapat XP dari sesi yang sah.
    */
-  private async selesaiPakai(ws: WebSocket | null, p: Pemain, idAlat: string, lapor: boolean, hadiah: boolean): Promise<void> {
+  private async selesaiPakai(ws: WebSocket | null, p: Pemain, idAlat: string, lapor: boolean, _hadiah: boolean): Promise<void> {
     if (p.alat !== idAlat || this.klaim.get(idAlat) !== p.id) return;
     const alat = this.club?.alat.find((a) => a.id === idAlat);
-    const sekarang = Date.now();
-    const sah = hadiah && alat ? sahLatihan(alat, sekarang - p.tKlaim) : false;
-    // Spotter yang hadir cukup lama memberi bonus XP; ditentukan sebelum alat dilepas.
-    const bonus = sah && this.spotterSah(idAlat, alat, sekarang) ? SOSIAL.bonusXpSpotter : 0;
+    const sekarang = Date.now(), sah = p.adaHadiah, club = this.club;
     this.klaim.delete(idAlat);
-    Object.assign(p, { alat: null, pose: 'diam', tPos: sekarang, tRawat: sekarang, kotor: true });
+    Object.assign(p, { alat: null, pose: 'diam', tPos: sekarang, tRawat: sekarang, kotor: true, adaHadiah: false });
     this.siarkan({ t: 'lepas', alat: idAlat });
     void this.akhiriSpot(idAlat, sah, alat);
     this.majuAntre(idAlat);
+    if (sah && alat && club && p.progres) this.ctx.waitUntil(catatLog(this.env, p.id, club.id, alat, p.xpSesi));
+    await this.simpanProgres(p);
     if (!ws || !lapor) return;
-    if (!sah || !alat || !p.progres) { this.kirim(ws, { t: 'selesaiOk', alat: idAlat, sah }); return; }
-    const r = await this.beriHadiah(p, alat, bonus);
-    this.kirim(ws, r ? { t: 'selesaiOk', alat: idAlat, sah: true, hasil: r.hasil, saya: r.saya, ...(bonus ? { bonusSpotter: true } : {}) } : { t: 'selesaiOk', alat: idAlat, sah: true, simpan: false });
-  }
-
-  /** Hadiah latihan: aturan `sim/state.ts` pada salinan progres, lalu ditulis (lihat `tulisHadiah`) dan dicatat di log. */
-  private async beriHadiah(p: Pemain, alat: DefAlat, bonusXp: number): Promise<{ hasil: Hasil; saya: Progres } | null> {
-    const club = this.club; if (!club) return null;
-    const r = await this.tulisHadiah(p, (calon) => latih(calon, alat, bonusXp));
-    if (r) this.ctx.waitUntil(catatLog(this.env, p.id, club.id, alat, r.hasil));
-    return r;
+    this.kirim(ws, { t: 'selesaiOk', alat: idAlat, sah, ...(p.progres ? { saya: p.progres } : {}) });
   }
 
   /**
@@ -360,14 +424,12 @@ export class Ruang extends DurableObject<Env> {
         const r = await tulisProgres(this.env, p.id, calon, p.rev, club.id);
         if (r === 'galat') return null;
         if (r === 'ok') {
-          p.progres = calon; p.rev += 1;
+          p.progres = calon; p.rev += 1; p.kotorProgres = false; p.dasar = structuredClone(calon);
           Object.assign(p, { lv: calon.lv, lemak: calon.lemak, otot: calon.otot });
           return { hasil, saya: calon };
         }
-        // Bentrok: akun yang sama menulis dari ruang lain. Ambil keadaan terbarunya lalu hitung ulang di atasnya.
-        const baru = await muatProgres(this.env, p.id);
-        if (!baru) return null;
-        p.progres = baru.p; p.rev = baru.rev;
+        // Bentrok: akun yang sama menulis dari ruang lain. Gabungkan selisih ruang ini ke keadaan terbarunya lalu hitung ulang di atasnya.
+        if (!(await this.gabungBentrok(p))) return null;
       }
       return null;
     } finally { p.menulis = false; }
@@ -388,10 +450,10 @@ export class Ruang extends DurableObject<Env> {
       const q = this.pemainDari(c.id); if (q) this.kirimKe(q, { t: 'antreBatal', alat: idAlat, alasan: 'kedaluwarsa' });
       this.majuAntre(idAlat);
     }
-    // klaim yang tidak pernah diselesaikan (klien mati atau curang) dilepas
+    // Sesi mini-game tanpa rep atau tick terlalu lama (klien mati atau tab tertidur) dilepas; progres yang berubah ditulis berkala.
     for (const p of daftar) {
-      const alat = p.alat ? this.club?.alat.find((a) => a.id === p.alat) : null;
-      if (p.alat && alat && sekarang - p.tKlaim > BATAS_KLAIM(alat)) void this.selesaiPakai(null, p, p.alat, false, false);
+      if (p.alat && sekarang - Math.max(p.tKlaim, p.tAksi) > MINI.diamMaksMs) void this.selesaiPakai(null, p, p.alat, false, false);
+      else if (p.kotorProgres && sekarang - p.tTulis > SELANG_TULIS_MS) void this.simpanProgres(p);
     }
     this.urusNpc(1 / HZ_SIARAN, sekarang, daftar);
     const snap: Siaran[] = [
@@ -413,6 +475,7 @@ export class Ruang extends DurableObject<Env> {
     const p = s.pemain;
     if (p) {
       if (p.alat) void this.selesaiPakai(null, p, p.alat, false, false);
+      else void this.simpanProgres(p);
       if (p.spot) void this.akhiriSpot(p.spot, false);
       this.keluarAntre(p, 'putus', false);
       this.siarkan({ t: 'pergi', id: p.id }, ws);

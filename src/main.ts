@@ -19,7 +19,13 @@ import { lantaiDari, tinggiTanah } from './sim/lantai';
 import { TEMPAT, titikPakai as titikPakaiDi } from './sim/tempat';
 import { PROFIL_BAKU, type Profil } from './sim/profil';
 import { muat, simpan } from './sim/save';
-import { bentukAwal, bisaPakai, metabolisme, pemainBaru, pulih, selesaiPakai, type Hasil } from './sim/state';
+import { bentukAwal, metabolisme, pemainBaru, pulih } from './sim/state';
+import { bolehMulai, daftarTarget, kurasLari, napasYoga, repBeban, tickKardio, tickSofa, type HasilMain } from './sim/latihan';
+import { MINI, TARGET_HARIAN, type Nilai } from './data/mini';
+import { pasangMini } from './ui/mini';
+import { bukaToko, segarkanToko } from './ui/toko';
+import { beliGaya, punyaGaya } from './sim/latihan';
+import type { ItemGaya, KategoriGaya } from './data/mini';
 import { pilihProgres } from './sim/sinkron';
 import { cekKode, keluarCloud, kirimKode, mainSekarang, masukGoogle, padaUbahSesi, sesiSaatIni, simpanDenganEmail, simpanDenganGoogle, type Sesi } from './net/akun';
 import { muatCloud, simpanProfil } from './net/cloud';
@@ -30,10 +36,10 @@ import { hapusBlokir, kirimLaporan, muatBlokir, punyaAkun, simpanBlokir } from '
 import { Kerumunan } from './render/kerumunan';
 import { Gelembung } from './render/gelembung';
 import { pasangIkon } from './ui/ikon';
-import { panelInventory, panelPemain, panelPilihan, panelSetelan, panelSimpanEmail, panelTerbuka } from './ui/panel';
-import { JENIS_SPOTTER, SOSIAL } from './data/sosial';
+import { panelPemain, panelPilihan, panelSetelan, panelSimpanEmail, panelTerbuka } from './ui/panel';
+import { JENIS_SPOTTER } from './data/sosial';
 import { pasangSosial, tampilkanSosial } from './ui/sosial';
-import { pasangPotret, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanProgres, teksKomik, titikKepala, toast } from './ui/hud';
+import { pasangPotret, popup, tampilkanOnline, perbaruiHud, tampilkanPrompt, tampilkanTarget, teksKomik, titikKepala, toast } from './ui/hud';
 import { bukaDialog, dialogAktif, lanjutDialog, pindaiAktif, pindaiWajah } from './ui/dialog';
 import { pasangMasukan } from './ui/input';
 import { aturSuara, sfx, suaraNyala } from './ui/suara';
@@ -164,6 +170,7 @@ const titikPakai = (a: DefAlat) => titikPakaiDi(gedung, a);
  * 'selesai' = tuntas (server yang menghitung hadiahnya), 'batal' = tanpa hadiah, 'diam' = server sudah tahu (alat ditolak).
  */
 function akhiriPakai(cara: 'selesai' | 'batal' | 'diam' = 'batal'): void {
+  mini.akhiri();
   if (pakai) {
     pulihkanBagian(dunia.bagianAlat.get(pakai.alat.id));
     if (cara === 'selesai') ruang?.selesai(pakai.alat.id);
@@ -173,11 +180,21 @@ function akhiriPakai(cara: 'selesai' | 'batal' | 'diam' = 'batal'): void {
 }
 
 const masukan = pasangMasukan(kanvas);
+const mini = pasangMini({
+  saatRep: (n) => aksiMain('rep', n),
+  saatTick: (zona) => aksiMain('tick', zona),
+  saatNapas: (n) => aksiMain('napas', n),
+  saatSofa: () => aksiMain('sofa'),
+  saatKeluar: () => { if (pakai) { akhiriPakai('selesai'); sfx.klik(); } },
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pakai) { akhiriPakai('selesai'); sfx.klik(); } });
 /** Lompat hanya tampilan: `pos.y` tetap di tanah supaya pemeriksaan gerak server dan tabrakan tidak berubah. */
 const lompat = { y: 0, v: 0 };
 const squash = new THREE.Vector3(1, 1, 1), squashTuju = new THREE.Vector3(1, 1, 1);
 let lajuSaatIni = 0;
+masukan.saatLepas = () => { if (pakai) mini.lepas(); };
 masukan.saatLompat = () => {
+  if (pakai) { mini.tekan(); return; }
   if (mode !== 'main' || pakai || spot || dialogAktif() || pindaiAktif() || panelTerbuka()) return;
   if (lompat.y > 0 || lompat.v > 0) return;
   lompat.v = 6.5;
@@ -259,7 +276,7 @@ function terdekat(): Sasaran | null {
     if (k >= skor) continue;
     const pemakai = ruang?.klaim.get(a.id), lain = pemakai !== undefined && pemakai !== ruang?.id;
     const pesan = ruang?.dipesan.get(a.id), dipesanLain = pesan !== undefined && pesan !== ruang?.id;
-    const ok = !lain && !dipesanLain && bisaPakai(P, a).ok;
+    const ok = !lain && !dipesanLain && bolehMulai(P, a).ok;
     let label: string, bisa = ok;
     if (lain) {
       const nama = kerumunan.nama(pemakai) ?? 'pemain lain';
@@ -283,7 +300,7 @@ masukan.saatAksi = () => {
   if (dialogAktif()) { lanjutDialog(); return; }
   if (pindaiAktif() || mode !== 'main') return;
   if (spot) { berhentiSpot(); return; }
-  if (pakai) { akhiriPakai('batal'); toast('Latihan dibatalkan.', 'r'); return; }
+  if (pakai) { akhiriPakai('selesai'); sfx.klik(); return; }
   const t = terdekat();
   if (!t) return;
   if (t.itu) {
@@ -297,14 +314,15 @@ masukan.saatAksi = () => {
   if (pemakai && pemakai !== ruang?.id) { alatDipakaiOrangLain(a, pemakai); return; }
   const pesan = ruang?.dipesan.get(a.id);
   if (pesan && pesan !== ruang?.id) { toast(`${a.nama} dicadangkan untuk ${kerumunan.nama(pesan) ?? 'pemain yang antre'}.`, 'r'); return; }
-  const ok = bisaPakai(P, a);
-  if (!ok.ok) { toast(ok.alasan ?? '', 'r'); return; }
+  if (!bolehMulai(P, a).ok) { sfx.meleset(); toast('Energi Rendah', 'r', 'Istirahat dulu: energi pulih saat diam, lebih cepat di sofa lounge'); return; }
   const tp = titikPakai(a);
   efek.debu(pos.x, pos.z, 5, 0.7, pos.y);
   pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;
   lupakanSosialAlat();
   ruang?.minta(a.id); // server memutuskan; kalau ditolak, latihan dibatalkan lewat saatDitolak
   pakai = { alat: a, t: 0, mulai: performance.now() };
+  sfx.klik();
+  mini.mulai(a);
 };
 
 /** Alat sedang dipakai orang lain: antre, atau di bench boleh jadi spotter. Server yang memutuskan semuanya. */
@@ -313,7 +331,7 @@ function alatDipakaiOrangLain(a: DefAlat, pemakai: string): void {
   if (antre?.alat === a.id) { ruang?.batalAntre(); return; }
   const nama = kerumunan.nama(pemakai) ?? 'pemain lain';
   if (JENIS_SPOTTER.includes(a.jenis) && !ruang?.spotter.has(a.id) && !kerumunan.apakahNpc(pemakai)) {
-    panelPilihan(`${a.nama} sedang dipakai`, `${nama} sedang berlatih. Spotter mendapat XP kecil dan pengangkat mendapat bonus ${Math.round(SOSIAL.bonusXpSpotter * 100)}% XP; antre kalau mau menunggu gilirannya.`, [
+    panelPilihan(`${a.nama} sedang dipakai`, `${nama} sedang berlatih. Spotter mendapat XP kecil kalau pengangkatnya berhasil angkat; antre kalau mau menunggu gilirannya.`, [
       { label: 'Jadi spotter', aksi: () => ruang?.spot(a.id) },
       { label: 'Antre', aksi: () => ruang?.antre(a.id), sekunder: true },
       { label: 'Batal', aksi: () => undefined, sekunder: true },
@@ -323,23 +341,58 @@ function alatDipakaiOrangLain(a: DefAlat, pemakai: string): void {
   ruang?.antre(a.id);
 }
 
-/** Latihan tuntas tanpa server yang menghitung (tamu, atau akun yang sedang terputus): dihitung di sini dan hanya berlaku lokal. */
-function selesaiLatihan(a: DefAlat): void {
-  if (WS_URL && S.akun?.id) toast(ruangOnline ? 'Server belum diatur menyimpan progres akun. Latihan ini hanya lokal.' : 'Tidak terhubung ke server: latihan ini tidak masuk akunmu.', 'r');
-  tampilkanHasil(selesaiPakai(P, a));
+/* ---------- mini-game ---------- */
+const LABEL_NILAI: Record<Nilai, string> = { sempurna: 'SEMPURNA', bagus: 'BAGUS', oke: 'OKE', meleset: 'MELESET' };
+let tRepLokal = 0, sudahPeringatanLokal = false;
+/**
+ * Satu aksi mini-game. Dihitung di sini dengan aturan yang sama dengan server supaya umpan baliknya seketika; untuk pemain
+ * akun server menghitung ulang dan angka resminya (saatProgres) menimpa hitungan lokal.
+ */
+function aksiMain(jenis: 'rep' | 'tick' | 'napas' | 'sofa', arg?: Nilai | boolean | 'sempurna' | 'tenang' | 'gagal'): void {
+  if (!pakai) return;
+  const a = pakai.alat, sekarang = Date.now();
+  if (jenis === 'rep') {
+    // Jeda yang sama dengan server: ketukan lebih cepat dibuang di sana, jadi di sini juga tidak dihitung.
+    if (sekarang - tRepLokal < MINI.beban.jedaMs) return;
+    tRepLokal = sekarang;
+  }
+  if (WS_URL && S.akun?.id && !otoritasServer && !sudahPeringatanLokal) { sudahPeringatanLokal = true; toast('Tidak terhubung ke server', 'r', 'Latihan ini hanya tersimpan di perangkat'); }
+  let h: HasilMain | null = null;
+  if (jenis === 'rep') { h = repBeban(P, a, arg as Nilai, sekarang); ruang?.rep(a.id, arg as Nilai); }
+  else if (jenis === 'tick') { h = tickKardio(P, a, arg as boolean, sekarang); ruang?.tick(a.id, arg as boolean); }
+  else if (jenis === 'napas') { h = napasYoga(P, a, arg as 'sempurna' | 'tenang' | 'gagal', sekarang); ruang?.napas(a.id, arg as 'sempurna' | 'tenang' | 'gagal'); }
+  else { h = tickSofa(P, a, 1, sekarang); ruang?.tick(a.id, false); }
+  if (h) tampilkanMain(jenis, h, arg);
 }
 
-function tampilkanHasil(h: Hasil): void {
-  teksKomik(`+${h.xp} XP!`);
-  toast(`${h.stat} naik`, 'b');
-  const persen = (x: number) => `${Math.abs(x * 100).toFixed(1)}%`;
-  if (h.dLemak < -0.0005) toast(`Lemak turun ${persen(h.dLemak)}`, 'b');
-  if (h.dOtot > 0.0005) toast(`Otot naik ${persen(h.dOtot)}`, 'b');
-  else if (h.stat === 'kekuatan') toast('Otot mentok. Naik level dulu.', 'r');
-  if (h.naikLv) setTimeout(() => { teksKomik(`LEVEL ${P.lv}!`, 'lv'); sfx.naikLevel(); }, 700);
+function tampilkanMain(jenis: 'rep' | 'tick' | 'napas' | 'sofa', h: HasilMain, arg: unknown): void {
+  mini.catat(h);
+  if (jenis === 'rep') {
+    const n = arg as Nilai, hd = MINI.beban.hadiah[n];
+    if (hd.xp > 0) {
+      popup(`${LABEL_NILAI[n]}  +${hd.xp} XP`, n === 'sempurna' ? 'amber' : n === 'bagus' ? 'mint' : '');
+      setTimeout(() => popup(`+${hd.koin} Koin`, 'amber', 34), 140);
+      (n === 'sempurna' ? sfx.sempurna : n === 'bagus' ? sfx.ding : sfx.klik)();
+      setTimeout(() => sfx.koin(), 120);
+    } else { popup('MELESET', 'rose'); sfx.meleset(); }
+  } else if (jenis === 'tick') {
+    if (h.xp > 0) { popup(`+${MINI.kardio.xp} XP  •  +${MINI.kardio.koin} Koin`); sfx.koin(); }
+  } else if (jenis === 'napas') {
+    if (h.xp > 0) {
+      const sempurna = arg === 'sempurna';
+      popup(sempurna ? `ZEN SEMPURNA  +${MINI.yoga.sempurna.xp} XP` : `NAPAS TENANG  +${MINI.yoga.tenang.xp} XP`, 'mint');
+      setTimeout(() => popup(`+${MINI.yoga.energi} Energi`, '', 34), 150);
+      sfx.sempurna();
+    } else { popup('COBA LAGI', 'rose'); sfx.meleset(); }
+  } else if (h.energi > 0) { popup(`+${Math.round(h.energi)} Energi`, 'mint'); sfx.isiUlang(); }
+  for (const id of h.target) {
+    const d = TARGET_HARIAN.find((x) => x.id === id);
+    if (d) { toast(`Target Selesai: ${d.judul}`, 'b', `+${d.koin} Koin & +${d.xp} XP`); sfx.koin(); }
+  }
+  if (h.naikLv) { toast(`Naik Level: LV ${P.lv}`, 'b', `+${MINI.naikLevel.koin} Koin & energi penuh`); sfx.naikLevel(); efek.debu(pos.x, pos.z, 10, 1, pos.y); }
+  if (h.habis) { toast('Energi Habis', 'r', 'Istirahat di sofa lounge untuk mengisi energi'); akhiriPakai('selesai'); }
   // Sekali saja, setelah pemain anonim mulai serius: ajak menyimpan akun sebelum progresnya terlalu berharga untuk hilang.
-  if (S.akun?.anonim && P.sesi === 3) setTimeout(() => toast('Amankan progresmu: Settings > Simpan dengan Google.', 'b'), 1800);
-  efek.debu(pos.x, pos.z, 8, 1, pos.y);
+  if (S.akun?.anonim && h.naikLv && P.lv === 3) setTimeout(() => toast('Amankan progresmu', 'b', 'Settings > Simpan dengan Google'), 1800);
   simpan(S);
 }
 
@@ -432,14 +485,13 @@ function mulaiRuang(): void {
       } else toast(m.sah ? 'Terima kasih sudah jadi spotter!' : 'Spotter selesai. Tidak ada hadiah kali ini.');
     },
     saatKoreksi(x, y, z) { pos.set(x, y, z); },
-    saatSelesai(m) {
-      if (!otoritasServer) return; // tamu: sudah dihitung lokal
-      if (!m.sah) { toast('Latihan terlalu singkat, tidak dihitung.', 'r'); return; }
-      if (!m.hasil || !m.saya) { toast('Latihan gagal disimpan, tidak dihitung. Coba lagi.', 'r'); return; }
-      Object.assign(P, m.saya);
-      tampilkanHasil(m.hasil);
-      if (m.bonusSpotter) toast(`Bonus spotter: +${Math.round(SOSIAL.bonusXpSpotter * 100)}% XP`, 'b');
+    saatSelesai(m) { if (otoritasServer && m.saya) { Object.assign(P, m.saya); simpan(S); segarkanToko(); } },
+    saatProgres(m) {
+      if (!otoritasServer) return;
+      Object.assign(P, m.saya); simpan(S);
+      if (m.sumber === 'beli') saatBeliBerhasil();
     },
+    saatBeliDitolak(alasan) { saatBeliGagal(alasan); },
   });
 }
 function akhiriRuang(): void { ruang?.tutup(); ruang = null; otoritasServer = false; ruangOnline = false; kerumunan.bersihkan(); gelembung.bersihkan(); lupakanSosialAlat(); tampilkanSosial(false); tampilkanOnline(null); }
@@ -585,7 +637,42 @@ function setMode(m: Mode): void {
   }
 }
 (document.getElementById('dialog') as HTMLElement).addEventListener('pointerdown', (e) => { e.preventDefault(); lanjutDialog(); });
-(document.getElementById('tombolInventory') as HTMLElement).addEventListener('click', () => { if (mode === 'main') panelInventory(); });
+(document.getElementById('tombolInventory') as HTMLElement).addEventListener('click', () => {
+  if (mode !== 'main') return;
+  sfx.klik();
+  bukaToko({ pemain: () => P, profil: () => profilAktif, saatPilih: pilihGaya });
+});
+
+/* ---------- toko gaya ---------- */
+let belian: { kat: KategoriGaya; item: ItemGaya } | null = null;
+/** Pakai warna yang sudah dimiliki: penampilan diganti dan disimpan ke akun (tabel profil ditulis pemiliknya sendiri). */
+function pakaiGaya(kat: KategoriGaya, warna: number): void {
+  const pr: Profil = { ...profilAktif, [kat]: warna };
+  gantiAvatar(pr); S.profil = pr; simpan(S); pasangPotret(pr);
+  if (S.akun?.id) void simpanProfil(S.akun.id, pr).then((g) => { if (g) toast('Gaya belum tersimpan', 'r', 'Periksa koneksi lalu coba lagi'); });
+  segarkanToko();
+}
+function pilihGaya(kat: KategoriGaya, item: ItemGaya): void {
+  if (punyaGaya(P, kat, item.warna)) { sfx.klik(); pakaiGaya(kat, item.warna); return; }
+  if (P.koin < item.harga) { saatBeliGagal('koin kurang'); return; }
+  if (otoritasServer && ruang) { belian = { kat, item }; ruang.beli(kat, item.warna); return; }
+  const b = beliGaya(P, kat, item.warna);
+  if (!b.ok) { saatBeliGagal(b.alasan); return; }
+  belian = { kat, item }; saatBeliBerhasil();
+}
+function saatBeliBerhasil(): void {
+  const b = belian; belian = null;
+  if (!b) { segarkanToko(); return; }
+  sfx.sempurna(); popup('GAYA BARU TERBUKA', 'amber');
+  pakaiGaya(b.kat, b.item.warna);
+}
+function saatBeliGagal(alasan: string): void {
+  belian = null; sfx.meleset();
+  if (alasan === 'koin kurang') toast('Koin Kurang', 'r', 'Selesaikan latihan atau target harian untuk menambah koin');
+  else if (alasan === 'butuh akun') toast('Butuh akun', 'r', 'Masuk dulu untuk membeli gaya');
+  else toast('Belum bisa membeli', 'r', 'Coba lagi sebentar lagi');
+  segarkanToko();
+}
 (document.getElementById('tombolSetelan') as HTMLElement).addEventListener('click', () => {
   if (mode === 'main') panelSetelan({
     masuk: !!S.akun?.id, onUbahKarakter: () => { sedangUbah = true; setMode('karakter'); }, onMenuClub: () => setMode('club'),
@@ -646,18 +733,21 @@ function loop(now: number): void {
   const g = masukan.gerak, mag = Math.hypot(g.x, g.y);
 
   if (mode === 'main' && pakai) {
-    if (mag > 0.4) { akhiriPakai('batal'); toast('Latihan dibatalkan.', 'r'); }
+    if (mag > 0.4) akhiriPakai('selesai');
     else {
       pakai.t += dt;
       pose = pakai.alat.jenis; kec = 1; tinggi = TEMPAT[pakai.alat.jenis].off[1];
-      if (pakai.t >= pakai.alat.durasi || (now - pakai.mulai) / 1000 >= pakai.alat.durasi) { const a = pakai.alat; akhiriPakai('selesai'); if (!otoritasServer) selesaiLatihan(a); }
+      mini.perbarui(dt, P.energi);
     }
   }
   if (mode === 'main' && spot && mag > 0.4) berhentiSpot();
   const beku = dialogAktif() || pindaiAktif() || panelTerbuka();
   if (mode === 'main' && !pakai && !spot && !beku) {
     if (mag > 0.05) {
-      const lajuMaks = masukan.lari ? 5.6 : 3.25;
+      // Lari menguras energi (aturan yang sama dengan server); di bawah batasnya pemain hanya bisa berjalan.
+      const lari = masukan.lari && P.energi > MINI.lari.energiLari;
+      if (lari) kurasLari(P, dt);
+      const lajuMaks = lari ? 5.6 : 3.25;
       arahMaju.set(-Math.sin(kam.yaw), 0, -Math.cos(kam.yaw));
       arahKanan.set(Math.cos(kam.yaw), 0, -Math.sin(kam.yaw));
       tujuan.set(0, 0, 0).addScaledVector(arahMaju, g.y).addScaledVector(arahKanan, g.x);
@@ -667,7 +757,7 @@ function loop(now: number): void {
         lajuSaatIni += (lajuMaks * Math.min(1, n) - lajuSaatIni) * Math.min(1, dt * 11);
         pos.addScaledVector(tujuan, lajuSaatIni * dt);
         yawBadan = sudut(yawBadan, Math.atan2(tujuan.x, tujuan.z), Math.min(1, dt * 12));
-        pose = masukan.lari ? 'lari' : 'jalan'; kec = Math.min(1, n);
+        pose = lari ? 'lari' : 'jalan'; kec = Math.min(1, n);
       }
       dorong(pos, dunia.tabrak, lantaiDari(gedung, pos.y));
       // Pengaman terakhir; tembok sudah menahan pemain di dalam gedung.
@@ -694,7 +784,7 @@ function loop(now: number): void {
   avatar.grup.scale.set(0.85 * squash.x, 0.85 * squash.y, 0.85 * squash.z);
   avatar.grup.position.set(pos.x, pos.y + tinggi + lompat.y, pos.z);
   avatar.grup.rotation.y = yawBadan;
-  animasiAvatar(avatar, dt, kec, pose, waktu, pakai ? dunia.bagianAlat.get(pakai.alat.id) : undefined);
+  animasiAvatar(avatar, dt, kec, pose, waktu, pakai ? dunia.bagianAlat.get(pakai.alat.id) : undefined, mini.lajuAnimasi());
   if (mode === 'karakter') yawBadan = sudut(yawBadan, yawPutar, Math.min(1, dt * 8));
   const sasaran = mode === 'karakter' ? bentukAwal(profilAktif.bentuk) : P;
   const kb = 1 - Math.exp(-dt * (mode === 'karakter' ? 5 : 2));
@@ -726,7 +816,6 @@ function loop(now: number): void {
   } else cincin.visible = false;
   if (spot) tampilkanPrompt('Kamu spotter · gerak atau E untuk berhenti', true);
   else if (dekat) tampilkanPrompt(dekat.label, dekat.ok); else tampilkanPrompt(null);
-  tampilkanProgres(pakai ? pakai.t / pakai.alat.durasi : null, pakai?.alat.nama);
 
   kirimPosisi(now, pose === 'lari' ? 'lari' : pose === 'jalan' ? 'jalan' : 'diam');
   dunia.perbarui(waktu, pos, masuk, kamera.position);
@@ -740,7 +829,7 @@ function loop(now: number): void {
     titikKepala.x = proyeksi.z < 1 ? (proyeksi.x * 0.5 + 0.5) * innerWidth : -1;
     titikKepala.y = (-proyeksi.y * 0.5 + 0.5) * innerHeight;
   }
-  if (++bingkai % 6 === 0 && mode === 'main') perbaruiHud(P, { nama: profilAktif.nama, zona: `Lantai ${lantaiDari(gedung, pos.y) + 1}`, koin: 0, kkal: 0 });
+  if (++bingkai % 6 === 0 && mode === 'main') { perbaruiHud(P, { nama: profilAktif.nama, zona: gedung.satuLantai ? klub.nama : `Lantai ${lantaiDari(gedung, pos.y) + 1}`, koin: P.koin, kkal: P.kkal }); tampilkanTarget(daftarTarget(P, Date.now())); }
   tSimpan += dt;
   if (tSimpan > 8) { tSimpan = 0; simpan(S); }
   requestAnimationFrame(loop);

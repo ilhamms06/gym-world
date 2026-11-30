@@ -162,7 +162,7 @@ function resepsionis(g: THREE.Group): void {
 }
 
 /** Sofa bouclé membulat dengan tiga bantal duduk, sandaran, lengan, dan dua bantal hias. Depan sofa = +Z lokal. */
-function sofaBoucle(g: THREE.Group): void {
+export function sofaBoucle(g: THREE.Group): void {
   const b = bahanBoucle(), ek = PEBBLE.ekLounge();
   for (const [lx, lz] of [[-1.05, -0.35], [1.05, -0.35], [-1.05, 0.35], [1.05, 0.35]] as const) kapsul(g, 0.055, 0.12, ek, lx, 0.09, lz);
   balok(g, 2.55, 0.36, 1.02, 0.16, b, 0, 0.32, 0, 5);
@@ -220,7 +220,7 @@ function bangkuLatihan(g: THREE.Group): void {
 }
 
 /** Matras yoga: lempeng pil tipis di lantai. `warna` = warna matras. */
-function matrasYoga(g: THREE.Group, p: DefPerabot): void {
+export function matrasYoga(g: THREE.Group, p: DefPerabot): void {
   const m = new THREE.Mesh(geoLempengLokal(0.82, 1.94, 0.022, 0.22, 0.01), bahan(p.warna ?? 0x7dd3fc, 0.86, 0.02));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.036; m.receiveShadow = true; g.add(m);
 }

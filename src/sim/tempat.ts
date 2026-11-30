@@ -11,6 +11,8 @@ export const TEMPAT: Record<JenisAlat, { off: [number, number, number]; hadap: n
   cable: { off: [0, 0, 0.85], hadap: Math.PI },
   smith: { off: [0, 0, 0], hadap: 0 },
   elips: { off: [0, 0, 0], hadap: 0 },
+  yoga: { off: [0, 0, 0], hadap: 0 },
+  sofa: { off: [0, 0, 0.12], hadap: 0 },
 };
 
 /** Titik berdiri, tinggi pijakan (termasuk lantai alat), dan arah hadap pemain yang memakai `a`. */

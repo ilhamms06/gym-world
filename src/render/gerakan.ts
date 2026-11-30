@@ -269,6 +269,27 @@ const POSE_ALAT: Record<JenisAlat, { hitung: Hitung; susul?: Susul; laju: number
       bar.position.set(awal(bar).p.x, lokal.y, awal(bar).p.z); // hanya naik turun
     },
   },
+  /** Yoga: berdiri di matras, kedua lengan naik ke samping mengikuti tarikan napas pelan (pose napas prototipe). */
+  yoga: {
+    laju: 1.1, wajah: 'senyum',
+    hitung(r, fase) {
+      const u = 0.5 - 0.5 * Math.cos(fase);
+      r.py += u * 0.03; r.kepala = -u * 0.15;
+      for (const i of [0, 1] as const) { const l = r.lengan[i] as SendiLengan; l.samping = lerp(0.35, 2.6, u); l.tekuk = 0.1; l.maju = 0; }
+    },
+  },
+  /** Duduk santai di sofa lounge: paha mendatar, betis menjuntai dan berayun, badan sedikit bersandar. */
+  sofa: {
+    laju: 2.4, wajah: 'senyum',
+    hitung(r, fase) {
+      r.py = M(0.6); r.pz = M(-0.12); r.pitch = -0.1; r.kepala = Math.sin(fase * 0.5) * 0.05;
+      for (const i of [0, 1] as const) {
+        const k = r.kaki[i] as SendiKaki, l = r.lengan[i] as SendiLengan;
+        k.maju = 1.45; k.tekuk = 1.35 + Math.sin(fase + i * PI) * 0.12; k.samping = 0.08;
+        l.maju = 0.25; l.samping = 0.28; l.tekuk = 0.3;
+      }
+    },
+  },
 };
 
 /* ---------- penggerak utama ---------- */
@@ -279,10 +300,11 @@ const LAJU_BEBAS: Record<string, number> = { diam: 2, jalan: 8, lari: 11 };
  * Panggil tiap bingkai. `kec` 0..1 = seberapa cepat berjalan; `bagian` = bagian bergerak alat yang sedang dipakai
  * (kalau `pose` adalah jenis alat).
  */
-export function animasiAvatar(a: Avatar, dt: number, kec: number, pose: Pose, waktu: number, bagian?: BagianAlat): void {
+/** `skalaFase` mempercepat atau memperlambat gerak latihan (mini-game: rep memompa, pace menentukan laju lari). */
+export function animasiAvatar(a: Avatar, dt: number, kec: number, pose: Pose, waktu: number, bagian?: BagianAlat, skalaFase = 1): void {
   const alat = pose !== 'diam' && pose !== 'jalan' && pose !== 'lari' && pose !== 'lompat' ? POSE_ALAT[pose] : null;
   const laju = alat ? alat.laju : (LAJU_BEBAS[pose] ?? 2);
-  a.fase += dt * laju * (alat ? 1 : Math.max(kec, pose === 'diam' ? 0.2 : 0.6));
+  a.fase += dt * laju * (alat ? skalaFase : Math.max(kec, pose === 'diam' ? 0.2 : 0.6));
 
   const target = berdiri();
   if (alat) alat.hitung(target, a.fase, bagian, a);
