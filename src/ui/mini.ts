@@ -7,6 +7,7 @@ import { MAIN_ALAT, MINI, type JenisMain, type Nilai } from '../data/mini';
 import { nilaiKetukan, nilaiNapas, type HasilMain } from '../sim/latihan';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const sentuh = (): boolean => matchMedia('(pointer:coarse)').matches;
 
 const IKON: Record<JenisMain | 'dumbbell', string> = {
   kardio: '<svg class="ik" viewBox="0 0 24 24"><circle cx="15" cy="4" r="2"/><path d="M10 22h10"/><path d="m7 17 4-4 3 3 3-5"/><path d="M4 19h16l2-3"/></svg>',
@@ -62,18 +63,20 @@ export function pasangMini(o: OpsiMini): Mini {
       $('mgIkon').innerHTML = IKON[ringan ? 'dumbbell' : jenis];
       $('mgJudul').textContent = a.nama;
       umpan.className = 'mgUmpan'; umpan.textContent = 'Siap';
+      const hp = sentuh();
       if (jenis === 'kardio') {
-        $('mgSub').textContent = 'Tekan Spasi untuk menjaga jarum di zona hijau';
+        $('mgSub').textContent = hp ? 'Ketuk tombol untuk menjaga jarum di zona hijau' : 'Tekan Spasi untuk menjaga jarum di zona hijau';
         label('Jarak', 'Pace', 'XP Kardio'); $('mgAksiLabel').textContent = 'LANGKAH';
         s.zona = MINI.kardio.zona;
       } else if (jenis === 'beban') {
-        $('mgSub').textContent = ringan ? 'Pas-kan ketukanmu di zona target' : 'Tekan Spasi saat jarum melewati tengah';
+        $('mgSub').textContent = ringan ? 'Pas-kan ketukanmu di zona target' : hp ? 'Ketuk saat jarum melewati tengah' : 'Tekan Spasi saat jarum melewati tengah';
+        umpan.textContent = hp ? 'Ketuk saat jarum di zona hijau' : 'Tekan Spasi saat jarum di zona hijau';
         label(ringan ? 'Curl' : 'Rep', 'Kombo', 'XP Kekuatan'); $('mgAksiLabel').textContent = ringan ? 'CURL' : 'ANGKAT';
         s.zona = MINI.beban.zona[a.jenis] ?? [0.39, 0.22];
       } else if (jenis === 'yoga') {
-        $('mgSub').textContent = 'Tahan Spasi untuk menarik napas, lepas di cincin putus-putus';
+        $('mgSub').textContent = hp ? 'Tahan tombol untuk menarik napas, lepas di cincin' : 'Tahan Spasi untuk menarik napas, lepas di cincin putus-putus';
         label('Napas', 'Energi', 'XP Lentur'); $('mgAksiLabel').textContent = 'TAHAN NAPAS';
-        $('mgNapasLabel').textContent = 'TAHAN'; $('mgUmpanYoga').textContent = 'Tahan Spasi untuk menarik napas';
+        $('mgNapasLabel').textContent = 'TAHAN'; $('mgUmpanYoga').textContent = hp ? 'Tahan tombol untuk menarik napas' : 'Tahan Spasi untuk menarik napas';
       } else {
         $('mgSub').textContent = 'Energi pulih cepat';
         label('Energi', 'Pemulihan', 'Status'); $('mgV2').textContent = `+${MINI.sofa.energiPerDetik}/dtk`;
@@ -114,7 +117,7 @@ export function pasangMini(o: OpsiMini): Mini {
         jarum.style.left = `${s.pace * 100}%`;
         const diZona = s.pace >= k.zona[0] && s.pace <= k.zona[0] + k.zona[1];
         umpan.className = `mgUmpan${diZona ? ' zona' : ''}`;
-        umpan.textContent = diZona ? 'Di zona target: jarak dan XP bertambah' : s.pace < k.zona[0] ? 'Tekan LANGKAH untuk mempercepat' : 'Pelankan sedikit';
+        umpan.textContent = diZona ? 'Di zona target: jarak & XP bertambah' : s.pace < k.zona[0] ? (sentuh() ? 'Ketuk LANGKAH untuk mempercepat' : 'Tekan LANGKAH untuk mempercepat') : 'Pelankan sedikit';
         s.tTick += dt;
         if (s.tTick >= k.tickDetik) { s.tTick = 0; o.saatTick(diZona); }
         angka();
@@ -156,5 +159,6 @@ export function pasangMini(o: OpsiMini): Mini {
   const aksi = $('mgAksi');
   aksi.addEventListener('pointerdown', (e) => { e.preventDefault(); m.tekan(); });
   window.addEventListener('pointerup', () => { if (alat) m.lepas(); });
+  window.addEventListener('pointercancel', () => { if (alat) m.lepas(); });
   return m;
 }

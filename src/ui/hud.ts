@@ -37,14 +37,16 @@ export function tampilkanOnline(jumlah: number | null, putus = false): void {
 }
 
 let ttdPrompt = '';
-export function tampilkanPrompt(teks: string | null, aktif = true): void {
-  const el = $('prompt'), ttd = `${teks}|${aktif}`;
+export function tampilkanPrompt(teks: string | null, aktif = true, aksi = 'Pakai'): void {
+  const el = $('prompt'), ttd = `${teks}|${aktif}|${aksi}`;
   if (ttd === ttdPrompt) return;
   ttdPrompt = ttd;
   el.style.display = teks ? 'flex' : 'none';
   el.classList.toggle('mati', !aktif);
   if (teks) $('promptTeks').textContent = teks;
-  $('tombolAksi').classList.toggle('siap', !!teks && aktif);
+  const tombol = $('tombolAksi');
+  tombol.classList.toggle('siap', !!teks && aktif);
+  if (teks && aktif) { tombol.textContent = aksi; tombol.setAttribute('aria-label', aksi); }
 }
 
 export function tampilkanProgres(frac: number | null, nama = ''): void {

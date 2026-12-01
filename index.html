@@ -78,17 +78,17 @@ html,body{background:#101622}
 <div class="komikWrap" id="komik"></div>
 
 <div class="prompt" id="prompt" style="display:none"><span class="keycap aksen">E</span><span id="promptTeks"></span></div>
-<!-- Panel mini-game saat memakai alat (prototipe: minigame-hud) -->
+<!-- Panel mini-game saat memakai alat -->
 <div class="mgHud" id="mgHud" hidden>
-  <div class="kacaKuat mgKartu">
+  <button class="taktil mgKeluar" id="mgKeluar"><span class="keycap kecil">ESC</span><span>Keluar</span></button>
+  <div class="kaca mgKartu">
     <div class="mgKepala">
       <div class="mgIkonWadah"><div class="mgIkon" id="mgIkon"></div><div class="mgTeks"><h3 id="mgJudul"></h3><p id="mgSub"></p></div></div>
-      <button class="taktil mgKeluar" id="mgKeluar"><span class="keycap kecil">ESC</span><span>Keluar</span></button>
-    </div>
-    <div class="mgStat">
-      <div><small id="mgL1"></small><b class="angka" id="mgV1">0</b></div>
-      <div><small id="mgL2"></small><b class="angka sky" id="mgV2">0</b></div>
-      <div><small id="mgL3"></small><b class="angka mint" id="mgV3">+0 XP</b></div>
+      <div class="mgStat">
+        <div><small id="mgL1"></small><b class="angka" id="mgV1">0</b></div>
+        <div><small id="mgL2"></small><b class="angka sky" id="mgV2">0</b></div>
+        <div><small id="mgL3"></small><b class="angka mint" id="mgV3">+0 XP</b></div>
+      </div>
     </div>
     <div class="mgBar" id="mgBar">
       <div class="mgTrek"><div class="mgZona" id="mgZona"><i></i></div><div class="mgJarum" id="mgJarum"></div></div>
@@ -96,14 +96,14 @@ html,body{background:#101622}
     </div>
     <div class="mgYoga" id="mgYoga">
       <div class="mgNapasWadah"><div class="mgCincin"></div><div class="mgNapas" id="mgNapas"></div><span id="mgNapasLabel">TAHAN</span></div>
-      <div class="mgUmpanYoga" id="mgUmpanYoga">Tahan Spasi untuk menarik napas</div>
+      <div class="mgUmpanYoga" id="mgUmpanYoga">Tahan untuk menarik napas</div>
     </div>
     <div class="mgSofa" id="mgSofa">
       <div class="mgPetir"><svg class="ik" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-      <p class="judulSofa">Mengisi Energi</p><p class="ketSofa">Santai di sofa bouclé sampai energi penuh.</p>
+      <div class="mgSofaTeks"><p class="judulSofa">Mengisi Energi</p><p class="ketSofa">Santai di sofa sampai energi penuh.</p></div>
     </div>
-    <button class="cta mgAksi" id="mgAksi"><span class="keycap">SPASI</span><span id="mgAksiLabel">STEP</span></button>
   </div>
+  <button class="cta mgAksi" id="mgAksi"><span class="keycap">SPASI</span><span id="mgAksiLabel">LANGKAH</span></button>
 </div>
 
 <div class="hudBawah">
@@ -117,7 +117,7 @@ html,body{background:#101622}
     <button class="taktil polos" id="tombolPemain">Pemain</button>
   </div>
   <div class="bawahKanan">
-    <button class="cta aksi" id="tombolAksi" aria-label="Pakai alat">E</button>
+    <button class="cta aksi" id="tombolAksi" aria-label="Pakai">Pakai</button>
     <button class="kaca taktil bulatBesar" id="tombolLari" title="Lari"><svg class="ik" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><small>Lari</small></button>
     <button class="kaca taktil bulatBesar lompat" id="tombolLompat" title="Lompat"><svg class="ik sky" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg><small>Lompat</small></button>
   </div>
@@ -130,7 +130,7 @@ html,body{background:#101622}
 <div class="dialog" id="dialog" hidden>
   <canvas id="dialogPotret" width="160" height="160"></canvas>
   <div class="dialogIsi"><div class="dialogKepala"><b id="dialogNama"></b><span id="dialogPeran"></span></div><p id="dialogTeks"></p></div>
-  <small id="dialogHint">E  LANJUT</small>
+  <small id="dialogHint">LANJUT</small>
 </div>
 <div class="faceid" id="faceid" hidden>
   <div class="faceKartu"><div class="faceBingkai"><canvas id="facePotret" width="160" height="160"></canvas><i class="garisPindai"></i></div><b id="faceStatus"></b></div>

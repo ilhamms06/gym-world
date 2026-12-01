@@ -29,7 +29,11 @@ export function bukaDialog(o: { nama: string; peran: string; profil: Profil; bar
   teksPenuh = baris[0] ?? ''; tulis(); segarkanHint();
 }
 
-function segarkanHint(): void { $('dialogHint').textContent = idx >= baris.length - 1 ? 'E  TUTUP' : 'E  LANJUT'; }
+const sentuh = (): boolean => matchMedia('(pointer:coarse)').matches;
+function segarkanHint(): void {
+  const akhir = idx >= baris.length - 1;
+  $('dialogHint').textContent = sentuh() ? (akhir ? 'KETUK · TUTUP' : 'KETUK · LANJUT') : (akhir ? 'E  TUTUP' : 'E  LANJUT');
+}
 
 export function tutupDialog(): void {
   clearInterval(timer);

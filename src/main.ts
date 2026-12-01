@@ -272,7 +272,7 @@ const JARAK_PAKAI = 2.1;
 /** Gate Mampang terkunci sampai Face ID berhasil; kembali terkunci begitu pemain keluar gedung. */
 let masuk = false;
 
-interface Sasaran { alat?: DefAlat; itu?: Interaksi; label: string; ok: boolean }
+interface Sasaran { alat?: DefAlat; itu?: Interaksi; label: string; aksi: string; ok: boolean }
 function terdekat(): Sasaran | null {
   const lv = lantaiDari(gedung, pos.y);
   let terbaik: Sasaran | null = null, skor = 1;
@@ -283,21 +283,23 @@ function terdekat(): Sasaran | null {
     const pemakai = ruang?.klaim.get(a.id), lain = pemakai !== undefined && pemakai !== ruang?.id;
     const pesan = ruang?.dipesan.get(a.id), dipesanLain = pesan !== undefined && pesan !== ruang?.id;
     const ok = !lain && !dipesanLain && bolehMulai(P, a).ok;
-    let label: string, bisa = ok;
+    let label: string, aksi = 'Pakai', bisa = ok;
     if (lain) {
       const nama = kerumunan.nama(pemakai) ?? 'pemain lain';
       const bisaSpot = JENIS_SPOTTER.includes(a.jenis) && !ruang?.spotter.has(a.id) && !kerumunan.apakahNpc(pemakai);
-      label = antre?.alat === a.id ? `Antre ke-${antre.urutan} · E batal` : bisaSpot ? `Dipakai ${nama} · E spotter atau antre` : `Dipakai ${nama} · E antre`;
+      if (antre?.alat === a.id) { label = `Antre ke-${antre.urutan} · Batal antre`; aksi = 'Batal'; }
+      else if (bisaSpot) { label = `Dipakai ${nama} · Spotter atau antre`; aksi = 'Pilih'; }
+      else { label = `Dipakai ${nama} · Antre`; aksi = 'Antre'; }
       bisa = true;
     } else if (dipesanLain) label = `Dicadangkan untuk ${kerumunan.nama(pesan) ?? 'pemain lain'}`;
     else if (pesan !== undefined) label = `Giliranmu! Pakai ${a.nama}`;
     else label = ok ? `Pakai ${a.nama}` : 'Energi kurang';
-    skor = k; terbaik = { alat: a, label, ok: bisa };
+    skor = k; terbaik = { alat: a, label, aksi, ok: bisa };
   }
   if (lv === 0) for (const i of dunia.gedung.interaksi) {
     if (i.jenis === 'gerbang' && masuk) continue;
     const k = Math.hypot(i.x - pos.x, i.z - pos.z) / i.radius;
-    if (k < skor) { skor = k; terbaik = { itu: i, label: i.label, ok: true }; }
+    if (k < skor) { skor = k; terbaik = { itu: i, label: i.label, aksi: i.jenis === 'npc' ? 'Bicara' : 'Masuk', ok: true }; }
   }
   return terbaik;
 }
@@ -870,8 +872,8 @@ function loop(now: number): void {
     cincin.rotation.z = -al.rot;
     (cincin.material as THREE.MeshBasicMaterial).color.set(dekat.ok ? 0x38bdf8 : 0x6a739f);
   } else cincin.visible = false;
-  if (spot) tampilkanPrompt('Kamu spotter · gerak atau E untuk berhenti', true);
-  else if (dekat) tampilkanPrompt(dekat.label, dekat.ok); else tampilkanPrompt(null);
+  if (spot) tampilkanPrompt(matchMedia('(pointer:coarse)').matches ? 'Kamu spotter · gerak atau ketuk Berhenti' : 'Kamu spotter · gerak untuk berhenti', true, 'Berhenti');
+  else if (dekat) tampilkanPrompt(dekat.label, dekat.ok, dekat.aksi); else tampilkanPrompt(null);
 
   kirimPosisi(now, pose === 'lari' ? 'lari' : pose === 'jalan' ? 'jalan' : 'diam');
   dunia.perbarui(waktu, pos, masuk, kamera.position);
