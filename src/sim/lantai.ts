@@ -12,7 +12,10 @@ export const dalamGedung = (g: Gedung, x: number, z: number): boolean => Math.ab
 export function tinggiTanah(g: Gedung, x: number, z: number, y: number): number {
   if (g.satuLantai) return 0;
   const t = g.tangga;
-  if (x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1) return g.tinggiLantai * (x - t.x0) / (t.x1 - t.x0);
+  if (x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1) {
+    const f = (x - t.x0) / (t.x1 - t.x0);
+    return g.tinggiLantai * (t.balik ? 1 - f : f);
+  }
   if (lantaiDari(g, y) === 1 && dalamGedung(g, x, z)) return g.tinggiLantai;
   return 0;
 }

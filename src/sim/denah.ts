@@ -29,7 +29,7 @@ const Profil = z.object({
   goal: z.enum(GOAL_ID).default('maintenance'),
 });
 
-const Tangga = z.object({ x0: Angka, x1: Angka, z0: Angka, z1: Angka });
+const Tangga = z.object({ x0: Angka, x1: Angka, z0: Angka, z1: Angka, balik: z.boolean().default(false) });
 
 const Permukaan = z.discriminatedUnion('jenis', [
   z.object({ jenis: z.literal('ubin'), lantai: Lantai.default(0), x: Angka, z: Angka, w: Positif, d: Positif, a: Warna, b: Warna, garis: Warna, petak: Positif }),
@@ -160,8 +160,19 @@ export function tabrakDari(d: Denah): HasilTabrak {
     const k = KATALOG_ALAT[a.jenis];
     semua.push(kotakPusat(a.x, a.z, k.w, k.d, a.rot, a.lantai));
   }
-  // pagar tangga: sisi bawah (hanya pemain di lantai 2) dan sisi selatan (semua lantai)
-  if (!d.gedung.satuLantai) semua.push({ minX: t.x0 - 0.2, maxX: t.x0, minZ: t.z0, maxZ: t.z1, lantai: 1 }, { minX: t.x0, maxX: t.x1, minZ: t.z1 - 0.1, maxZ: t.z1 + 0.15 });
+  // pagar tangga: sisi rendah (lantai 2), sisi tinggi (lantai 1), sisi selatan, dan sisi utara kalau tidak menempel dinding
+  if (!d.gedung.satuLantai) {
+    semua.push(
+      t.balik ? { minX: t.x1, maxX: t.x1 + 0.2, minZ: t.z0, maxZ: t.z1, lantai: 1 } : { minX: t.x0 - 0.2, maxX: t.x0, minZ: t.z0, maxZ: t.z1, lantai: 1 },
+      { minX: t.x0, maxX: t.x1, minZ: t.z1 - 0.1, maxZ: t.z1 + 0.15 },
+    );
+    if (t.z0 > -hz) {
+      semua.push(
+        { minX: t.x0, maxX: t.x1, minZ: t.z0 - 0.15, maxZ: t.z0 + 0.1 },
+        t.balik ? { minX: t.x0 - 0.15, maxX: t.x0 + 0.1, minZ: t.z0, maxZ: t.z1, lantai: 0 } : { minX: t.x1 - 0.1, maxX: t.x1 + 0.15, minZ: t.z0, maxZ: t.z1, lantai: 0 },
+      );
+    }
+  }
   const g = d.gerbang;
   if (!g) return { semua, gerbang: null };
   semua.push(garisTebal(-hx, g.z, g.sekatKiri, g.z, 0.3), garisTebal(g.sekatKanan, g.z, hx, g.z, 0.3));
@@ -206,7 +217,7 @@ export function periksaDenah(d: Denah): string[] {
     if (a.lantai === 1 && dalamTangga(d.gedung, a.x, a.z)) m.push(`alat ${a.id} di lubang tangga`);
   }
   const t = d.gedung.tangga;
-  if (!d.gedung.satuLantai && (t.z0 !== -hz || t.x0 <= -hx || t.x1 >= hx || t.x1 <= t.x0 || t.z1 <= t.z0)) m.push('tangga harus menempel dinding utara dan berada di dalam gedung');
+  if (!d.gedung.satuLantai && (t.z0 < -hz || t.z1 >= hz || t.x0 <= -hx || t.x1 >= hx || t.x1 <= t.x0 || t.z1 <= t.z0)) m.push('tangga harus berada di dalam gedung');
   if (!dalam(d.spawn.x, d.spawn.z)) m.push('spawn di luar gedung');
   const { semua } = tabrakDari(d);
   const sp: Tabrak = { minX: d.spawn.x - 0.38, maxX: d.spawn.x + 0.38, minZ: d.spawn.z - 0.38, maxZ: d.spawn.z + 0.38 };

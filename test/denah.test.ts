@@ -33,8 +33,8 @@ describe('denah club', () => {
     const c = salin(); c.alat.push({ ...c.alat[0] });
     expect(() => muatDenah(c)).toThrow(/bertumpuk/);
   });
-  it('menolak tangga yang tidak menempel dinding utara', () => {
-    const j = salin(); j.gedung.tangga.z0 = -8;
+  it('menolak tangga yang keluar dari gedung', () => {
+    const j = salin(); j.gedung.tangga.z0 = -20;
     expect(() => muatDenah(j)).toThrow(/tangga/);
   });
   it('tabrakan: gerbang ada di daftar dan bisa dimatikan; dinding luar menutup gedung', () => {

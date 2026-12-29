@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import mampang from '../src/data/club/ftl-mampang.json';
+import benhil from '../src/data/club/ftl-bendungan-hilir.json';
 import { periksaClub } from '../src/sim/periksaClub';
 
 const salin = (): Record<string, any> => structuredClone(mampang) as Record<string, any>;
@@ -9,6 +10,12 @@ describe('periksaClub', () => {
     const r = periksaClub(mampang);
     expect(r.galat).toEqual([]);
     expect(r.denah?.id).toBe('ftl-mampang');
+  });
+  it('FTL Bendungan Hilir lolos tanpa galat dan peringatan', () => {
+    const r = periksaClub(benhil);
+    expect(r.galat).toEqual([]);
+    expect(r.peringatan).toEqual([]);
+    expect(r.denah?.id).toBe('ftl-bendungan-hilir');
   });
   it('skema rusak dilaporkan dengan nama bagiannya', () => {
     const d = salin(); d.gedung.hx = -3;

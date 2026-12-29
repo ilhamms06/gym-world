@@ -75,8 +75,8 @@ export function buatPetaNav(d: Denah): PetaNav {
   }
   if (g.satuLantai) { p.bawah = p.atas = -1; return p; }
   const zt = (t.z0 + t.z1) / 2;
-  p.bawah = idx(p, sel(p, t.x0 - 1, x0), sel(p, zt, z0));
-  p.atas = idx(p, sel(p, t.x1 + 0.6, x0), sel(p, zt, z0));
+  p.bawah = idx(p, sel(p, t.balik ? t.x1 + 1 : t.x0 - 1, x0), sel(p, zt, z0));
+  p.atas = idx(p, sel(p, t.balik ? t.x0 - 0.6 : t.x1 + 0.6, x0), sel(p, zt, z0));
   return p;
 }
 

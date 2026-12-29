@@ -251,23 +251,29 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   pelat(-HX, -HZ, T.x0, HZ);
   pelat(T.x0, T.z1, HX, HZ);
   pelat(T.x1, -HZ, HX, T.z1);
+  if (T.z0 > -HZ) pelat(T.x0, -HZ, T.x1, T.z0);
 
   /* ---------- tangga ---------- */
   const n = Math.round(H / 0.2), lebarAnak = (T.x1 - T.x0) / n, tinggiAnak = H / n;
+  const xRendah = T.balik ? T.x1 : T.x0, xTinggi = T.balik ? T.x0 : T.x1, arah = T.balik ? -1 : 1;
   for (let i = 0; i < n; i++) {
     // Anak tangga gelap berlis krom di bibirnya, seperti tangga lobi FTL Mampang.
-    kotak(akar, lebarAnak, (i + 1) * tinggiAnak, T.z1 - T.z0, bahan(0x2b2d33, 0.85, 0), T.x0 + (i + 0.5) * lebarAnak, 0, (T.z0 + T.z1) / 2);
-    kotak(akar, 0.04, 0.03, T.z1 - T.z0, bahan(PALET.krom), T.x0 + i * lebarAnak + 0.02, (i + 1) * tinggiAnak - 0.03, (T.z0 + T.z1) / 2);
+    kotak(akar, lebarAnak, (i + 1) * tinggiAnak, T.z1 - T.z0, bahan(0x2b2d33, 0.85, 0), xRendah + arah * (i + 0.5) * lebarAnak, 0, (T.z0 + T.z1) / 2);
+    kotak(akar, 0.04, 0.03, T.z1 - T.z0, bahan(PALET.krom), xRendah + arah * (i * lebarAnak + 0.02), (i + 1) * tinggiAnak - 0.03, (T.z0 + T.z1) / 2);
   }
-  const miring = Math.atan2(H, T.x1 - T.x0), panjangRel = Math.hypot(T.x1 - T.x0, H);
+  const miring = arah * Math.atan2(H, T.x1 - T.x0), panjangRel = Math.hypot(T.x1 - T.x0, H);
   // Pagar kaca dengan pegangan krom dan strip LED biru di atasnya.
-  const pagarKaca = new THREE.Mesh(new THREE.PlaneGeometry(panjangRel, 1.0), kaca);
-  pagarKaca.position.set((T.x0 + T.x1) / 2, H / 2 + 0.5, T.z1 + 0.05); pagarKaca.rotation.z = miring; pagarKaca.userData.tanpaGaris = true; akar.add(pagarKaca);
-  kotak(akar, panjangRel, 0.06, 0.06, bahan(PALET.krom), (T.x0 + T.x1) / 2, H / 2 + 1.0, T.z1 + 0.05).rotation.z = miring;
-  const led = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(T.x0, 1.06, T.z1 + 0.05), new THREE.Vector3(T.x1, H + 1.06, T.z1 + 0.05)), 8, 0.018, 6),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3fc8ff).multiplyScalar(6), toneMapped: false }));
-  led.userData.tanpaGaris = true; akar.add(led);
-  for (const f of [0.1, 0.35, 0.6, 0.85]) kotak(akar, 0.05, 1.0, 0.05, bahan(PALET.krom), T.x0 + f * (T.x1 - T.x0), f * H, T.z1 + 0.05);
+  const pagarTangga = (zR: number) => {
+    const pagarKaca = new THREE.Mesh(new THREE.PlaneGeometry(panjangRel, 1.0), kaca);
+    pagarKaca.position.set((T.x0 + T.x1) / 2, H / 2 + 0.5, zR); pagarKaca.rotation.z = miring; pagarKaca.userData.tanpaGaris = true; akar.add(pagarKaca);
+    kotak(akar, panjangRel, 0.06, 0.06, bahan(PALET.krom), (T.x0 + T.x1) / 2, H / 2 + 1.0, zR).rotation.z = miring;
+    const led = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(xRendah, 1.06, zR), new THREE.Vector3(xTinggi, H + 1.06, zR)), 8, 0.018, 6),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3fc8ff).multiplyScalar(6), toneMapped: false }));
+    led.userData.tanpaGaris = true; akar.add(led);
+    for (const f of [0.1, 0.35, 0.6, 0.85]) kotak(akar, 0.05, 1.0, 0.05, bahan(PALET.krom), xRendah + (xTinggi - xRendah) * f, f * H, zR);
+  };
+  pagarTangga(T.z1 + 0.05);
+  if (T.z0 > -HZ) pagarTangga(T.z0 - 0.05);
 
   /* ---------- sekat dan dinding dalam ---------- */
   for (const w of d.dinding) {
@@ -364,7 +370,7 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
       lantaiGrup(lantai).add(m);
     }
     if (cfg.sorot) for (let x = -HX + 2; x < HX; x += 3.2) for (let z = -HZ + 2; z < HZ; z += 3.2) {
-      if (x > T.x0 - 1 && x < T.x1 + 1 && z < T.z1 + 1) continue; // di atas lubang tangga tidak ada plafon
+      if (x > T.x0 - 1 && x < T.x1 + 1 && z > T.z0 - 1 && z < T.z1 + 1) continue; // di atas lubang tangga tidak ada plafon
       const m = new THREE.Mesh(sorotGeo, sorotBahan);
       m.rotation.x = Math.PI / 2; m.position.set(x, yPlafon - 0.01, z); m.userData.tanpaGaris = true;
       lantaiGrup(lantai).add(m);

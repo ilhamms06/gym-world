@@ -1,33 +1,211 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Club Builder · Gym World</title>
-<meta name="robots" content="noindex">
-<link rel="icon" type="image/png" href="/ikon/favicon-64.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500..800&display=swap" rel="stylesheet">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>GymWorld - 3D Layout Builder &amp; Simulator</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="/ikon/favicon-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
-<header class="atas">
-  <b class="merek">Club Builder</b>
-  <select id="lantai" title="Lantai yang diedit (1 / 2)"><option value="0">Lantai 1</option><option value="1">Lantai 2</option></select>
-  <button id="baru">Baru</button>
-  <button id="impor">Impor</button>
-  <button id="ekspor">Ekspor JSON</button>
-  <button id="mentah">Edit JSON</button>
-  <button id="urung" title="Ctrl+Z">Urungkan</button>
-  <span class="isi"></span>
-  <span id="status" class="status"></span>
-  <button id="coba" class="utama">Coba jalan</button>
-  <input id="berkas" type="file" accept=".json,application/json" hidden>
-</header>
-<aside class="palet" id="palet"></aside>
-<main class="tengah"><canvas id="peta"></canvas><div class="bantuan">Seret untuk memindah · R putar 90° (Shift: 15°) · Del hapus · Ctrl+D gandakan · panah geser · 1/2 ganti lantai · Ctrl+Z urungkan</div></main>
-<aside class="kanan"><div id="inspektur"></div><div id="periksa"></div></aside>
-<dialog id="dialog"></dialog>
-<script type="module" src="/src/builder/main.ts"></script>
+
+  <!-- Canvas 3D Utama -->
+  <div id="canvas-container"></div>
+
+  <!-- Container Floating Labels 3D -->
+  <div id="labels-container" class="labels-layer"></div>
+
+  <!-- TOP-LEFT HUD: Profil Dimas (Play Mode) atau Status Builder (Build Mode) -->
+  <div class="hud-top-left">
+    <!-- Kartu Profil Play Mode -->
+    <div id="hud-play-profile" class="hud-panel play-profile">
+      <div class="avatar-wrap">
+        <div class="avatar-box">
+          <svg viewBox="0 0 64 64" class="avatar-svg">
+            <circle cx="32" cy="34" r="18" fill="#fbd3b6"/>
+            <path d="M13 30 C13 12, 51 12, 51 30 C47 24, 38 22, 32 24 C25 22, 17 24, 13 30 Z" fill="#0f172a"/>
+            <circle cx="25" cy="35" r="2.6" fill="#0f172a"/>
+            <circle cx="39" cy="35" r="2.6" fill="#0f172a"/>
+            <circle cx="25.8" cy="34.2" r="0.9" fill="#ffffff"/>
+            <circle cx="39.8" cy="34.2" r="0.9" fill="#ffffff"/>
+            <path d="M29 41 Q32 43.5 35 41" stroke="#b45309" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <rect x="20" y="51" width="24" height="13" rx="6" fill="#f97316"/>
+          </svg>
+        </div>
+        <span class="lv-badge">LV 4</span>
+      </div>
+      <div class="profile-info">
+        <div class="profile-head">
+          <span class="profile-name">Dimas</span>
+          <span class="profile-tag">CUSTOM MAP</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-lbl en">EN</span>
+          <div class="stat-track"><div class="stat-fill en" style="width:85%"></div></div>
+          <span class="stat-val">85</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-lbl xp">XP</span>
+          <div class="stat-track"><div class="stat-fill xp" style="width:45%"></div></div>
+          <span class="stat-val">45%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kartu Info Build Mode -->
+    <div id="hud-build-info" class="hud-panel build-info hidden">
+      <div class="build-info-head">
+        <div class="build-title-wrap">
+          <span class="ping-dot"></span>
+          <span class="build-title">Studio Denah 3D</span>
+        </div>
+        <span id="badge-building-size" class="size-badge">24 × 30 m</span>
+      </div>
+      <p id="build-hint-text" class="build-hint">
+        Klik/seret pada grid lantai untuk memasang objek. Gunakan 2 jari / klik kanan untuk memutar kamera.
+      </p>
+      <button id="btn-toggle-size-panel" type="button" class="hud-btn btn-size-toggle">
+        <span class="btn-size-lbl"><span>📐</span><span>Ubah Luas Bangunan</span></span>
+        <span id="size-panel-chevron" class="chevron">▼</span>
+      </button>
+
+      <!-- Panel Kontrol Luas Bangunan Dinamis -->
+      <div id="building-size-panel" class="size-panel hidden">
+        <div class="size-grid">
+          <div class="size-box">
+            <span class="size-box-lbl">Lebar (X: 12–40)</span>
+            <div class="size-stepper">
+              <button type="button" id="btn-w-dec" class="hud-btn step-btn">-</button>
+              <input type="number" id="input-bldg-w" min="12" max="40" step="2" value="24" class="size-input">
+              <button type="button" id="btn-w-inc" class="hud-btn step-btn">+</button>
+            </div>
+          </div>
+          <div class="size-box">
+            <span class="size-box-lbl">Panjang (Z: 12–40)</span>
+            <div class="size-stepper">
+              <button type="button" id="btn-d-dec" class="hud-btn step-btn">-</button>
+              <input type="number" id="input-bldg-d" min="12" max="40" step="2" value="30" class="size-input">
+              <button type="button" id="btn-d-inc" class="hud-btn step-btn">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="preset-row">
+          <button type="button" data-preset="16,18" class="size-preset-btn hud-btn">Kecil 16×18</button>
+          <button type="button" data-preset="24,30" class="size-preset-btn hud-btn">Default 24×30</button>
+          <button type="button" data-preset="32,36" class="size-preset-btn hud-btn">Luas 32×36</button>
+        </div>
+
+        <label class="perim-row">
+          <span>Auto Dinding Keliling</span>
+          <input type="checkbox" id="chk-auto-perimeter" checked>
+        </label>
+
+        <button type="button" id="btn-apply-size" class="btn-primary btn-full">Terapkan Ukuran</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP-RIGHT HUD: Toggle Mode (BUILD / PLAY) & Aksi Cepat -->
+  <div class="hud-top-right">
+    <div class="hud-panel mode-switch">
+      <button type="button" id="btn-mode-build" class="mode-btn mode-active"><span>🛠️</span><span>BUILD</span></button>
+      <button type="button" id="btn-mode-play" class="mode-btn"><span>🎮</span><span>PLAY</span></button>
+    </div>
+
+    <div id="build-top-actions" class="top-actions">
+      <button type="button" id="btn-toggle-grid" class="hud-btn active action-btn" title="Tampilkan/Sembunyikan Grid">
+        <span>#</span><span class="sm-text">Grid</span>
+      </button>
+      <button type="button" id="btn-reset-l1" class="hud-btn action-btn" title="Muat Ulang Preset Lantai 1">
+        <span>🏛️</span><span class="sm-text">Preset L1</span>
+      </button>
+      <button type="button" id="btn-clear-map" class="hud-btn action-btn danger" title="Kosongkan Denah">
+        <span>🗑️</span><span class="sm-text">Kosongkan</span>
+      </button>
+      <button type="button" id="btn-open-json" class="hud-btn action-btn amber" title="Export / Import JSON">
+        <span>{ }</span><span>JSON</span>
+      </button>
+    </div>
+
+    <div id="play-top-actions" class="top-actions hidden">
+      <button type="button" id="btn-cam-follow" class="hud-btn active action-btn play-cam">🎥 Ikuti Dimas</button>
+      <button type="button" id="btn-cam-top" class="hud-btn action-btn play-cam">🗺️ Denah Atas</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM DOCK KATALOG BUILDER -->
+  <div id="build-dock" class="build-dock">
+    <div class="hud-panel dock-inner">
+      <div class="dock-top no-scrollbar">
+        <div class="cat-row">
+          <button type="button" data-cat="move" class="cat-tab hud-btn"><span>✋</span><span>Pindah</span></button>
+          <button type="button" data-cat="walls" class="cat-tab hud-btn active"><span>🧱</span><span>Dinding</span></button>
+          <button type="button" data-cat="floors" class="cat-tab hud-btn"><span>🎨</span><span>Zona Lantai</span></button>
+          <button type="button" data-cat="props" class="cat-tab hud-btn"><span>🛋️</span><span>Furnitur</span></button>
+          <button type="button" data-cat="labels" class="cat-tab hud-btn"><span>📍</span><span>Label</span></button>
+          <button type="button" data-cat="erase" class="cat-tab hud-btn danger"><span>🧹</span><span>Hapus</span></button>
+        </div>
+        <button type="button" id="btn-rotate-item" class="hud-btn rotate-btn" title="Putar 90° (Tombol R)">
+          <span>🔄</span><span>Putar (R)</span>
+        </button>
+      </div>
+      <div id="sub-items-container" class="sub-items no-scrollbar"></div>
+    </div>
+  </div>
+
+  <!-- VIRTUAL JOYSTICK UNTUK PLAY MODE -->
+  <div id="joystick-zone" class="hidden">
+    <div id="joystick-base">
+      <div id="joystick-knob"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast-box" class="hud-panel toast-box hidden">
+    <span id="toast-msg">Notifikasi</span>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT LABEL RUANGAN -->
+  <div id="label-modal" class="modal-backdrop hidden">
+    <div class="hud-panel modal-card modal-sm">
+      <h3 class="modal-title">📍 Label Ruangan</h3>
+      <p class="modal-desc">Beri nama area atau fasilitas pada titik koordinat ini.</p>
+      <input type="text" id="input-label-text" placeholder="Contoh: Area Kardio / Resepsionis" class="modal-input">
+      <div class="dot-row">
+        <span class="dot-lbl">Warna Pin:</span>
+        <button type="button" data-dot="#38bdf8" class="dot-pick selected" style="background:#38bdf8"></button>
+        <button type="button" data-dot="#fbbf24" class="dot-pick" style="background:#fbbf24"></button>
+        <button type="button" data-dot="#34d399" class="dot-pick" style="background:#34d399"></button>
+        <button type="button" data-dot="#fb7185" class="dot-pick" style="background:#fb7185"></button>
+        <button type="button" data-dot="#a78bfa" class="dot-pick" style="background:#a78bfa"></button>
+      </div>
+      <div class="modal-actions end">
+        <button type="button" id="btn-cancel-label" class="hud-btn modal-btn">Batal</button>
+        <button type="button" id="btn-save-label" class="btn-primary modal-btn">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EXPORT / IMPORT JSON -->
+  <div id="json-modal" class="modal-backdrop hidden">
+    <div class="hud-panel modal-card modal-lg">
+      <div class="modal-head">
+        <h3 class="modal-title"><span class="amber-txt">{ }</span> Data Denah JSON</h3>
+        <button type="button" id="btn-close-json" class="modal-x">✕</button>
+      </div>
+      <p class="modal-desc">Salin JSON di bawah untuk disimpan ke database/kode game, atau tempel JSON lain untuk memuat denah baru.</p>
+      <textarea id="json-textarea" rows="9" class="modal-textarea"></textarea>
+      <div class="modal-actions between">
+        <button type="button" id="btn-copy-json" class="hud-btn modal-btn">📋 Salin JSON</button>
+        <button type="button" id="btn-apply-json" class="btn-primary modal-btn">Terapkan JSON ke 3D</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/builder/main.ts"></script>
 </body>
 </html>

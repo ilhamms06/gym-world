@@ -2,6 +2,7 @@
 import { alatDari, muatDenah, type Denah } from '../sim/denah';
 import type { DefAlat } from './alat';
 import mampang from './club/ftl-mampang.json';
+import benhil from './club/ftl-bendungan-hilir.json';
 import studio from './club/main-studio.json';
 
 export interface Club {
@@ -15,4 +16,4 @@ export function bangunClub(mentah: unknown): Club {
   return { id: d.id, nama: d.nama, tag: d.tag, deskripsi: d.deskripsi, warna: d.warna, denah: d, alat: alatDari(d) };
 }
 
-export const CLUB: Club[] = [bangunClub(mampang), bangunClub(studio)];
+export const CLUB: Club[] = [bangunClub(mampang), bangunClub(benhil), bangunClub(studio)];
