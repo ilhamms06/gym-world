@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { PALET } from '../data/palet';
 import type { DefPerabot } from '../sim/denah';
-import { bahan, bahanBoucle, balok, bola, cincin, geoKerikil, geoLempeng, kapsul, PEBBLE, silinder, teksturPlester } from './bahan';
+import { bahan, bahanBoucle, balok, bola, cincin, geoKerikil, geoLempeng, kapsul, PEBBLE, silinder } from './bahan';
 
 
 /*
  * Perabot FTL Mampang dalam bahasa bentuk Pebble Studio: balok membulat, kaki kapsul, kain bouclé, lempeng pil.
  * Warna identitas Mampang (biru FTL, booth merah-krem, kayu hangat) tetap; ukuran tabrakan di data/perabot.ts tidak berubah.
  */
-const ekGelap = () => bahan(0xb98a5a, 0.45, 0.04);
+const ekGelap = () => bahan(0xb98a5a, 0.45, 0.04, 'kayu');
 
 function tanaman(g: THREE.Group): void {
   potKeramik(g, { jenis: 'potKeramik', x: 0, z: 0, rot: 0, lantai: 0, w: 0.95, warna: 0xe9e4dc });
@@ -65,7 +65,7 @@ function mejaKopi(g: THREE.Group): void {
 
 /** Bar jus: konter kayu membulat, daun pil biru, bangku kapsul berjok bulat, botol warna-warni. */
 function barJus(g: THREE.Group): void {
-  balok(g, 1.3, 1.1, 5.0, 0.3, bahan(0xb77a42, 0.45, 0.04), 0, 0.55, 0, 5);
+  balok(g, 1.3, 1.1, 5.0, 0.3, bahan(0xb77a42, 0.45, 0.04, 'kayu'), 0, 0.55, 0, 5);
   const daun = new THREE.Mesh(geoLempeng(1.5, 5.2, 0.08, 0.6, 0.03), bahan(PALET.biru, 0.3, 0.05));
   daun.rotation.x = Math.PI / 2; daun.position.y = 1.12; daun.castShadow = true; g.add(daun);
   for (const z of [-1.9, 0, 1.9]) {
@@ -143,9 +143,9 @@ function booth(g: THREE.Group): void {
 
 /** Bonsai dalam bak membulat berkerikil putih. */
 function bonsai(g: THREE.Group): void {
-  balok(g, 0.9, 0.24, 0.9, 0.1, bahan(0x3a3c42, 0.7, 0), 0, 0.12, 0, 4);
+  balok(g, 0.9, 0.24, 0.9, 0.1, bahan(0x3a3c42, 0.7, 0, 'plester'), 0, 0.12, 0, 4);
   balok(g, 0.8, 0.03, 0.8, 0.012, bahan(0xeeeae2, 0.95, 0), 0, 0.245, 0, 2);
-  const batang = bahan(0x5b3a24, 0.8, 0), daun = bahan(0x3f7d3a, 0.85, 0);
+  const batang = bahan(0x5b3a24, 0.8, 0, 'kayu'), daun = bahan(0x3f7d3a, 0.85, 0);
   kapsul(g, 0.05, 0.5, batang, 0.07, 0.5, 0, 0, 0.25);
   kapsul(g, 0.035, 0.38, batang, -0.12, 0.85, 0, 0, -0.6);
   for (const [x, y, z, r] of [[0.15, 0.95, 0, 0.3], [-0.28, 1.05, 0.05, 0.26], [0.02, 1.2, -0.06, 0.24], [0.3, 1.12, 0.12, 0.18]] as const) bola(g, r, daun, x, y, z, 1, 0.55, 1, 12);
@@ -247,11 +247,11 @@ function bangkuLatihan(g: THREE.Group): void {
 
 /** Matras yoga: lempeng pil tipis di lantai. `warna` = warna matras. */
 export function matrasYoga(g: THREE.Group, p: DefPerabot): void {
-  const m = new THREE.Mesh(geoLempeng(0.82, 1.94, 0.022, 0.22, 0.01), bahan(p.warna ?? 0x7dd3fc, 0.86, 0.02));
+  const m = new THREE.Mesh(geoLempeng(0.82, 1.94, 0.022, 0.22, 0.01), bahan(p.warna ?? 0x7dd3fc, 0.86, 0.02, 'karet'));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.036; m.receiveShadow = true; g.add(m);
 }
 
-function kotakPlyo(g: THREE.Group): void { balok(g, 0.68, 0.56, 0.58, 0.09, bahan(0xe2c095, 0.58, 0), 0, 0.3, 0, 5); }
+function kotakPlyo(g: THREE.Group): void { balok(g, 0.68, 0.56, 0.58, 0.09, bahan(0xe2c095, 0.58, 0, 'kayu'), 0, 0.3, 0, 5); }
 
 /** Bola yoga mengilap (clearcoat). `w` = jari-jari, `warna` = warna bola. */
 function bolaYoga(g: THREE.Group, p: DefPerabot): void {
@@ -276,9 +276,8 @@ function tiangEk(g: THREE.Group, p: DefPerabot): void {
   const h = p.h ?? 5.5;
   const k = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, h, 24), PEBBLE.ek()); k.position.y = h / 2; k.castShadow = k.receiveShadow = true; g.add(k);
 }
-let matPlaster: THREE.MeshStandardMaterial | null = null;
 /** Plaster dinding studio, dibagi dinding dan kolom supaya penggabungan per bahan tetap efektif. */
-export const plasterStudio = (): THREE.MeshStandardMaterial => matPlaster ??= new THREE.MeshStandardMaterial({ map: teksturPlester(), roughness: 0.86, metalness: 0.02 });
+export const plasterStudio = (): THREE.MeshStandardMaterial => bahan(0xefe9df, 0.86, 0.02, 'plester');
 
 const PEMBUAT: Record<DefPerabot['jenis'], (g: THREE.Group, p: DefPerabot) => void> = {
   tanaman, bangkuLobi, mejaFo, sofa, mejaKopi, barJus, tv, lokerBaris, bangkuLoker, bilik, wastafel, cermin, dispenser, booth, bonsai, kristal,

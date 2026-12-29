@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tebalGaris } from './garis';
+import { teksturMesh, uvKotak } from './tekstur';
 
 /** Tandai akar yang digerakkan sendiri (misalnya tembok yang turun); `gabungStatis` tidak menggabungkan lintas akar ini. */
 export const mandiri = <T extends THREE.Object3D>(o: T): T => { o.userData.mandiri = true; return o; };
@@ -38,10 +39,13 @@ export function gabungStatis(akar: THREE.Object3D): number {
   let dihapus = 0;
   for (const mesh of grup.values()) {
     if (mesh.length < 2) continue;
-    const bagian = mesh.map((m) => {
+    const jenis = teksturMesh(mesh[0] as THREE.Mesh), skala = new THREE.Vector3();
+    const bagian = mesh.map((m, i) => {
       // Bentuk membulat tidak berindeks, bentuk lain berindeks; mergeGeometries menolak campuran, jadi semuanya dibuat tak berindeks.
       const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
       const tebal = tebalGaris(m.geometry);
+      // UV dihitung sebelum dipindahkan, supaya tekstur mengikuti arah bendanya. Papan kayu digeser agar seratnya tidak kembar.
+      if (jenis) uvKotak(g, jenis, m.getWorldScale(skala), jenis === 'kayu' ? i * 0.377 : 0);
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(balik, m.matrixWorld));
       const n = (g.getAttribute('position') as THREE.BufferAttribute).count;
       g.setAttribute('tebal', new THREE.BufferAttribute(new Float32Array(n).fill(tebal), 1));
@@ -50,6 +54,7 @@ export function gabungStatis(akar: THREE.Object3D): number {
     });
     const gabungan = mergeGeometries(bagian, false);
     if (!gabungan) continue;
+    if (jenis) gabungan.userData.uvMeter = true;
     const asal = mesh[0] as THREE.Mesh;
     const hasil = new THREE.Mesh(gabungan, asal.material);
     hasil.castShadow = asal.castShadow; hasil.receiveShadow = asal.receiveShadow;

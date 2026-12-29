@@ -13,6 +13,7 @@ import { gabungStatis, mandiri } from './gabung';
 import { lukisKota, lukisMural, lukisPoster } from './lukisan';
 import { buatPerabot } from './perabot';
 import { buatStudio, lempengLantai } from './studio';
+import { reliefGambar, reliefUbin } from './tekstur';
 
 export interface Gedung3D {
   interaksi: Interaksi[];
@@ -115,6 +116,16 @@ function ubin(w: number, d: number, a: string, b: string, garisW: string, petak:
   return t;
 }
 
+/** Relief dihitung sesudah `perMeter`, karena ulangannya disalin dari gambarnya. */
+function lantaiUbin(w: number, d: number, a: string, b: string, garisW: string, petak: number): THREE.MeshStandardMaterial {
+  const map = perMeter(ubin(w, d, a, b, garisW, petak), w, d);
+  return toon({ map, roughness: 0.5, ...reliefUbin(map) });
+}
+function lantaiKarpet(w: number, d: number, a: string, b: string): THREE.MeshStandardMaterial {
+  const map = perMeter(karpet(w, d, a, b), w, d);
+  return toon({ map, roughness: 0.94, ...reliefGambar(map, 2.5) });
+}
+
 export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): Gedung3D {
   if (d.gaya === 'studio') return buatStudio(scene, d);
   const { hx: HX, hz: HZ, tinggiLantai: H, pintu, tangga: T } = d.gedung, G = d.gerbang;
@@ -126,9 +137,10 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
 
   const fasad = d.fasad;
   const fasadPerak = bahan(fasad?.warna ?? PALET.putih, 0.28, 0.6), fasadAksen = bahan(fasad?.aksen ?? PALET.biru, 0.35, 0.3);
+  const tembokCat = (w: number | string) => bahan(w, undefined, undefined, 'plester');
   const gayaDinding = (lantai: 0 | 1) => {
     const g = d.gayaDinding.find((x) => x.lantai === lantai);
-    return g ? { bawah: bahan(g.bawah), pita: bahan(g.pita), atas: bahan(g.atas) } : { bawah: bahan(PALET.biru), pita: bahan(PALET.jingga), atas: bahan(PALET.krem) };
+    return g ? { bawah: tembokCat(g.bawah), pita: bahan(g.pita), atas: tembokCat(g.atas) } : { bawah: tembokCat(PALET.biru), pita: bahan(PALET.jingga), atas: tembokCat(PALET.krem) };
   };
   const ledPanel = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d4, emissiveIntensity: 2.2, roughness: 0.2, side: THREE.FrontSide });
   const kaca = new THREE.MeshStandardMaterial({ color: 0xa8d8ff, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide });
@@ -169,9 +181,9 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   });
   for (const s of d.permukaan) {
     const y = s.lantai === 1 ? (s.jenis === 'polos' ? 0.03 : 0.025) : (s.jenis === 'polos' ? 0.08 : s.jenis === 'ubin' ? 0.06 : 0.1);
-    if (s.jenis === 'ubin') lantaiGrup(s.lantai).add(lantaiPil(s.w, s.d, toon({ map: perMeter(ubin(s.w, s.d, css(s.a), css(s.b), css(s.garis), s.petak), s.w, s.d), roughness: 0.55 }), s.x, y - 0.01, s.z));
-    else if (s.jenis === 'polos') lantaiGrup(s.lantai).add(lantaiPil(s.w, s.d, bahan(s.warna), s.x, y - 0.01, s.z));
-    else if (s.jenis === 'karpet') lantaiGrup(s.lantai).add(lantaiPil(s.w, s.d, toon({ map: perMeter(karpet(s.w, s.d, css(s.a), css(s.b)), s.w, s.d), roughness: 0.94 }), s.x, y - 0.005, s.z));
+    if (s.jenis === 'ubin') lantaiGrup(s.lantai).add(lantaiPil(s.w, s.d, lantaiUbin(s.w, s.d, css(s.a), css(s.b), css(s.garis), s.petak), s.x, y - 0.01, s.z));
+    else if (s.jenis === 'polos') lantaiGrup(s.lantai).add(lantaiPil(s.w, s.d, bahan(s.warna, undefined, undefined, 'karet'), s.x, y - 0.01, s.z));
+    else if (s.jenis === 'karpet') lantaiGrup(s.lantai).add(lantaiPil(s.w, s.d, lantaiKarpet(s.w, s.d, css(s.a), css(s.b)), s.x, y - 0.005, s.z));
     else if (s.jenis === 'zona') {
       const tex = tekstur(256, Math.max(64, Math.round(256 * s.d / s.w)), (x) => {
         // garis zona bersudut bulat, mengikuti lantai pil
@@ -258,7 +270,7 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   const xRendah = T.balik ? T.x1 : T.x0, xTinggi = T.balik ? T.x0 : T.x1, arah = T.balik ? -1 : 1;
   for (let i = 0; i < n; i++) {
     // Anak tangga gelap berlis krom di bibirnya, seperti tangga lobi FTL Mampang.
-    kotak(akar, lebarAnak, (i + 1) * tinggiAnak, T.z1 - T.z0, bahan(0x2b2d33, 0.85, 0), xRendah + arah * (i + 0.5) * lebarAnak, 0, (T.z0 + T.z1) / 2);
+    kotak(akar, lebarAnak, (i + 1) * tinggiAnak, T.z1 - T.z0, bahan(0x2b2d33, 0.85, 0, 'karet'), xRendah + arah * (i + 0.5) * lebarAnak, 0, (T.z0 + T.z1) / 2);
     kotak(akar, 0.04, 0.03, T.z1 - T.z0, bahan(PALET.krom), xRendah + arah * (i * lebarAnak + 0.02), (i + 1) * tinggiAnak - 0.03, (T.z0 + T.z1) / 2);
   }
   const miring = arah * Math.atan2(H, T.x1 - T.x0), panjangRel = Math.hypot(T.x1 - T.x0, H);
@@ -358,7 +370,7 @@ export function buatGedung(scene: THREE.Scene, d: Denah, tabrak: HasilTabrak): G
   for (const lantai of [0, 1] as const) {
     const cfg = d.plafon.find((p) => p.lantai === lantai);
     const yPlafon = lantai === 1 ? H - 0.02 : H - 0.33;
-    const plafon = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2), bahan(cfg?.warna ?? 0xe6dfd5, 0.85, 0));
+    const plafon = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2), bahan(cfg?.warna ?? 0xe6dfd5, 0.85, 0, 'plester'));
     plafon.rotation.x = Math.PI / 2; plafon.position.set(0, yPlafon, 0);
     plafon.userData.tanpaGaris = true;
     lantaiGrup(lantai).add(plafon);

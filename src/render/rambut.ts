@@ -7,6 +7,7 @@
  * Koordinat: ruang kepala avatar (pusat kepala di 0, sebelum diskalakan MATRIKS_KEPALA). Depan = +Z.
  */
 import * as THREE from 'three';
+import { reliefGambar } from './tekstur';
 import type { GayaRambut } from '../sim/profil';
 
 const PI = Math.PI;
@@ -281,7 +282,7 @@ function petaSerat(): { warna: THREE.CanvasTexture; tonjol: THREE.CanvasTexture 
 
 const bahanCache = new Map<number, THREE.MeshStandardMaterial>();
 /**
- * Bahan rambut: tekstur serat memanjang dan tonjolan serat, cukup kasar supaya kilaunya lembut. Kilau anisotropik dan
+ * Bahan rambut: tekstur serat memanjang dan normal map serat, cukup kasar supaya kilaunya lembut. Kilau anisotropik dan
  * sheen sempat dicoba, tetapi di ujung helai yang meruncing menghasilkan piksel sangat terang yang dibesarkan bloom.
  * Dibagi per warna.
  */
@@ -289,7 +290,7 @@ export function bahanRambut(warna: number): THREE.MeshStandardMaterial {
   let m = bahanCache.get(warna);
   if (m) return m;
   const p = petaSerat();
-  m = new THREE.MeshStandardMaterial({ color: warna, map: p.warna, bumpMap: p.tonjol, bumpScale: 1.2, roughness: 0.66, metalness: 0, envMapIntensity: 0.7, side: THREE.DoubleSide });
+  m = new THREE.MeshStandardMaterial({ color: warna, map: p.warna, ...reliefGambar(p.tonjol, 0.9), roughness: 0.66, metalness: 0, envMapIntensity: 0.7, side: THREE.DoubleSide });
   bahanCache.set(warna, m);
   return m;
 }

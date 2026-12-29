@@ -27,8 +27,7 @@ function bahanGaris(tebal: number, warna: number): THREE.MeshBasicMaterial {
   if (!m) {
     m = new THREE.MeshBasicMaterial({ color: warna, side: THREE.BackSide });
     m.onBeforeCompile = (sh) => {
-      // Normal ikut ter-morph (siku dan lutut menekuk), jadi garis tepi tetap tegak lurus pada permukaan.
-      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 objectNormal = vec3( normal );\n#include <morphnormal_vertex>\nvec3 transformed = position + normalize(objectNormal) * ${tebal.toFixed(3)};`);
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${tebal.toFixed(3)};`);
     };
     m.customProgramCacheKey = () => `garis${tebal.toFixed(3)}`;
     matGaris.set(k, m);
@@ -53,7 +52,7 @@ function bahanGarisAtribut(warna: number): THREE.MeshBasicMaterial {
     matGarisAtribut.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float tebal;')
-        .replace('#include <begin_vertex>', 'vec3 objectNormal = vec3( normal );\n#include <morphnormal_vertex>\nvec3 transformed = position + normalize(objectNormal) * tebal;');
+        .replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * tebal;');
     };
     matGarisAtribut.customProgramCacheKey = () => 'garis-atribut';
   }
@@ -85,6 +84,10 @@ export function garis(akar: THREE.Object3D, warna = 0x1b2352, skala = 1): void {
       const hi = new THREE.InstancedMesh(geo, mat, im.count);
       hi.instanceMatrix = im.instanceMatrix;
       hull = hi;
+    } else if ((m as THREE.SkinnedMesh).isSkinnedMesh) {
+      const asal = m as THREE.SkinnedMesh, hs = new THREE.SkinnedMesh(geo, mat);
+      hs.bind(asal.skeleton, asal.bindMatrix); hs.boundingSphere = asal.boundingSphere;
+      hull = hs;
     } else hull = new THREE.Mesh(geo, mat);
     // Bentuk yang punya morph (avatar): garis harus ikut berubah dengan bobot yang sama.
     if (m.morphTargetInfluences) { hull.morphTargetInfluences = m.morphTargetInfluences; hull.morphTargetDictionary = m.morphTargetDictionary; }

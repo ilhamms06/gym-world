@@ -1,15 +1,17 @@
 /**
  * Gerak badan karakter: berjalan, berlari, dan memakai tiap alat dengan tubuh sungguhan (tiduran di bench, mengayuh,
- * jongkok di smith machine). Tiap bingkai: pose dihitung sebagai `Rangka` (posisi pinggul, putaran badan, sudut tiap
- * sendi), diperhalus, lalu dipasang ke avatar. Kaki dan lengan yang harus menyentuh sesuatu (lantai, pedal, pegangan)
- * dihitung dengan IK dua ruas; bagian alat yang mengikuti tangan (palang) dibaca dari posisi tangan.
+ * jongkok di smith machine). Tiap bingkai: pose dihitung sebagai `Rangka` (letak pinggul dan putaran tiap tulang), lalu
+ * tulang di kerangka avatar (`tulang.ts`) diputar ke sana; kulitnya ikut di GPU. Kaki dan lengan yang harus menyentuh
+ * sesuatu (lantai, pedal, pegangan) dihitung dengan IK dua ruas; bagian alat yang mengikuti tangan (palang) dibaca
+ * dari posisi tangan.
  *
  * Satuan: avatar memakai satuan model (grup diskalakan 0,85 di dunia); angka dalam meter dunia diubah dengan `M()`.
  * Sudut ruas diukur dari lurus ke bawah dan positif ke depan (+Z avatar).
  */
 import * as THREE from 'three';
 import type { JenisAlat } from '../data/alat';
-import { atur, tekukSendi, type Avatar, type Ekspresi } from './avatar';
+import { atur, type Avatar, type Ekspresi } from './avatar';
+import { SISI, Y } from './tulang';
 
 export type Pose = 'diam' | 'jalan' | 'lari' | 'lompat' | JenisAlat;
 /** Bagian alat yang bergerak (palang, pedal, pegangan), dari `userData.gerak` grup alat. */
@@ -22,68 +24,113 @@ const jepit = (x: number, a: number, b: number): number => Math.max(a, Math.min(
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Panjang ruas (satuan model): paha, betis sampai pergelangan, lengan atas, lengan bawah sampai telapak. */
-const PAHA = 0.36, BETIS = 0.26, LENGAN_ATAS = 0.28, LENGAN_BAWAH = 0.32;
-const TINGGI_PINGGUL = 0.78, TINGGI_BAHU = 0.56; // bahu di atas pinggul
-const TINGGI_ENGKEL = 0.165; // engkel di atas telapak sepatu
+const PAHA = -Y.lutut, BETIS = Y.lutut - Y.engkel, LENGAN_ATAS = -Y.siku, LENGAN_BAWAH = Y.siku - Y.genggam;
+const TINGGI_PINGGUL = Y.pinggul;
+const TINGGI_ENGKEL = Y.engkel - Y.sol; // engkel di atas telapak sepatu
+/** Ujung depan dan belakang sol diukur dari engkel. */
+const JARI = 0.262, TUMIT = 0.138;
+const TEKUK_MAKS = 2.6;
 
-interface SendiKaki { maju: number; tekuk: number; samping: number }
-interface SendiLengan { maju: number; samping: number; tekuk: number }
+interface SendiKaki { q: THREE.Quaternion; tekuk: number; engkel: THREE.Quaternion }
+interface SendiLengan { q: THREE.Quaternion; tekuk: number; tangan: number }
+/**
+ * `pitch` memutar seluruh badan di pinggul, `punggung` melengkungkan tulang belakang, `ayunPinggul` dan `ayunDada`
+ * memutar pinggul dan dada pada sumbu tegak (ke arah berlawanan saat melangkah).
+ */
 export interface Rangka {
-  px: number; py: number; pz: number; pitch: number; kepala: number;
+  px: number; py: number; pz: number; pitch: number; punggung: number; ayunPinggul: number; ayunDada: number; kepala: number;
   kaki: [SendiKaki, SendiKaki]; lengan: [SendiLengan, SendiLengan];
   genggam: number;
 }
 
-const kaki = (): SendiKaki => ({ maju: 0, tekuk: 0, samping: 0.04 });
-const lengan = (): SendiLengan => ({ maju: 0, samping: 0.08, tekuk: 0.12 });
-const berdiri = (): Rangka => ({ px: 0, py: TINGGI_PINGGUL, pz: 0, pitch: 0, kepala: 0, kaki: [kaki(), kaki()], lengan: [lengan(), lengan()], genggam: 0 });
-
-/** Campur `a` menuju `b` sebesar `k` (0..1), semua angka sekaligus. */
-function campur(a: Rangka, b: Rangka, k: number): void {
-  a.px = lerp(a.px, b.px, k); a.py = lerp(a.py, b.py, k); a.pz = lerp(a.pz, b.pz, k); a.pitch = lerp(a.pitch, b.pitch, k); a.kepala = lerp(a.kepala, b.kepala, k);
-  for (let i = 0; i < 2; i++) {
-    const ka = a.kaki[i] as SendiKaki, kb = b.kaki[i] as SendiKaki, la = a.lengan[i] as SendiLengan, lb = b.lengan[i] as SendiLengan;
-    ka.maju = lerp(ka.maju, kb.maju, k); ka.tekuk = lerp(ka.tekuk, kb.tekuk, k); ka.samping = lerp(ka.samping, kb.samping, k);
-    la.maju = lerp(la.maju, lb.maju, k); la.samping = lerp(la.samping, lb.samping, k); la.tekuk = lerp(la.tekuk, lb.tekuk, k);
-  }
-  a.genggam = b.genggam;
+const kaki = (): SendiKaki => ({ q: new THREE.Quaternion(), tekuk: 0, engkel: new THREE.Quaternion() });
+const lengan = (): SendiLengan => ({ q: new THREE.Quaternion(), tekuk: 0, tangan: 0 });
+const euler = new THREE.Euler();
+const SUMBU_X = new THREE.Vector3(1, 0, 0), SUMBU_Y = new THREE.Vector3(0, 1, 0);
+const tanda = (i: 0 | 1): -1 | 1 => (i === 0 ? -1 : 1);
+/** Sendi pangkal dari sudut: `maju` ke depan, `samping` menjauhi badan. */
+function aturKaki(r: Rangka, i: 0 | 1, maju: number, samping: number, tekuk: number, engkel = 0): void {
+  const k = r.kaki[i]; k.q.setFromEuler(euler.set(-maju, 0, tanda(i) * samping)); k.tekuk = tekuk; k.engkel.setFromAxisAngle(SUMBU_X, engkel);
+}
+function aturLengan(r: Rangka, i: 0 | 1, maju: number, samping: number, tekuk: number, tangan = 0): void {
+  const l = r.lengan[i]; l.q.setFromEuler(euler.set(-maju, 0, tanda(i) * samping)); l.tekuk = tekuk; l.tangan = tangan;
+}
+const rangka: Rangka = { px: 0, py: 0, pz: 0, pitch: 0, punggung: 0, ayunPinggul: 0, ayunDada: 0, kepala: 0, kaki: [kaki(), kaki()], lengan: [lengan(), lengan()], genggam: 0 };
+/** Kembalikan rangka kerja ke berdiri tegak. Satu objek dipakai semua avatar supaya tidak ada sampah memori tiap bingkai. */
+function berdiri(): Rangka {
+  const r = rangka;
+  r.px = 0; r.py = TINGGI_PINGGUL; r.pz = 0; r.pitch = r.punggung = r.ayunPinggul = r.ayunDada = r.kepala = r.genggam = 0;
+  for (const i of [0, 1] as const) { aturKaki(r, i, 0, 0.04, 0); aturLengan(r, i, 0, 0.08, 0.12); }
+  return r;
 }
 
-export function terapkanRangka(a: Avatar, r: Rangka): void {
-  a.panggul.position.set(r.px, r.py, r.pz);
-  a.panggul.rotation.x = r.pitch;
-  a.kepala.rotation.x = r.kepala;
-  [a.kakiK, a.kakiR].forEach((k, i) => { const j = r.kaki[i] as SendiKaki; k.rotation.set(-j.maju, 0, (i === 0 ? -1 : 1) * j.samping); tekukSendi(a.kakiM[i] as THREE.Mesh, j.tekuk); });
-  [a.lenganK, a.lenganR].forEach((l, i) => { const j = r.lengan[i] as SendiLengan; l.rotation.set(-j.maju, 0, (i === 0 ? -1 : 1) * j.samping); tekukSendi(a.lenganM[i] as THREE.Mesh, j.tekuk); });
-  for (const p of a.pegang) p.visible = r.genggam > 0.5;
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), DIAM = new THREE.Quaternion();
+const putarX = (b: THREE.Bone, sudut: number, k: number): void => { b.quaternion.slerp(q1.setFromAxisAngle(SUMBU_X, sudut), k); };
+/** Putar tulang avatar menuju rangka `r` sebesar `k` (1 = langsung sampai). */
+export function terapkanRangka(a: Avatar, r: Rangka, k = 1): void {
+  const t = a.tulang, p = t.pinggul.position;
+  p.set(lerp(p.x, r.px, k), lerp(p.y, r.py, k), lerp(p.z, r.pz, k));
+  t.pinggul.quaternion.slerp(q1.setFromAxisAngle(SUMBU_X, r.pitch).multiply(q2.setFromAxisAngle(SUMBU_Y, r.ayunPinggul)), k);
+  // Lengkung dan putaran dada dibagi dua ruas supaya punggung melengkung, bukan patah di satu titik.
+  for (const b of [t.perut, t.dada]) b.quaternion.slerp(q1.setFromAxisAngle(SUMBU_X, r.punggung / 2).multiply(q2.setFromAxisAngle(SUMBU_Y, (r.ayunDada - r.ayunPinggul) / 2)), k);
+  // Kepala melawan putaran dada, jadi pandangan tetap lurus saat bahu berayun.
+  t.kepala.quaternion.slerp(q1.setFromAxisAngle(SUMBU_X, r.kepala).multiply(q2.setFromAxisAngle(SUMBU_Y, -r.ayunDada)), k);
+  SISI.forEach((s, i) => {
+    const kk = r.kaki[i as 0 | 1], l = r.lengan[i as 0 | 1];
+    t[`paha${s}`].quaternion.slerp(kk.q, k);
+    putarX(t[`betis${s}`], kk.tekuk, k);
+    t[`lutut${s}`].quaternion.slerpQuaternions(DIAM, t[`betis${s}`].quaternion, 0.5);
+    t[`telapak${s}`].quaternion.slerp(kk.engkel, k);
+    t[`lenganAtas${s}`].quaternion.slerp(l.q, k);
+    putarX(t[`lenganBawah${s}`], -l.tekuk, k);
+    t[`siku${s}`].quaternion.slerpQuaternions(DIAM, t[`lenganBawah${s}`].quaternion, 0.5);
+    putarX(t[`tangan${s}`], l.tangan, k);
+  });
+  for (const o of a.pegang) o.visible = r.genggam > 0.5;
 }
 
-/* ---------- IK dua ruas di bidang y-z ---------- */
-/** Sudut ruas atas (dari lurus ke bawah, positif ke depan) dan tekukan sendi agar ujung mencapai (dy, dz) dari pangkal. */
-function ik(l1: number, l2: number, dy: number, dz: number, sendiDepan: boolean): { f1: number; beta: number } {
-  const D = jepit(Math.hypot(dy, dz), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
-  const tt = Math.atan2(dz, -dy);
+/* ---------- IK dua ruas ---------- */
+const u = new THREE.Vector3(), e = new THREE.Vector3(), sx = new THREE.Vector3(), sy = new THREE.Vector3(), sz = new THREE.Vector3(), mat = new THREE.Matrix4();
+/**
+ * Putaran sendi pangkal (ditulis ke `q`) dan tekukan sendi tengah supaya ujung ruas mencapai `t`. `t` dan `kutub`
+ * dinyatakan di kerangka induk; `kutub` = arah yang dituju siku atau lutut. `lutut` membedakan arah tekuknya.
+ */
+export function ikDuaRuas(l1: number, l2: number, t: THREE.Vector3, kutub: THREE.Vector3, lutut: boolean, q: THREE.Quaternion): number {
+  const D = jepit(t.length(), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
   const gamma = Math.acos(jepit((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1));
   const beta = PI - Math.acos(jepit((l1 * l1 + l2 * l2 - D * D) / (2 * l1 * l2), -1, 1));
-  return { f1: tt + (sendiDepan ? gamma : -gamma), beta };
+  u.copy(t).normalize();
+  e.copy(kutub).addScaledVector(u, -kutub.dot(u)).normalize();
+  sy.copy(u).multiplyScalar(-Math.cos(gamma)).addScaledVector(e, -Math.sin(gamma)); // sumbu -Y ruas atas menunjuk ke sendi tengah
+  sz.copy(e).addScaledVector(sy, -e.dot(sy)).normalize().multiplyScalar(lutut ? 1 : -1);
+  q.setFromRotationMatrix(mat.makeBasis(sx.crossVectors(sy, sz), sy, sz));
+  return beta;
 }
-/** Vektor (y, z) dari pangkal sendi ke target, dinyatakan di kerangka badan yang berputar `pitch` di pinggul. */
-function keBadan(r: Rangka, pangkalY: number, pangkalZ: number, ty: number, tz: number): [number, number] {
-  const vy = ty - pangkalY, vz = tz - pangkalZ, c = Math.cos(-r.pitch), s = Math.sin(-r.pitch);
-  return [vy * c - vz * s, vy * s + vz * c];
+const sasaran = new THREE.Vector3(), arahKutub = new THREE.Vector3(), qRantai = new THREE.Quaternion();
+const LUTUT_DEPAN = new THREE.Vector3(0, 0, 1);
+/** Kaki `i` menapak dengan engkel di (tx, ty, tz) (koordinat avatar); telapak dibuat rata, atau miring `jinjit` radian. */
+function kakiKe(r: Rangka, a: Avatar, i: 0 | 1, tx: number, ty: number, tz: number, kutub = LUTUT_DEPAN, jinjit = 0): void {
+  const k = r.kaki[i], balik = q2.setFromAxisAngle(SUMBU_X, -r.pitch);
+  sasaran.set(tx - r.px, ty - r.py, tz - r.pz).applyQuaternion(balik);
+  sasaran.x -= a.tulang[`paha${SISI[i]}`].position.x;
+  k.tekuk = ikDuaRuas(PAHA, BETIS, sasaran, arahKutub.copy(kutub).applyQuaternion(balik), true, k.q);
+  qRantai.setFromAxisAngle(SUMBU_X, r.pitch).multiply(k.q).multiply(q1.setFromAxisAngle(SUMBU_X, k.tekuk));
+  k.engkel.copy(qRantai.invert()).multiply(q1.setFromAxisAngle(SUMBU_X, jinjit));
 }
-/** Kaki `i` menapak di titik engkel (ty, tz) (koordinat avatar). */
-function kakiKe(r: Rangka, i: 0 | 1, ty: number, tz: number): void {
-  const [by, bz] = keBadan(r, r.py, r.pz, ty, tz);
-  const { f1, beta } = ik(PAHA, BETIS, by, bz, true);
-  (r.kaki[i] as SendiKaki).maju = f1; (r.kaki[i] as SendiKaki).tekuk = beta;
+/** Tinggi dan kedalaman titik bahu setelah badan condong dan punggung melengkung (koordinat avatar). */
+function bahu(r: Rangka): { y: number; z: number } {
+  let y = r.py, z = r.pz;
+  for (const [panjang, sudut] of [[Y.perut - Y.pinggul, r.pitch], [Y.dada - Y.perut, r.pitch + r.punggung / 2], [Y.bahu - Y.dada, r.pitch + r.punggung]] as const) { y += panjang * Math.cos(sudut); z += panjang * Math.sin(sudut); }
+  return { y, z };
 }
-/** Lengan `i` menggenggam titik (ty, tz) (koordinat avatar). Siku menekuk ke belakang-bawah. */
-function lenganKe(r: Rangka, i: 0 | 1, ty: number, tz: number): void {
-  const sy = r.py + TINGGI_BAHU * Math.cos(r.pitch), sz = r.pz + TINGGI_BAHU * Math.sin(r.pitch);
-  const [by, bz] = keBadan(r, sy, sz, ty, tz);
-  const { f1, beta } = ik(LENGAN_ATAS, LENGAN_BAWAH, by, bz, false);
-  (r.lengan[i] as SendiLengan).maju = f1; (r.lengan[i] as SendiLengan).tekuk = beta;
+const kutubSiku = new THREE.Vector3();
+/** Lengan `i` menggenggam titik (tx, ty, tz) (koordinat avatar). `keluar` > 0 membuka siku ke samping. */
+function lenganKe(r: Rangka, a: Avatar, i: 0 | 1, tx: number, ty: number, tz: number, keluar = 0.35, turun = 0.6, belakang = 1): void {
+  const l = r.lengan[i], b = bahu(r), balik = q2.setFromAxisAngle(SUMBU_X, -(r.pitch + r.punggung));
+  sasaran.set(tx - r.px, ty - b.y, tz - b.z).applyQuaternion(balik);
+  sasaran.x -= a.tulang[`lenganAtas${SISI[i]}`].position.x;
+  l.tekuk = Math.min(TEKUK_MAKS, ikDuaRuas(LENGAN_ATAS, LENGAN_BAWAH, sasaran, kutubSiku.set(tanda(i) * keluar, -turun, -belakang).applyQuaternion(balik), false, l.q));
+  l.tangan = 0;
 }
 
 /* ---------- bantuan untuk bagian alat ---------- */
@@ -106,30 +153,45 @@ export function pulihkanBagian(b: BagianAlat | undefined): void {
 }
 
 /* ---------- pose bebas ---------- */
+/** Jarak engkel-ke-pinggul terjauh ke bawah untuk satu kaki, termasuk ujung sepatu yang menunjuk ke lantai. */
+function jangkauKaki(sudutPaha: number, tekuk: number, engkel: number): number {
+  const telapak = -(sudutPaha - tekuk) + engkel; // kemiringan sol di dunia, positif = jari ke bawah
+  return PAHA * Math.cos(sudutPaha) + BETIS * Math.cos(sudutPaha - tekuk) + TINGGI_ENGKEL * Math.cos(telapak) + (telapak > 0 ? JARI : TUMIT) * Math.abs(Math.sin(telapak));
+}
 function ayun(r: Rangka, fase: number, kec: number, lari: boolean): void {
-  const A = (lari ? 1.0 : 0.55) * kec, B = (lari ? 1.7 : 0.8) * kec, Ll = lari ? 1.5 : 0.45;
-  for (let i = 0; i < 2; i++) {
+  const A = (lari ? 1.0 : 0.55) * kec, tekukAyun = (lari ? 1.7 : 0.8) * kec, siku = lerp(0.12, lari ? 1.5 : 0.45, kec);
+  r.pitch = (lari ? 0.12 : 0.03) * kec; r.punggung = (lari ? 0.08 : 0.03) * kec;
+  const s0 = Math.sin(fase);
+  r.ayunPinggul = (lari ? 0.16 : 0.12) * kec * s0; r.ayunDada = -(lari ? 0.26 : 0.14) * kec * s0;
+  r.kepala = -(r.pitch + r.punggung) * 0.8;
+  let turun = 0;
+  for (const i of [0, 1] as const) {
     const ph = fase + i * PI, s = Math.sin(ph), c = Math.cos(ph);
-    const k = r.kaki[i] as SendiKaki, l = r.lengan[1 - i] as SendiLengan;
-    k.maju = A * s; k.tekuk = B * Math.max(0, c) ** 1.3 + 0.08 * kec;
-    l.maju = -A * s * 0.9; l.tekuk = lerp(0.12, Ll, kec); l.samping = 0.1;
+    const maju = A * s, tekuk = tekukAyun * Math.max(0, c) ** 1.3 + 0.08 * kec;
+    // Saat menapak (c < 0) telapak rata dengan lantai; di akhir langkah tumit terangkat, lalu jari naik lagi saat kaki diayun.
+    const rata = maju - r.pitch - tekuk, tapak = jepit(0.5 - c * 1.6, 0, 1), dorong = Math.max(0, -s) ** 3 * 0.45 * kec;
+    const engkel = jepit(rata * tapak + dorong, -0.6, 0.7);
+    aturKaki(r, i, maju, 0.04, tekuk, engkel);
+    turun = Math.max(turun, jangkauKaki(maju - r.pitch, tekuk, engkel));
+    // Lengan berlawanan dengan kaki di sisi yang sama.
+    aturLengan(r, i, -maju * 0.9, 0.1, siku, -0.12 * kec * s);
   }
-  r.py = TINGGI_PINGGUL - (lari ? 0.05 : 0.02) * kec + (lari ? 0.04 : 0.02) * kec * Math.abs(Math.cos(fase));
-  r.pitch = (lari ? 0.16 : 0.04) * kec;
+  // Pinggul setinggi kaki yang menapak. Berlari: di bentangan terlebar kedua kaki sempat lepas dari lantai.
+  r.py = lari ? Math.max(turun, TINGGI_PINGGUL - 0.05 * kec + 0.05 * kec * Math.abs(s0)) : turun;
 }
 
 /** Di udara: kedua lengan terangkat ke depan atas, satu kaki ke belakang (pose lompat prototipe). */
 function lompat(r: Rangka): void {
-  for (const l of r.lengan) { l.maju = 2.25; l.samping = 0.35; l.tekuk = 0.2; }
-  const [k0, k1] = r.kaki;
-  k0.maju = -0.48; k0.tekuk = 0.5; k1.maju = 0.35; k1.tekuk = 0.25;
-  r.pitch = 0.1;
+  for (const i of [0, 1] as const) aturLengan(r, i, 2.25, 0.35, 0.2);
+  aturKaki(r, 0, -0.48, 0.04, 0.5, 0.5); aturKaki(r, 1, 0.35, 0.04, 0.25, 0.4);
+  r.pitch = 0.1; r.punggung = -0.12; r.kepala = -0.1;
 }
 
-function diam(r: Rangka, waktu: number): void {
+function diam(r: Rangka, a: Avatar, waktu: number): void {
+  // Napas: dada mengembang dan lengan ikut terangkat sedikit, telapak tetap di lantai lewat IK.
   const n = Math.sin(waktu * 2.2);
-  r.py += n * 0.01;
-  (r.lengan[0] as SendiLengan).maju = n * 0.05; (r.lengan[1] as SendiLengan).maju = -n * 0.05;
+  r.py += n * 0.006 - 0.008; r.punggung = -n * 0.025; r.kepala = n * 0.02; r.ayunDada = Math.sin(waktu * 0.7) * 0.03;
+  for (const i of [0, 1] as const) { aturLengan(r, i, n * 0.03, 0.09 + n * 0.015, 0.16); kakiKe(r, a, i, tanda(i) * (Math.abs(a.tulang.pahaR.position.x) + 0.02), TINGGI_ENGKEL, 0); }
 }
 
 /* ---------- pose alat ---------- */
@@ -144,19 +206,24 @@ const tengahTangan = (a: Avatar, keluar: THREE.Vector3): THREE.Vector3 => {
   return keluar.copy(p).add(q).multiplyScalar(0.5);
 };
 
+/** Tinggi palang squat di atas titik bahu (satuan model): bertumpu di punggung atas. */
+const NAIK_PALANG = 0.12;
+/** Permukaan matras yoga di atas lantai pemain, termasuk 5 cm kedudukan alat di `dunia.ts`. */
+const TEBAL_MATRAS = M(0.1);
+
 const POSE_ALAT: Record<JenisAlat, { hitung: Hitung; susul?: Susul; laju: number; wajah: Ekspresi }> = {
   /** Tiduran telentang di bench; palang naik turun mengikuti kedua tangan. */
   bench: {
     laju: 2.4, wajah: 'usaha',
-    hitung(r, fase) {
+    hitung(r, fase, _b, a) {
       const u = 0.5 - 0.5 * Math.cos(fase); // 0 = palang di dada, 1 = lengan lurus
-      r.pitch = -PI / 2; r.px = 0; r.py = M(0.36 + 0.15); r.pz = M(0.62);
+      r.pitch = -PI / 2; r.py = M(0.36 + 0.15); r.pz = M(0.62);
+      const b = bahu(r);
       for (const i of [0, 1] as const) {
-        (r.kaki[i] as SendiKaki).samping = 0.32;
-        kakiKe(r, i, TINGGI_ENGKEL, r.pz + M(0.34));
-        (r.lengan[i] as SendiLengan).maju = lerp(0.3, 1.5, u); (r.lengan[i] as SendiLengan).samping = lerp(1.15, 0.1, u); (r.lengan[i] as SendiLengan).tekuk = lerp(1.95, 0.08, u);
+        kakiKe(r, a, i, tanda(i) * M(0.3), TINGGI_ENGKEL, r.pz + M(0.3));
+        // Lintasan palang sedikit melengkung: dari dada bagian bawah ke tepat di atas bahu.
+        lenganKe(r, a, i, tanda(i) * 0.42, b.y + lerp(0.24, 0.575, u), b.z + lerp(0.12, 0.02, u), 1, 0.5, -0.3);
       }
-      r.genggam = 0;
     },
     susul(a, b) { const bar = b.bar; if (bar) taruhDiDunia(bar, tengahTangan(a, new THREE.Vector3())); },
   },
@@ -169,18 +236,17 @@ const POSE_ALAT: Record<JenisAlat, { hitung: Hitung; susul?: Susul; laju: number
   sepeda: {
     laju: 6, wajah: 'netral',
     hitung(r, fase, b, a) {
-      r.pitch = 0.55; r.px = 0; r.py = M(0.8); r.pz = M(-0.05);
+      r.pitch = 0.4; r.punggung = 0.3; r.kepala = -0.5; r.py = M(0.8); r.pz = M(-0.05);
       const engkol = b?.engkol;
+      if (engkol) engkol.rotation.x = fase;
       for (const i of [0, 1] as const) {
         if (engkol) {
           // pedal berputar bersama engkol; telapak kaki di atasnya, jadi engkel setinggi TINGGI_ENGKEL di atas titik pedal
           const p = dariAlat(a, engkol, new THREE.Vector3(i === 0 ? -0.13 : 0.13, 0, i === 0 ? 0.12 : -0.12));
-          kakiKe(r, i, p.y + TINGGI_ENGKEL, p.z);
+          kakiKe(r, a, i, p.x, p.y + TINGGI_ENGKEL, p.z);
         }
-        if (b?.setang) { const g = dariAlat(a, b.setang, new THREE.Vector3(i === 0 ? -0.2 : 0.2, 0, 0)); lenganKe(r, i, g.y, g.z); }
-        (r.lengan[i] as SendiLengan).samping = 0.12;
+        if (b?.setang) { const g = dariAlat(a, b.setang, new THREE.Vector3(i === 0 ? -0.2 : 0.2, 0, 0)); lenganKe(r, a, i, g.x, g.y, g.z); }
       }
-      if (engkol) engkol.rotation.x = fase;
       const roda = b?.roda; if (roda) roda.rotation.x = -fase * 2.4;
     },
   },
@@ -188,19 +254,19 @@ const POSE_ALAT: Record<JenisAlat, { hitung: Hitung; susul?: Susul; laju: number
   elips: {
     laju: 5, wajah: 'netral',
     hitung(r, fase, b, a) {
-      r.py = M(0.8); r.pitch = 0.05;
+      r.py = M(0.8); r.pitch = 0.12; r.kepala = -0.1;
       for (const i of [0, 1] as const) {
         const ph = fase + i * PI, pedal = i === 0 ? b?.pedalK : b?.pedalR, gagang = i === 0 ? b?.gagangK : b?.gagangR;
         if (pedal) {
           const w = awal(pedal).p;
           pedal.position.set(w.x, w.y + 0.05 * Math.sin(ph), w.z + 0.15 * Math.cos(ph));
           const p = dariAlat(a, pedal, new THREE.Vector3(0, 0.04, 0));
-          kakiKe(r, i, p.y + TINGGI_ENGKEL, p.z);
+          kakiKe(r, a, i, p.x, p.y + TINGGI_ENGKEL, p.z);
         }
         if (gagang) {
-          gagang.rotation.x = -0.4 * Math.cos(ph);
-          const g = dariAlat(a, gagang, new THREE.Vector3(0, -0.62, 0));
-          lenganKe(r, i, g.y, g.z);
+          gagang.rotation.x = -0.2 * Math.cos(ph); // tuas mundur saat pedal di sisinya maju
+          const g = dariAlat(a, gagang, new THREE.Vector3(0, 0.66, 0));
+          lenganKe(r, a, i, g.x, g.y, g.z);
         }
       }
     },
@@ -208,30 +274,33 @@ const POSE_ALAT: Record<JenisAlat, { hitung: Hitung; susul?: Susul; laju: number
   /** Berdiri mengangkat dumbbell bergantian (bicep curl). */
   rak: {
     laju: 4.2, wajah: 'usaha',
-    hitung(r, fase) {
-      r.py = M(0.66) + 0.04; r.pitch = 0.04; r.genggam = 1;
+    hitung(r, fase, _b, a) {
+      r.py = TINGGI_PINGGUL - 0.02; r.pitch = 0.04; r.genggam = 1;
       for (const i of [0, 1] as const) {
         const u = 0.5 - 0.5 * Math.cos(fase + i * PI);
-        const l = r.lengan[i] as SendiLengan; l.maju = lerp(0.05, 0.35, u); l.tekuk = lerp(0.15, 2.1, u); l.samping = 0.08;
-        (r.kaki[i] as SendiKaki).tekuk = 0.12; (r.kaki[i] as SendiKaki).maju = 0.06;
+        aturLengan(r, i, lerp(0.05, 0.35, u), 0.14, lerp(0.15, 2.1, u), lerp(0, -0.25, u));
+        kakiKe(r, a, i, tanda(i) * 0.17, TINGGI_ENGKEL, 0);
       }
+      // Badan condong sedikit ke tangan yang sedang turun.
+      r.ayunDada = 0.06 * Math.cos(fase);
     },
   },
   /** Berdiri menarik dua gagang kabel dari atas ke dada; tali memanjang mengikuti. */
   cable: {
     laju: 3.2, wajah: 'usaha',
-    hitung(r, fase) {
+    hitung(r, fase, _b, a) {
       const u = 0.5 - 0.5 * Math.cos(fase); // 0 = tangan di atas, 1 = ditarik ke bawah
-      r.py = M(0.64); r.pitch = lerp(0.05, 0.28, u);
+      r.py = M(0.64); r.pitch = lerp(0.04, 0.16, u); r.punggung = lerp(-0.04, 0.2, u); r.kepala = lerp(-0.1, 0.05, u);
       for (const i of [0, 1] as const) {
-        const k = r.kaki[i] as SendiKaki; k.tekuk = 0.3; k.maju = 0.18; k.samping = 0.1;
-        lenganKe(r, i, M(lerp(1.55, 0.95, u)), M(0.42));
+        kakiKe(r, a, i, tanda(i) * 0.2, TINGGI_ENGKEL, i === 0 ? 0.1 : -0.08);
+        lenganKe(r, a, i, tanda(i) * lerp(0.4, 0.3, u), M(lerp(1.5, 0.95, u)), M(0.38), 0.8);
       }
     },
     susul(a, b) {
       a.grup.updateMatrixWorld(true);
       for (const sisi of [0, 1] as const) {
-        const gagang = sisi === 0 ? b.gagangK : b.gagangR, tali = sisi === 0 ? b.talK : b.talR;
+        // Pemain menghadap mesin, jadi tangan kirinya ada di sisi kanan alat.
+        const gagang = sisi === 0 ? b.gagangR : b.gagangK, tali = sisi === 0 ? b.talR : b.talK;
         if (!gagang) continue;
         taruhDiDunia(gagang, (a.pegang[sisi] as THREE.Object3D).getWorldPosition(new THREE.Vector3()));
         if (tali) {
@@ -248,52 +317,50 @@ const POSE_ALAT: Record<JenisAlat, { hitung: Hitung; susul?: Susul; laju: number
   /** Squat di bawah palang smith machine; palang naik turun di bahu. */
   smith: {
     laju: 2.6, wajah: 'usaha',
-    hitung(r, fase) {
+    hitung(r, fase, _b, a) {
       const u = 0.5 - 0.5 * Math.cos(fase); // 0 = berdiri, 1 = jongkok
-      r.pitch = lerp(0.08, 0.75, u);
-      r.py = lerp(M(0.66), M(0.40), u);
-      r.pz = M(-0.35) - TINGGI_BAHU * Math.sin(r.pitch); // bahu tetap di bawah palang yang hanya bisa naik turun
+      r.pitch = lerp(0.06, 0.6, u); r.punggung = lerp(0, 0.12, u); r.kepala = -(r.pitch + r.punggung) * 0.8;
+      r.py = lerp(M(0.65), M(0.42), u);
+      // Palang hanya bisa naik turun, jadi pinggul yang mundur: bahu tetap sedikit di depan palang.
+      r.pz = 0; r.pz = M(-0.35) + 0.11 - bahu(r).z;
+      const b = bahu(r);
       for (const i of [0, 1] as const) {
-        kakiKe(r, i, TINGGI_ENGKEL, M(-0.28));
-        (r.kaki[i] as SendiKaki).samping = 0.22;
-        const l = r.lengan[i] as SendiLengan; l.maju = -0.45; l.samping = 1.0; l.tekuk = 1.7;
+        kakiKe(r, a, i, tanda(i) * 0.26, TINGGI_ENGKEL, M(-0.24), new THREE.Vector3(tanda(i) * 0.35, 0, 1));
+        lenganKe(r, a, i, tanda(i) * 0.55, b.y + NAIK_PALANG, M(-0.35), 0.5, 1, 0.5);
       }
     },
     susul(a, b) {
       const bar = b.bar; if (!bar) return;
-      a.grup.updateMatrixWorld(true);
-      const kiri = a.lenganK.getWorldPosition(new THREE.Vector3()), kanan = a.lenganR.getWorldPosition(new THREE.Vector3());
-      const bahu = kiri.add(kanan).multiplyScalar(0.5);
-      bahu.y += 0.12;
-      const lokal = bar.parent ? bar.parent.worldToLocal(bahu.clone()) : bahu;
+      const lokal = bar.parent ? bar.parent.worldToLocal(tengahTangan(a, new THREE.Vector3())) : bar.position;
       bar.position.set(awal(bar).p.x, lokal.y, awal(bar).p.z); // hanya naik turun
     },
   },
   /** Yoga: berdiri di matras, kedua lengan naik ke samping mengikuti tarikan napas pelan (pose napas prototipe). */
   yoga: {
     laju: 1.1, wajah: 'senyum',
-    hitung(r, fase) {
+    hitung(r, fase, _b, a) {
       const u = 0.5 - 0.5 * Math.cos(fase);
-      r.py += u * 0.03; r.kepala = -u * 0.15;
-      for (const i of [0, 1] as const) { const l = r.lengan[i] as SendiLengan; l.samping = lerp(0.35, 2.6, u); l.tekuk = 0.1; l.maju = 0; }
+      r.punggung = -u * 0.12; r.kepala = -u * 0.12; r.py += TEBAL_MATRAS - 0.01;
+      for (const i of [0, 1] as const) { aturLengan(r, i, 0, lerp(0.35, 2.6, u), 0.1); kakiKe(r, a, i, tanda(i) * 0.15, TINGGI_ENGKEL + TEBAL_MATRAS, 0); }
     },
   },
-  /** Duduk santai di sofa lounge: paha mendatar, betis menjuntai dan berayun, badan sedikit bersandar. */
+  /** Duduk santai di sofa lounge: kaki chibi terlalu pendek untuk menjuntai, jadi terjulur melewati tepi bantalan dan berayun. */
   sofa: {
     laju: 2.4, wajah: 'senyum',
     hitung(r, fase) {
-      r.py = M(0.6); r.pz = M(-0.12); r.pitch = -0.1; r.kepala = Math.sin(fase * 0.5) * 0.05;
+      r.py = M(0.72); r.pz = M(-0.02); r.pitch = -0.16; r.punggung = 0.12; r.kepala = Math.sin(fase * 0.5) * 0.05;
       for (const i of [0, 1] as const) {
-        const k = r.kaki[i] as SendiKaki, l = r.lengan[i] as SendiLengan;
-        k.maju = 1.45; k.tekuk = 1.35 + Math.sin(fase + i * PI) * 0.12; k.samping = 0.08;
-        l.maju = 0.25; l.samping = 0.28; l.tekuk = 0.3;
+        aturKaki(r, i, 1.45, 0.1, 0.35 + Math.sin(fase + i * PI) * 0.14, -0.1);
+        aturLengan(r, i, 0.45, 0.2, 0.7);
       }
     },
   },
 };
 
 /* ---------- penggerak utama ---------- */
-const saat = new WeakMap<Avatar, Rangka>();
+/** Pose terakhir tiap avatar dan lama sejak pose itu dimulai. */
+const saat = new WeakMap<Avatar, { pose: Pose; t: number }>();
+const LAMA_ALIH = 0.3;
 const LAJU_BEBAS: Record<string, number> = { diam: 2, jalan: 8, lari: 11 };
 
 /**
@@ -308,15 +375,18 @@ export function animasiAvatar(a: Avatar, dt: number, kec: number, pose: Pose, wa
 
   const target = berdiri();
   if (alat) alat.hitung(target, a.fase, bagian, a);
-  else if (pose === 'diam') diam(target, waktu);
+  else if (pose === 'diam') diam(target, a, waktu);
   else if (pose === 'lompat') lompat(target);
   else ayun(target, a.fase, kec, pose === 'lari');
 
-  let sekarang = saat.get(a);
-  if (!sekarang) { sekarang = berdiri(); saat.set(a, sekarang); }
-  // Pose alat berpindah dari berdiri ke posisi latihan: perhalus; di dalam latihan hampir langsung supaya IK tidak tertinggal.
-  campur(sekarang, target, Math.min(1, dt * (alat ? 16 : 14)));
-  terapkanRangka(a, sekarang);
+  let s = saat.get(a);
+  // Avatar baru langsung berdiri di pose pertamanya, tanpa peralihan dari kaku.
+  if (!s) { s = { pose, t: LAMA_ALIH }; saat.set(a, s); }
+  if (s.pose !== pose) { s.pose = pose; s.t = 0; }
+  s.t += dt;
+  // Ganti pose diperhalus, lalu tulang mengikuti sasaran tepat supaya telapak dan tangan tidak tertinggal dari lantai dan alat.
+  const alih = Math.min(1, s.t / LAMA_ALIH);
+  terapkanRangka(a, target, Math.min(1, Math.max(dt * 14, alih ** 3)));
   if (alat?.susul && bagian) alat.susul(a, bagian, a.fase);
 
   atur(a, alat ? alat.wajah : pose === 'lari' ? 'netral' : 'senyum');

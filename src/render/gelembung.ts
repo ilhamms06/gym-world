@@ -87,6 +87,7 @@ export class Gelembung {
     this.scene.remove(a.s); a.s.material.map?.dispose(); a.s.material.dispose();
     this.peta.delete(id);
   }
+  daftar(): THREE.Sprite[] { return [...this.peta.values()].map((a) => a.s); }
   bersihkan(): void { for (const id of [...this.peta.keys()]) this.hapus(id); }
 
   perbarui(dt: number): void {

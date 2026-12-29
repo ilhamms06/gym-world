@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 import { PALET } from '../data/palet';
+import { pasangTekstur, reliefGambar, type JenisTekstur } from './tekstur';
 
 /**
  * Bahan PBR (sejak 2026-11-30, menggantikan toon bergradien): permukaan diterangi lingkungan ruangan dan cahaya lembut,
  * mengikuti gambar acuan pemilik. Semua bahan dunia lewat sini, jadi gaya bisa diganti di satu tempat.
- * Kekasaran dan kelogaman diambil dari tabel per warna palet; pemanggil boleh menimpanya.
+ * Kekasaran, kelogaman, dan tekstur diambil dari tabel per warna palet; pemanggil boleh menimpanya.
  */
-const SIFAT = new Map<number, { kasar: number; logam: number; env?: number }>([
+const SIFAT = new Map<number, { kasar: number; logam: number; env?: number; tekstur?: JenisTekstur }>([
   // Panduan Pebble Gym (2026-11-30): krom 0,14/0,92, besi matte 0,40/0,53, karet 0,85/0,03, plaster 0,90/0, kulit sintetis 0,48/0,08.
   [PALET.krom, { kasar: 0.14, logam: 0.92, env: 1.15 }],
   [PALET.logam, { kasar: 0.32, logam: 0.35 }],
@@ -16,24 +17,26 @@ const SIFAT = new Map<number, { kasar: number; logam: number; env?: number }>([
   [PALET.besi, { kasar: 0.4, logam: 0.53 }],
   [PALET.plat, { kasar: 0.6, logam: 0.08 }],
   [PALET.hitam, { kasar: 0.6, logam: 0.08 }],
-  [PALET.jok, { kasar: 0.48, logam: 0.08, env: 0.85 }],
-  [PALET.jokHitam, { kasar: 0.48, logam: 0.08 }],
+  [PALET.jok, { kasar: 0.48, logam: 0.08, env: 0.85, tekstur: 'kulit' }],
+  [PALET.jokHitam, { kasar: 0.48, logam: 0.08, tekstur: 'kulit' }],
   [PALET.biru, { kasar: 0.9, logam: 0 }],
   [PALET.jingga, { kasar: 0.45, logam: 0.05 }],
-  [PALET.krem, { kasar: 0.9, logam: 0 }],
+  [PALET.krem, { kasar: 0.9, logam: 0, tekstur: 'plester' }],
   [PALET.kusen, { kasar: 0.4, logam: 0.53 }],
   [PALET.arang, { kasar: 0.55, logam: 0.3 }],
-  [PALET.karet, { kasar: 0.85, logam: 0.03 }], [PALET.karetTerang, { kasar: 0.85, logam: 0.03 }], [PALET.karetGelap, { kasar: 0.85, logam: 0.03 }],
+  [PALET.karet, { kasar: 0.85, logam: 0.03, tekstur: 'karet' }], [PALET.karetTerang, { kasar: 0.85, logam: 0.03, tekstur: 'karet' }], [PALET.karetGelap, { kasar: 0.85, logam: 0.03, tekstur: 'karet' }],
 ]);
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 /** Bahan berbagi: warna (dan sifat) sama memakai satu material, supaya penggabungan per bahan tetap efektif. */
-export function bahan(warna: number | string, kasar?: number, logam?: number): THREE.MeshStandardMaterial {
+export function bahan(warna: number | string, kasar?: number, logam?: number, tekstur?: JenisTekstur): THREE.MeshStandardMaterial {
   const baku = typeof warna === 'number' ? SIFAT.get(warna) : undefined;
   const r = kasar ?? baku?.kasar ?? 0.78, m = logam ?? baku?.logam ?? 0;
-  const k = `${String(warna)}|${r}|${m}`;
+  // Logam setengah matte tanpa tekstur sendiri adalah rangka bercat bubuk.
+  const t = tekstur ?? baku?.tekstur ?? (m >= 0.3 && m < 0.8 && r >= 0.3 ? 'cat' : undefined);
+  const k = `${String(warna)}|${r}|${m}|${t ?? ''}`;
   let b = cache.get(k);
-  if (!b) { b = new THREE.MeshStandardMaterial({ color: warna, roughness: r, metalness: m, envMapIntensity: baku?.env ?? 1 }); cache.set(k, b); }
+  if (!b) { b = new THREE.MeshStandardMaterial({ color: warna, roughness: r, metalness: m, envMapIntensity: baku?.env ?? 1 }); if (t) pasangTekstur(b, t); cache.set(k, b); }
   return b;
 }
 
@@ -119,10 +122,10 @@ export function langit(): THREE.CanvasTexture {
 }
 
 /**
- * Matras karet gym (dari prototipe pemilik): warna arang berbintik, peta tonjolan, dan peta kekasaran, dengan garis sambungan
+ * Matras karet gym (dari prototipe pemilik): warna arang berbintik, normal map, dan peta kekasaran, dengan garis sambungan
  * tiap petak. Satu set tekstur dibagi semua pelat lantai; pengulangannya diatur per bidang lewat `repeat`.
  */
-let petaMatras: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } | null = null;
+let petaMatras: { map: THREE.CanvasTexture; tinggi: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } | null = null;
 export function matras(w: number, d: number, petak: number): THREE.MeshStandardMaterial {
   if (!petaMatras) {
     const S = 512, r = acak(7);
@@ -145,12 +148,13 @@ export function matras(w: number, d: number, petak: number): THREE.MeshStandardM
       if (warna) t.colorSpace = THREE.SRGBColorSpace;
       return t;
     };
-    petaMatras = { map: tex(dc, true), bumpMap: tex(bc, false), roughnessMap: tex(rc, false) };
+    petaMatras = { map: tex(dc, true), tinggi: tex(bc, false), roughnessMap: tex(rc, false) };
   }
   const ulang = (t: THREE.CanvasTexture): THREE.CanvasTexture => { const c = t.clone(); c.repeat.set(w / petak, d / petak); c.needsUpdate = true; return c; };
+  petaMatras.tinggi.repeat.set(w / petak, d / petak);
   return new THREE.MeshStandardMaterial({
-    map: ulang(petaMatras.map), bumpMap: ulang(petaMatras.bumpMap), roughnessMap: ulang(petaMatras.roughnessMap),
-    bumpScale: 0.018, roughness: 0.85, metalness: 0.08, envMapIntensity: 0.65,
+    map: ulang(petaMatras.map), ...reliefGambar(petaMatras.tinggi, 1.1), roughnessMap: ulang(petaMatras.roughnessMap),
+    roughness: 0.85, metalness: 0.08, envMapIntensity: 0.65,
   });
 }
 
@@ -315,34 +319,9 @@ export function teksturRumput(rx = 2, ry = 1.5): THREE.Texture {
     x.beginPath(); x.moveTo(256, 20); x.lineTo(256, 492); x.stroke();
   }), rx, ry);
 }
-/** Dinding plaster krem bernoda lembut. */
-export function teksturPlester(rx = 4, ry = 2): THREE.Texture {
-  const r = acak(61);
-  return ulang(tekstur(512, 512, (x) => {
-    x.fillStyle = '#efe9df'; x.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 850; i++) {
-      const s = 225 + Math.floor(r() * 24);
-      x.fillStyle = `rgba(${s},${s - 5},${s - 14},.09)`;
-      x.beginPath(); x.arc(r() * 512, r() * 512, 12 + r() * 44, 0, Math.PI * 2); x.fill();
-    }
-  }), rx, ry);
-}
-/** Kain bouclé: butiran keriting terang dan gelap. */
-export function teksturBoucle(rx = 3, ry = 3): THREE.Texture {
-  const r = acak(71);
-  return ulang(tekstur(256, 256, (x) => {
-    x.fillStyle = '#f5efe6'; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3000; i++) {
-      x.fillStyle = i % 2 === 0 ? 'rgba(218,206,192,.45)' : 'rgba(255,255,255,.65)';
-      x.beginPath(); x.arc(r() * 256, r() * 256, 1.2 + r() * 1.6, 0, Math.PI * 2); x.fill();
-    }
-  }), rx, ry);
-}
-let texBoucle: THREE.Texture | null = null;
-/** Bahan bouclé bersama (sofa, pouf, bantal); `warna` mewarnai teksturnya. */
+/** Bahan bouclé bersama (sofa, pouf, bantal); `warna` mewarnai kain krem dasarnya. */
 export function bahanBoucle(warna = 0xffffff): THREE.MeshStandardMaterial {
-  texBoucle ??= teksturBoucle();
-  return new THREE.MeshStandardMaterial({ map: texBoucle, color: warna, roughness: warna === 0xffffff ? 0.94 : 0.92 });
+  return bahan(new THREE.Color(warna).multiply(new THREE.Color(0xf5efe6)).getHex(), 0.93, 0, 'kain');
 }
 
 /** Bahan alat dan rangka Pebble Studio (angka dari prototipe). */
@@ -350,9 +329,11 @@ export const PEBBLE = {
   slate: () => bahan(0x2a3140, 0.4, 0.52),
   putih: () => bahan(0xf4f6f9, 0.32, 0.12),
   krom: () => bahan(0xe6edf5, 0.14, 0.92),
-  karet: () => bahan(0x1e222b, 0.82, 0.06),
-  jok: () => bahan(0x2d3545, 0.48, 0.08),
-  ek: () => bahan(0xdab484, 0.45, 0.04),
-  ekLounge: () => bahan(0xd9b382, 0.44, 0),
+  karet: () => bahan(0x1e222b, 0.82, 0.06, 'karet'),
+  /** krom berulir di bagian yang digenggam */
+  genggam: () => bahan(0xe6edf5, 0.2, 0.92, 'ulir'),
+  jok: () => bahan(0x2d3545, 0.48, 0.08, 'kulit'),
+  ek: () => bahan(0xdab484, 0.45, 0.04, 'kayu'),
+  ekLounge: () => bahan(0xd9b382, 0.44, 0, 'kayu'),
   trim: () => bahan(0x262c3a, 0.36, 0.55),
 };

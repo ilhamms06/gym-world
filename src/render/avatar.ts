@@ -1,7 +1,7 @@
 /**
  * Karakter chibi realistis: kepala besar tetapi berahang, leher, bahu, pinggang, lengan dan kaki meruncing,
- * tangan berjempol, sepatu berbentuk. Depan = +Z, sendi di tempat yang sama dengan versi kapsul lama
- * sehingga pose dan titik pakai alat tidak berubah.
+ * tangan berjempol, sepatu berbentuk. Depan = +Z. Badan, lengan, dan kaki adalah `SkinnedMesh` yang berbagi satu
+ * kerangka (`tulang.ts`); `gerakan.ts` hanya memutar tulangnya.
  *
  * Bentuk dibangun dari kode dengan topologi tetap, jadi `lemak` dan `otot` menjadi morph target
  * (bukan skala per bagian). Geometri dibagi semua avatar; yang berbeda hanya bobot morph per mesh.
@@ -14,22 +14,21 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { bahanRambut, geometriRambut } from './rambut';
 import { PALET } from '../data/palet';
 import { bahan, bayanganKontak, tekstur } from './bahan';
+import { LAPIS_LIPATAN, teksturPakaian, UKURAN_KAIN, UKURAN_LIPATAN } from './tekstur';
+import { bobotKaki, bobotLeher, bobotLengan, bobotRok, bobotTorso, buatKerangka, kaku, pasangBobot, X_BAHU, X_PAHA, Y, type Bobot, type NamaTulang } from './tulang';
 
 export type Ekspresi = 'senyum' | 'usaha' | 'kaget' | 'netral';
 
 export interface Avatar {
   grup: THREE.Group;
-  /** pusat putaran badan (setinggi pinggul): rebah, duduk, dan membungkuk berputar di sini */
-  panggul: THREE.Group;
-  badan: THREE.Group; kepala: THREE.Group;
-  /** lengan dan kaki (mesh) yang bisa menekuk di siku dan lutut lewat morph */
-  lenganM: THREE.Mesh[]; kakiM: THREE.Mesh[];
+  /** tulang menurut nama; pose dipasang dengan memutar tulang ini */
+  tulang: Record<NamaTulang, THREE.Bone>;
+  skeleton: THREE.Skeleton;
   /** barang di genggaman (dumbbell), tersembunyi sampai dipakai */
   pegang: THREE.Group[];
-  kakiK: THREE.Group; kakiR: THREE.Group; lenganK: THREE.Group; lenganR: THREE.Group;
   fase: number; mata: THREE.Object3D[]; kedipT: number;
-  /** mesh yang punya morph [lemak, otot]; lengan dan kaki menambah [tekuk1, tekuk2] */
-  morf: THREE.Mesh[];
+  /** mesh berkulit yang punya morph [lemak, otot] */
+  morf: THREE.SkinnedMesh[];
   mulut: THREE.Mesh; pipi: THREE.Mesh[]; ekspresi: Ekspresi;
   /** cetakan "FTL" di dada (hanya gaya baju kaosFtl) */
   logo: THREE.Mesh | null;
@@ -101,7 +100,8 @@ function splin(v: number[], t: number, halus: boolean): number {
 interface Baris { y: number; w: Titik; d: Titik; z?: Titik }
 /** Tabung bertampang elips dari daftar baris (tinggi, setengah lebar, setengah dalam, geser depan). Baris w=0 menutup ujung. */
 function tabung(baris: Baris[], halus = true, nu = 16): THREE.BufferGeometry {
-  const n = baris.length, sub = halus ? 3 : 1, nv = (n - 1) * sub;
+  // Tiga cincin per baris juga untuk pakaian bersudut: kain harus serapat kulit di bawahnya supaya menekuk sama di siku dan lutut.
+  const n = baris.length, nv = (n - 1) * 3;
   return jala(nu, nv, (u, v, L, O) => {
     const t = v * (n - 1);
     const ambil = (g: (b: Baris) => number) => splin(baris.map(g), t, halus);
@@ -138,6 +138,8 @@ const LENGAN: Baris[] = [
 const LENGAN_PENDEK: Baris[] = [
   B(0.12, TUTUP), B(0.11, T(0.05885, 0.011, 0.01375)), B(0.08, T(0.09202, 0.0172, 0.0215)), B(0.04, T(0.1049, 0.0196, 0.0245)), B(0, T(0.107, 0.02, 0.025)), B(-0.12, T(0.104, 0.02, 0.045)), B(-0.21, T(0.095, 0.018, 0.032)), B(-0.212, TUTUP),
 ];
+/** Kulit yang masih terlihat di bawah pakaian panjang; bagian di dalam kain dibuang supaya tidak menembus saat sendi menekuk. */
+const PERGELANGAN: Baris[] = [B(-0.44, TUTUP), B(-0.45, T(0.056, 0.01, 0.008)), ...LENGAN.slice(-2)];
 const TANGAN: Baris[] = [
   B(-0.5, TUTUP), B(-0.52, T(0.052, 0.005, 0.003)), B(-0.58, T(0.078, 0.008, 0.005), T(0.055, 0.005, 0.003)),
   B(-0.645, T(0.062, 0.005, 0.003), T(0.045, 0.003)), B(-0.68, TUTUP),
@@ -146,6 +148,7 @@ const KAKI: Baris[] = [
   B(0.03, TUTUP), B(0, T(0.115, 0.035, 0.025)), B(-0.18, T(0.108, 0.035, 0.03)), B(-0.36, T(0.08, 0.025, 0.015)),
   B(-0.5, T(0.075, 0.025, 0.015)), B(-0.62, T(0.05, 0.012, 0.005)), B(-0.65, TUTUP),
 ];
+const ENGKEL: Baris[] = [B(-0.5, TUTUP), B(-0.51, T(0.066, 0.02, 0.01)), ...KAKI.slice(-2)];
 const CELANA_PENDEK: Baris[] = [
   B(0.12, TUTUP), B(0.08, T(0.127, 0.035, 0.025)), B(0, T(0.127, 0.035, 0.025)), B(-0.18, T(0.12, 0.035, 0.03)), B(-0.3, T(0.105, 0.03, 0.025)), B(-0.302, TUTUP),
 ];
@@ -220,7 +223,7 @@ let G: {
   celanaPanjang: THREE.BufferGeometry; garisCelana: THREE.BufferGeometry; sepatuTinggi: THREE.BufferGeometry;
   jempol: THREE.BufferGeometry; telinga: THREE.BufferGeometry; mata: THREE.BufferGeometry;
   alis: THREE.BufferGeometry; pipi: THREE.BufferGeometry; mulut: THREE.BufferGeometry;
-  sol: THREE.BufferGeometry; mansetHoodie: THREE.BufferGeometry;
+  pergelangan: THREE.BufferGeometry; engkel: THREE.BufferGeometry; sol: THREE.BufferGeometry; mansetHoodie: THREE.BufferGeometry;
   kaosCrop: THREE.BufferGeometry; kaosBra: THREE.BufferGeometry; kaosTankCrop: THREE.BufferGeometry; rok: THREE.BufferGeometry; celanaLegging: THREE.BufferGeometry; celanaLonggar: THREE.BufferGeometry; celanaKompresi: THREE.BufferGeometry;
 } | null = null;
 const rambut = new Map<string, THREE.BufferGeometry>();
@@ -235,7 +238,7 @@ function geo() {
     mata: new THREE.SphereGeometry(0.072, 14, 10),
     alis: new THREE.CapsuleGeometry(0.012, 0.07, 3, 6), pipi: new THREE.CircleGeometry(0.055, 14), mulut: new THREE.PlaneGeometry(0.13, 0.065),
     kaosCrop: tabung(KAOS_CROP), kaosBra: tabung(KAOS_BRA), kaosTankCrop: tabung(KAOS_TANK_CROP), rok: tabung(ROK), celanaLegging: tabung(CELANA_LEGGING, false), celanaLonggar: tabung(CELANA_LONGGAR, false), celanaKompresi: tabung(CELANA_KOMPRESI, false),
-    sol: new RoundedBoxGeometry(0.21, 0.07, 0.4, 3, 0.032), mansetHoodie: new THREE.TorusGeometry(0.07, 0.018, 8, 16).rotateX(Math.PI / 2),
+    pergelangan: tabung(PERGELANGAN), engkel: tabung(ENGKEL), sol: new RoundedBoxGeometry(0.21, 0.07, 0.4, 3, 0.032), mansetHoodie: new THREE.TorusGeometry(0.07, 0.018, 8, 16).rotateX(Math.PI / 2),
   };
   return G;
 }
@@ -285,10 +288,14 @@ const KASAR_SLOT = [0.46, 0.8, 0.82, 0.4, 0.34, 0.6];
 /* ---------- penggabungan mesh ---------- */
 /** Slot warna di atribut `slot`: warna sebenarnya datang dari palet per avatar, jadi geometri tetap bisa dibagi. */
 const SLOT = { kulit: 0, baju: 1, celana: 2, sepatu: 3, rambut: 4, aksen: 5 } as const;
-interface Potong { g: THREE.BufferGeometry; slot: number; m?: THREE.Matrix4 }
+/** `bobot` = tulang yang diikuti bagian ini; kosong = bobot bawaan rakitannya. */
+interface Potong { g: THREE.BufferGeometry; slot: number; m?: THREE.Matrix4; bobot?: Bobot }
 
-/** Gabungkan banyak bagian jadi satu geometri (satu draw call). Transformasi dipanggang; morph dari bagian tanpa morph diisi nol. */
-function rakit(bagian: Potong[]): THREE.BufferGeometry {
+/**
+ * Gabungkan banyak bagian jadi satu geometri (satu draw call). Transformasi dipanggang; morph dari bagian tanpa morph diisi nol.
+ * `asal` memindahkan rakitan dari ruang sendinya ke ruang model, tempat bobot tulang dihitung.
+ */
+function rakit(bagian: Potong[], bobot: Bobot, asal?: THREE.Matrix4): THREE.BufferGeometry {
   const adaMorf = bagian.some((b) => b.g.morphAttributes.position);
   const daftar = bagian.map((b) => {
     const c = b.g.clone();
@@ -296,6 +303,8 @@ function rakit(bagian: Potong[]): THREE.BufferGeometry {
     // RoundedBoxGeometry tidak berindeks; penggabungan butuh semua bagian berindeks.
     if (!c.index) c.setIndex(Array.from({ length: (c.getAttribute('position') as THREE.BufferAttribute).count }, (_, i) => i));
     if (b.m) c.applyMatrix4(b.m);
+    if (asal) c.applyMatrix4(asal);
+    pasangBobot(c, b.bobot ?? bobot);
     const n = (c.getAttribute('position') as THREE.BufferAttribute).count;
     c.setAttribute('slot', new THREE.BufferAttribute(new Float32Array(n).fill(b.slot), 1));
     if (adaMorf) {
@@ -310,53 +319,12 @@ function rakit(bagian: Potong[]): THREE.BufferGeometry {
 }
 
 const gabungan = new Map<string, THREE.BufferGeometry>();
-function ambilGabungan(kunci: string, buat: () => Potong[], tekuk?: Tekuk): THREE.BufferGeometry {
+function ambilGabungan(kunci: string, buat: () => Potong[], bobot: Bobot, asal?: THREE.Matrix4): THREE.BufferGeometry {
   let g = gabungan.get(kunci);
-  if (!g) { g = rakit(buat()); if (tekuk) tambahTekuk(g, tekuk); gabungan.set(kunci, g); }
+  if (!g) { g = rakit(buat(), bobot, asal); gabungan.set(kunci, g); }
   return g;
 }
 
-/* ---------- tekuk siku dan lutut ---------- */
-/** Sendi menekuk lewat dua morph tambahan: 0..50 derajat lalu 50..125 derajat (hampir melengkung, tanpa tulang). */
-const SUDUT_TEKUK = [(50 * PI) / 180, (125 * PI) / 180] as const;
-interface Tekuk { pivotY: number; zona: number; /** +1 = ruas bawah berputar ke belakang (lutut), -1 = ke depan (siku) */ arah: 1 | -1 }
-
-/**
- * Tambahkan morph tekuk ke geometri anggota badan: titik di bawah `pivotY` berputar mengelilingi sumbu X di sendi,
- * dengan peralihan halus selebar `zona`. Normal ikut diputar supaya cahaya dan garis tepi tetap benar.
- */
-function tambahTekuk(g: THREE.BufferGeometry, t: Tekuk): void {
-  const pos = g.getAttribute('position') as THREE.BufferAttribute, nor = g.getAttribute('normal') as THREE.BufferAttribute;
-  const n = pos.count;
-  const bobot = (y: number) => { const u = Math.max(0, Math.min(1, (t.pivotY + t.zona - y) / (2 * t.zona))); return u * u * (3 - 2 * u); };
-  const hitung = (sudut: number) => {
-    const p = new Float32Array(n * 3), q = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      const a = t.arah * sudut * bobot(y), c = Math.cos(a), s = Math.sin(a), py = y - t.pivotY;
-      p[i * 3] = x; p[i * 3 + 1] = t.pivotY + py * c - z * s; p[i * 3 + 2] = py * s + z * c;
-      const ny = nor.getY(i), nz = nor.getZ(i);
-      q[i * 3] = nor.getX(i); q[i * 3 + 1] = ny * c - nz * s; q[i * 3 + 2] = ny * s + nz * c;
-    }
-    return { p, q };
-  };
-  const a0 = { p: pos.array as Float32Array, q: nor.array as Float32Array }, a1 = hitung(SUDUT_TEKUK[0]), a2 = hitung(SUDUT_TEKUK[1]);
-  const selisih = (b: Float32Array, a: Float32Array) => { const o = new Float32Array(b.length); for (let i = 0; i < b.length; i++) o[i] = (b[i] as number) - (a[i] as number); return new THREE.BufferAttribute(o, 3); };
-  const nol = () => new THREE.BufferAttribute(new Float32Array(n * 3), 3);
-  g.morphAttributes.position = [...(g.morphAttributes.position ?? []), selisih(a1.p, a0.p), selisih(a2.p, a1.p)];
-  // Normal morph harus ada untuk setiap target, jadi target lemak dan otot diisi nol.
-  g.morphAttributes.normal = [nol(), nol(), selisih(a1.q, a0.q), selisih(a2.q, a1.q)];
-  g.morphTargetsRelative = true;
-}
-
-/** Tekuk satu sendi (siku atau lutut) sebesar `rad` radian. */
-export function tekukSendi(mesh: THREE.Mesh, rad: number): void {
-  const w = mesh.morphTargetInfluences;
-  if (!w || w.length < 4) return;
-  const r = Math.max(0, Math.min(SUDUT_TEKUK[1], rad));
-  w[2] = Math.min(1, r / SUDUT_TEKUK[0]);
-  w[3] = r > SUDUT_TEKUK[0] ? (r - SUDUT_TEKUK[0]) / (SUDUT_TEKUK[1] - SUDUT_TEKUK[0]) : 0;
-}
 const geser = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 /**
  * Kepala chibi Pebble Studio (prototipe pemilik): rasio kepala ke tubuh mendekati 1 : 2,5. Kepala diperbesar 1,25x
@@ -427,26 +395,26 @@ function geometriBadan(gaya: GayaRambut, baju: GayaBaju, wanita: boolean, rok: b
     const crop = baju === 'hoodieCrop';
     const atasan = baju === 'tanktop' ? g.kaosTank : crop ? g.kaosCrop : baju === 'bra' ? g.kaosBra : baju === 'tankCrop' ? g.kaosTankCrop : g.kaos;
     const p: Potong[] = [
-      { g: atasan, slot: SLOT.baju }, { g: g.celanaPinggul, slot: SLOT.celana }, { g: g.leher, slot: SLOT.kulit },
-      { g: g.kepala, slot: SLOT.kulit, m: MATRIKS_KEPALA },
+      { g: atasan, slot: SLOT.baju }, { g: g.celanaPinggul, slot: SLOT.celana }, { g: g.leher, slot: SLOT.kulit, bobot: bobotLeher },
+      { g: g.kepala, slot: SLOT.kulit, m: MATRIKS_KEPALA, bobot: kaku('kepala') },
     ];
     // Perut di bawah kaos crop: badan kulit di bawah pakaian.
     if (crop || baju === 'bra' || baju === 'tankCrop') p.push({ g: g.torso, slot: SLOT.kulit });
-    if (rok) p.push({ g: g.rok, slot: SLOT.celana });
+    if (rok) p.push({ g: g.rok, slot: SLOT.celana, bobot: bobotRok });
     if (baju === 'hoodie' || crop) p.push(...detailHoodie(crop));
     p.push(...detailBaju(baju));
     for (const sx of [-1, 1]) {
-      p.push({ g: g.telinga, slot: SLOT.kulit, m: dariKepala(new THREE.Vector3(sx * 0.352, -0.02, -0.005), new THREE.Quaternion(), new THREE.Vector3(0.5, 1, 0.8)) });
+      p.push({ g: g.telinga, slot: SLOT.kulit, bobot: kaku('kepala'), m: dariKepala(new THREE.Vector3(sx * 0.352, -0.02, -0.005), new THREE.Quaternion(), new THREE.Vector3(0.5, 1, 0.8)) });
       // Alis wanita lebih tipis dan pendek (mockup: skala 0,65 x 0,85).
-      p.push({ g: g.alis, slot: SLOT.rambut, m: dariKepala(new THREE.Vector3(sx * 0.14, 0.115, 0.31), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, PI / 2 + sx * 0.12)), wanita ? new THREE.Vector3(0.65, 0.85, 1) : new THREE.Vector3(1.08, 1, 1)) });
+      p.push({ g: g.alis, slot: SLOT.rambut, bobot: kaku('kepala'), m: dariKepala(new THREE.Vector3(sx * 0.14, 0.115, 0.31), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, PI / 2 + sx * 0.12)), wanita ? new THREE.Vector3(0.65, 0.85, 1) : new THREE.Vector3(1.08, 1, 1)) });
     }
     // Rambut kini mesh terpisah berbahan serat (render/rambut.ts), dipasang di buatAvatar.
     return p;
-  });
+  }, bobotTorso);
 }
 const geometriLengan = (sisi: -1 | 1, baju: GayaBaju) => ambilGabungan(`lengan${sisi}-${baju}`, () => {
-  const g = geo();
-  const p: Potong[] = [{ g: g.lengan, slot: SLOT.kulit }, { g: g.tangan, slot: SLOT.kulit }, { g: g.jempol, slot: SLOT.kulit, m: geser(-sisi * 0.058, -0.585, 0.035) }];
+  const g = geo(), lenganTertutup = baju === 'lenganPanjang' || baju === 'hoodie' || baju === 'hoodieCrop' || baju === 'jaket' || baju === 'varsity';
+  const p: Potong[] = [{ g: lenganTertutup ? g.pergelangan : g.lengan, slot: SLOT.kulit }, { g: g.tangan, slot: SLOT.kulit }, { g: g.jempol, slot: SLOT.kulit, m: geser(-sisi * 0.058, -0.585, 0.035) }];
   if (baju === 'kaos' || baju === 'kaosFtl' || baju === 'polo') p.push({ g: g.lenganPendek, slot: SLOT.baju });
   if (baju === 'kaosFtl' || baju === 'polo') p.push({ g: g.garisLengan, slot: SLOT.aksen });
   if (baju === 'lenganPanjang' || baju === 'hoodie' || baju === 'hoodieCrop' || baju === 'jaket') p.push({ g: g.lenganPanjang, slot: SLOT.baju });
@@ -456,7 +424,7 @@ const geometriLengan = (sisi: -1 | 1, baju: GayaBaju) => ambilGabungan(`lengan${
   // Garis lengan jaket track: strip tipis di sisi luar.
   if (baju === 'jaket') p.push({ g: geoRambut('garisJaket', () => new RoundedBoxGeometry(0.022, 0.46, 0.04, 2, 0.008)), slot: SLOT.aksen, m: geser(-sisi * 0.095, -0.24, 0) });
   return p;
-}, { pivotY: -0.28, zona: 0.05, arah: -1 });
+}, bobotLengan(sisi < 0 ? 'K' : 'R'), geser(sisi * X_BAHU, Y.bahu, 0));
 /** Sepatu: tinggi bagian atas, tebal sol, dan ada tidaknya strip aksen. Sneaker = Chunky Bubble-Sole prototipe. */
 const SEPATU_GAYA: Record<GayaSepatu, { tinggi: boolean; sol: number; strip: boolean; tali?: boolean }> = {
   sneaker: { tinggi: false, sol: 0.07, strip: false }, hightop: { tinggi: true, sol: 0.05, strip: false }, knit: { tinggi: false, sol: 0.04, strip: false },
@@ -465,11 +433,11 @@ const SEPATU_GAYA: Record<GayaSepatu, { tinggi: boolean; sol: number; strip: boo
 };
 const geometriKaki = (sisi: -1 | 1, celana: GayaCelana, sepatu: GayaSepatu) => ambilGabungan(`kaki${sisi}-${celana}-${sepatu}`, () => {
   const g = geo(), sp = SEPATU_GAYA[sepatu];
-  const p: Potong[] = [{ g: g.kaki, slot: SLOT.kulit }, { g: sp.tinggi ? g.sepatuTinggi : g.sepatu, slot: SLOT.sepatu }];
+  const panjang = celana === 'panjang' || celana === 'jogger' || celana === 'track' || celana === 'kargo';
+  const p: Potong[] = [{ g: panjang || celana === 'legging' || celana === 'sweat' ? g.engkel : g.kaki, slot: SLOT.kulit }, { g: sp.tinggi ? g.sepatuTinggi : g.sepatu, slot: SLOT.sepatu }];
   p.push({ g: geoRambut(`sol${sp.sol}`, () => new RoundedBoxGeometry(0.21, sp.sol, 0.4, 3, Math.min(0.032, sp.sol * 0.45))), slot: SLOT.aksen, m: geser(0, -0.797 + sp.sol / 2, 0.062) });
   if (sp.strip) p.push({ g: geoRambut('stripSepatu', () => new RoundedBoxGeometry(0.215, 0.03, 0.16, 2, 0.012)), slot: SLOT.aksen, m: geser(0, -0.71, 0.08) });
   if (sp.tali) p.push({ g: geoRambut('taliSepatu', () => new RoundedBoxGeometry(0.2, 0.045, 0.2, 2, 0.015)), slot: SLOT.aksen, m: geser(0, -0.64, 0.07) });
-  const panjang = celana === 'panjang' || celana === 'jogger' || celana === 'track' || celana === 'kargo';
   if (celana === 'pendek' || celana === 'pendekGaris') p.push({ g: g.celanaPendek, slot: SLOT.celana });
   if (celana === 'pendekGaris') p.push({ g: g.garisCelana, slot: SLOT.aksen });
   if (celana === 'capri') p.push({ g: g.celanaCapri, slot: SLOT.celana });
@@ -482,67 +450,99 @@ const geometriKaki = (sisi: -1 | 1, celana: GayaCelana, sepatu: GayaSepatu) => a
   if (celana === 'jogger' || celana === 'kargo') p.push({ g: geoRambut('mansetCelana', () => new THREE.TorusGeometry(0.07, 0.016, 8, 18).rotateX(PI / 2)), slot: SLOT.celana, m: geser(0, -0.56, 0) });
   if (celana === 'kargo') p.push({ g: geoRambut('sakuKargo', () => new RoundedBoxGeometry(0.05, 0.12, 0.1, 2, 0.02)), slot: SLOT.celana, m: geser(sisi * 0.125, -0.2, 0) });
   return p;
-}, { pivotY: -0.36, zona: 0.05, arah: 1 });
+}, bobotKaki(sisi < 0 ? 'K' : 'R'), geser(sisi * X_PAHA, Y.pinggul, 0));
+
+/** HP hanya memakai lipatan: anyaman terlalu halus untuk layar kecil dan tiga sampel tekstur lebih murah dari enam. */
+const HP = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+/**
+ * Normal mapping pakaian, triplanar dari letak titik saat pose ikat: badan dibangun tanpa UV dan tanpa jahitan, dan
+ * dengan pose ikat kain menempel di badan saat tulang bergerak. Normalnya dihitung di ruang pose ikat, lalu diputar ke
+ * ruang kamera dengan matriks tulang yang sama dengan kulitnya (`vArah`).
+ */
+const GLSL_KAIN = `
+varying vec3 vIkat;
+varying vec3 vIkatN;
+varying mat3 vArah;
+varying vec2 vKain; // x = slot, y = kuat lipatan
+uniform sampler2DArray kain;
+/** xyz = geseran normal di ruang pose ikat, w = tinggi 0..1 */
+vec4 triplanar(vec3 p, vec3 w, float lapis) {
+  vec3 a = texture(kain, vec3(p.zy, lapis)).xyz, b = texture(kain, vec3(p.xz, lapis)).xyz, c = texture(kain, vec3(p.xy, lapis)).xyz;
+  vec2 na = a.xy * 2.0 - 1.0, nb = b.xy * 2.0 - 1.0, nc = c.xy * 2.0 - 1.0;
+  return vec4(vec3(0.0, na.y, na.x) * w.x + vec3(nb.x, 0.0, nb.y) * w.y + vec3(nc.x, nc.y, 0.0) * w.z, a.z * w.x + b.z * w.y + c.z * w.z);
+}
+/** Relief dan pengali warna (w) pakaian di titik ini; kulit, rambut, dan aksen tidak berubah. */
+vec4 kainDi() {
+  float slot = floor(vKain.x + 0.5), berkain = step(0.5, slot) * step(slot, 3.5);
+  vec3 w = pow(abs(normalize(vIkatN)), vec3(4.0)); w /= w.x + w.y + w.z;
+  vec4 l = triplanar(vIkat * ${(1 / UKURAN_LIPATAN).toFixed(3)}, w, ${LAPIS_LIPATAN}.0);
+  vec4 hasil = vec4(l.xyz * vKain.y, mix(1.0, 0.86 + 0.2 * l.w, min(1.0, vKain.y)));
+#ifdef ANYAMAN
+  vec3 p = vIkat * ${(1 / UKURAN_KAIN).toFixed(3)};
+  vec4 k = triplanar(p, w, clamp(slot - 1.0, 0.0, 2.0));
+  // Anyaman memudar sebelum benangnya lebih kecil dari piksel; tanpa itu muncul pola gelombang (moire) dari jarak main.
+  float jelas = 1.0 - smoothstep(0.12, 0.38, 18.0 * max(length(dFdx(p)), length(dFdy(p))));
+  hasil.xyz += k.xyz * 0.9 * jelas;
+  hasil.w *= 0.943 + 0.26 * (k.w - 0.55) * jelas;
+#endif
+  return mix(vec4(0.0, 0.0, 0.0, 1.0), hasil, berkain);
+}`;
 
 /** Satu bahan per avatar; warna dibaca dari palet lewat atribut `slot`. Program shader dibagi semua avatar. Kain dan kulit sama-sama kasar dan tidak berlogam. */
 function bahanAvatar(pr: Profil): THREE.MeshPhysicalMaterial {
   // Panduan Pebble: kulit dan pakaian dengan sheen (kilau lembut seperti beludru), tanpa logam.
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0, sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xfff1e6) });
   const palet = [pr.kulit, pr.baju, pr.celana, pr.sepatu, pr.rambut, PALET.putih].map((c) => new THREE.Color(c));
+  if (!HP) m.defines = { ...m.defines, ANYAMAN: '' };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.palet = { value: palet };
     sh.uniforms.kasarSlot = { value: KASAR_SLOT };
+    sh.uniforms.kain = { value: teksturPakaian() };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float slot;\nuniform vec3 palet[6];\nuniform float kasarSlot[6];\nvarying vec3 vTint;\nvarying float vKasar;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = palet[int(slot + 0.5)];\nvKasar = kasarSlot[int(slot + 0.5)];');
+      .replace('#include <common>', '#include <common>\nattribute float slot;\nuniform vec3 palet[6];\nuniform float kasarSlot[6];\nvarying vec3 vTint;\nvarying float vKasar;\nvarying vec3 vIkat;\nvarying vec3 vIkatN;\nvarying mat3 vArah;\nvarying vec2 vKain;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIkat = position; vIkatN = normal; vArah = normalMatrix * mat3(skinMatrix);\n// Bobot kedua selalu milik tulang siku, lutut, atau perut (lihat tulang.ts): di sanalah kain berkumpul.\nvKain = vec2(slot, slot < 2.5 ? 0.35 + 0.65 * skinWeight.y : 0.0);\nvTint = palet[int(slot + 0.5)];\nvKasar = kasarSlot[int(slot + 0.5)];');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying float vKasar;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
+      .replace('#include <common>', `#include <common>\nvarying vec3 vTint;\nvarying float vKasar;${GLSL_KAIN}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nvec4 reliefKain = kainDi();\ndiffuseColor.rgb *= vTint * reliefKain.w;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + vArah * reliefKain.xyz);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vKasar;');
   };
-  m.customProgramCacheKey = () => 'avatar-palet-sheen';
+  m.customProgramCacheKey = () => 'avatar-palet-sheen-normal';
   return m;
 }
 
 /* ---------- perakitan ---------- */
-function sendi(induk: THREE.Object3D, x: number, y: number): THREE.Group {
-  const j = new THREE.Group();
-  j.position.set(x, y, 0);
-  induk.add(j);
-  return j;
-}
-
 export function buatAvatar(pr: Profil): Avatar {
   const g = geo();
   const mAvatar = bahanAvatar(pr);
-  const grup = new THREE.Group(), panggul = new THREE.Group(), badan = new THREE.Group();
-  panggul.position.y = 0.78; badan.position.y = -0.78; // semua koordinat badan tetap seperti sebelumnya; hanya poros putarnya di pinggul
-  panggul.add(badan); grup.add(panggul);
-  const morf: THREE.Mesh[] = [];
-  const pasang = (induk: THREE.Object3D, geometri: THREE.BufferGeometry): void => {
-    const mesh = new THREE.Mesh(geometri, mAvatar);
+  const grup = new THREE.Group(), { tulang, skeleton } = buatKerangka();
+  grup.add(tulang.pinggul);
+  grup.updateMatrixWorld(true);
+  const morf: THREE.SkinnedMesh[] = [];
+  const kulit = (geometri: THREE.BufferGeometry): void => {
+    const mesh = new THREE.SkinnedMesh(geometri, mAvatar);
     mesh.castShadow = true;
-    induk.add(mesh);
+    mesh.bind(skeleton, new THREE.Matrix4());
+    // Bola batas tetap yang memuat semua pose: menghitungnya dari titik berkulit mahal, dan hasilnya basi begitu tulang bergerak.
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2);
+    grup.add(mesh);
     morf.push(mesh);
   };
 
   const wanita = pr.gender === 'wanita';
-  pasang(badan, geometriBadan(pr.gayaRambut, pr.gayaBaju, wanita, pr.gayaCelana === 'rok'));
+  kulit(geometriBadan(pr.gayaRambut, pr.gayaBaju, wanita, pr.gayaCelana === 'rok'));
+  for (const s of [-1, 1] as const) { kulit(geometriKaki(s, pr.gayaCelana, pr.gayaSepatu)); kulit(geometriLengan(s, pr.gayaBaju)); }
   const geoRambutnya = geometriRambut(pr.gayaRambut);
   if (geoRambutnya) {
     const r = new THREE.Mesh(geoRambutnya, bahanRambut(pr.rambut));
-    r.position.set(0, TINGGI_KEPALA, 0); r.scale.setScalar(SKALA_KEPALA); r.castShadow = true; r.userData.tanpaGaris = true;
-    badan.add(r);
+    r.position.set(0, TINGGI_KEPALA - Y.kepala, 0); r.scale.setScalar(SKALA_KEPALA); r.castShadow = true; r.userData.tanpaGaris = true;
+    tulang.kepala.add(r);
   }
-  const kakiK = sendi(badan, -0.12, 0.78), kakiR = sendi(badan, 0.12, 0.78);
-  pasang(kakiK, geometriKaki(-1, pr.gayaCelana, pr.gayaSepatu)); pasang(kakiR, geometriKaki(1, pr.gayaCelana, pr.gayaSepatu));
-  const lenganK = sendi(badan, -0.3, 1.34), lenganR = sendi(badan, 0.3, 1.34);
-  pasang(lenganK, geometriLengan(-1, pr.gayaBaju)); pasang(lenganR, geometriLengan(1, pr.gayaBaju));
 
   // Barang di genggaman: dumbbell di telapak, tersembunyi sampai pose yang memerlukannya.
-  const pegang = [lenganK, lenganR].map((l) => {
+  const pegang = [tulang.tanganK, tulang.tanganR].map((l) => {
     const d = new THREE.Group();
-    d.position.set(0, -0.6, 0.02); d.visible = false;
+    d.position.set(0, Y.genggam - Y.pergelangan, 0.02); d.visible = false;
     const logam = bahan(PALET.logam), pelat = bahan(PALET.hitam), aksen = bahan(PALET.jingga);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 8), logam); bar.rotation.z = Math.PI / 2;
     d.add(bar);
@@ -553,13 +553,13 @@ export function buatAvatar(pr: Profil): Avatar {
     return d;
   });
 
-  if (pr.gayaBaju === 'hoodie') badan.add(headphone());
+  if (pr.gayaBaju === 'hoodie') { const h = headphone(); h.position.y = -Y.dada; tulang.dada.add(h); }
 
   // Wajah: bagian yang bergerak sendiri (kedip, ekspresi) atau tidak berlampu, jadi tetap terpisah.
   const kepala = new THREE.Group();
-  kepala.position.set(0, TINGGI_KEPALA, 0);
+  kepala.position.set(0, TINGGI_KEPALA - Y.kepala, 0);
   kepala.scale.setScalar(SKALA_KEPALA);
-  badan.add(kepala);
+  tulang.kepala.add(kepala);
   const mata: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
     // Satu grup per mata supaya kedipan (skala Y) menutup putih mata, iris, dan kilaunya bersama-sama.
@@ -592,13 +592,13 @@ export function buatAvatar(pr: Profil): Avatar {
   let logo: THREE.Mesh | null = null;
   if (pr.gayaBaju === 'kaosFtl') {
     logo = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshBasicMaterial({ map: logoFtl(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    logo.position.set(0, 1.2, 0.165); logo.userData.tanpaGaris = true;
-    badan.add(logo);
+    logo.position.set(0, 1.2 - Y.dada, 0.165); logo.userData.tanpaGaris = true;
+    tulang.dada.add(logo);
   }
 
   grup.add(bayanganKontak(0.95));
 
-  return { grup, panggul, badan, kepala, kakiK, kakiR, lenganK, lenganR, lenganM: [morf[3] as THREE.Mesh, morf[4] as THREE.Mesh], kakiM: [morf[1] as THREE.Mesh, morf[2] as THREE.Mesh], pegang, fase: 0, mata, kedipT: 2, morf, mulut, pipi, ekspresi: 'senyum', logo, wanita };
+  return { grup, tulang, skeleton, pegang, fase: 0, mata, kedipT: 2, morf, mulut, pipi, ekspresi: 'senyum', logo, wanita };
 }
 
 /** Bentuk tubuh dari komposisi 0..1. Dipanggil tiap bingkai dengan nilai yang sudah dihaluskan. */
@@ -608,12 +608,19 @@ export function terapkanTubuh(a: Avatar, lemak: number, otot: number): void {
     if (w) { w[0] = lemak; w[1] = otot; }
   }
   const sx = 0.3 + 0.05 * lemak + 0.05 * otot - (a.wanita ? 0.025 : 0);
-  a.lenganK.position.x = -sx; a.lenganR.position.x = sx;
+  a.tulang.lenganAtasK.position.x = -sx; a.tulang.lenganAtasR.position.x = sx;
   const kx = 0.12 + 0.04 * lemak + 0.01 * otot;
-  a.kakiK.position.x = -kx; a.kakiR.position.x = kx;
+  a.tulang.pahaK.position.x = -kx; a.tulang.pahaR.position.x = kx;
   a.mulut.position.z = 0.29 + 0.03 * lemak;
   if (a.logo) a.logo.position.z = 0.165 + 0.1 * lemak + 0.03 * otot;
   for (const p of a.pipi) p.position.z = 0.27 + 0.035 * lemak;
+}
+
+/** Lepas sumber daya GPU milik satu avatar (bahan dan tekstur tulang). Geometrinya dibagi, jadi dibiarkan. */
+export function buangAvatar(a: Avatar): void {
+  a.grup.removeFromParent();
+  (a.morf[0]?.material as THREE.Material | undefined)?.dispose();
+  a.skeleton.dispose();
 }
 
 export function atur(a: Avatar, e: Ekspresi): void {

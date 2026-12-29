@@ -6,15 +6,15 @@
  */
 import * as THREE from 'three';
 import type { JenisAlat } from '../data/alat';
-import { balok, bola, kapsul, nyala, pelatTebal, PEBBLE, silinder, tabungKurva, tekstur } from './bahan';
+import { bahan, balok, bola, kapsul, nyala, pelatTebal, PEBBLE, silinder, tabungKurva, tekstur } from './bahan';
 import { mandiri } from './gabung';
 import { matrasYoga, sofaBoucle } from './perabot';
 
-const SLATE = PEBBLE.slate, PUTIH = PEBBLE.putih, KROM = PEBBLE.krom, KARET = PEBBLE.karet, JOK = PEBBLE.jok;
+const SLATE = PEBBLE.slate, PUTIH = PEBBLE.putih, KROM = PEBBLE.krom, GENGGAM = PEBBLE.genggam, KARET = PEBBLE.karet, JOK = PEBBLE.jok;
 /** Pelat beban dan aksen (porsi 10% palet): koral, biru langit, kuning, nila. */
 const WARNA_PELAT = { koral: 0xf43f5e, langit: 0x38bdf8, kuning: 0xfbbf24, nila: 0x818cf8 } as const;
-const pelat = (w: number) => new THREE.MeshStandardMaterial({ color: w, roughness: 0.52, metalness: 0.06 });
-const AKSEN = () => new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.05 });
+const pelat = (w: number) => bahan(w, 0.52, 0.06, 'karet');
+const AKSEN = () => bahan(0x38bdf8, 0.35, 0.05);
 
 /** Layar konsol treadmill (dibagi semua treadmill): angka laju, tanjakan, dan grafik batang seperti layar prototipe. */
 let texLayar: THREE.CanvasTexture | null = null;
@@ -78,7 +78,7 @@ function bench(g: THREE.Group): void {
   }
   const bar = new THREE.Group();
   bar.position.set(0, 1.02, -0.55);
-  kapsul(bar, 0.022, 1.85, KROM(), 0, 0, 0, 0, Math.PI / 2);
+  kapsul(bar, 0.022, 1.85, GENGGAM(), 0, 0, 0, 0, Math.PI / 2);
   const nila = pelat(WARNA_PELAT.nila);
   for (const px of [-0.72, 0.72]) {
     silinder(bar, 0.2, 0.07, nila, px, 0, 0, 0, Math.PI / 2, 22);
@@ -97,7 +97,7 @@ function rak(g: THREE.Group): void {
     for (let i = 0; i < 4; i++) {
       const dz = -0.66 + i * 0.44, r = 0.072 + (tier === 0 ? 0.022 : 0) + i * 0.004;
       const x = tier === 0 ? 0.08 : -0.02, y = sy + r + 0.03;
-      kapsul(g, 0.02, 0.22, KROM(), x, y, dz, 0, Math.PI / 2);
+      kapsul(g, 0.02, 0.22, GENGGAM(), x, y, dz, 0, Math.PI / 2);
       const m = tier === 0 ? kepalaGelap : new THREE.MeshStandardMaterial({ color: warna[i + 2] as number, roughness: 0.45 });
       for (const hx of [-0.12, 0.12]) bola(g, r, m, x + hx, y, dz, 0.75, 1, 1, 16);
     }
@@ -156,9 +156,9 @@ function smith(g: THREE.Group): void {
     kapsul(g, 0.028, 1.28, KROM(), px, 0.84, 0, Math.PI / 2);                    // palang pengaman
   }
   kapsul(g, 0.048, 1.44, SLATE(), 0, 2.42, -0.66, 0, Math.PI / 2);
-  kapsul(g, 0.03, 1.42, KROM(), 0, 2.38, 0.66, 0, Math.PI / 2);                  // pull-up
+  kapsul(g, 0.03, 1.42, GENGGAM(), 0, 2.38, 0.66, 0, Math.PI / 2);                  // pull-up
   const bar = new THREE.Group(); bar.position.set(0, 1.3, -0.35);
-  kapsul(bar, 0.026, 2.28, KROM(), 0, 0, 0, 0, Math.PI / 2);
+  kapsul(bar, 0.026, 2.28, GENGGAM(), 0, 0, 0, 0, Math.PI / 2);
   for (const p of [{ off: 0.78, r: 0.25, t: 0.045, w: WARNA_PELAT.koral }, { off: 0.87, r: 0.23, t: 0.042, w: WARNA_PELAT.langit }, { off: 0.95, r: 0.2, t: 0.036, w: WARNA_PELAT.kuning }]) {
     const m = pelat(p.w);
     for (const sisi of [-1, 1]) pelatTebal(bar, p.r, p.t, m, sisi * p.off);
@@ -177,9 +177,10 @@ function elips(g: THREE.Group): void {
     const pedal = new THREE.Group(); pedal.position.set(sx, 0.2, 0);
     balok(pedal, 0.14, 0.05, 0.34, 0.02, KARET(), 0, 0, 0);
     gerak(g, `pedal${nama}`, pedal);
-    const gagang = new THREE.Group(); gagang.position.set(sx * 1.4, 1.2, 0.55);
-    kapsul(gagang, 0.028, 0.66, SLATE(), 0, -0.35, 0);
-    kapsul(gagang, 0.04, 0.1, AKSEN(), 0, -0.7, 0, Math.PI / 2);
+    // Tuas berporos di bawah dan digenggam di ujung atas, setinggi dada supaya terjangkau lengan chibi.
+    const gagang = new THREE.Group(); gagang.position.set(sx * 1.6, 0.5, 0.36);
+    kapsul(gagang, 0.028, 0.6, SLATE(), 0, 0.3, 0);
+    kapsul(gagang, 0.04, 0.12, AKSEN(), 0, 0.66, 0);
     gerak(g, `gagang${nama}`, gagang);
   }
 }

@@ -12,6 +12,7 @@ import { dalamGedung } from '../sim/lantai';
 import { bahan, balok, geoBalokBulat, geoLempeng, kapsul, PEBBLE, pendar, tekstur, teksturKaret, teksturKayu, teksturRumput } from './bahan';
 import type { Gedung3D } from './denah';
 import { gabungStatis } from './gabung';
+import { reliefGambar } from './tekstur';
 import { buatPerabot, plasterStudio } from './perabot';
 
 type Inlay = Extract<Denah['permukaan'][number], { jenis: 'inlay' }>;
@@ -20,7 +21,7 @@ const texInlay: Partial<Record<Inlay['bahan'], THREE.Texture>> = {};
 export function lempengLantai(s: Inlay): THREE.Mesh {
   const t = texInlay[s.bahan] ??= s.bahan === 'karet' ? teksturKaret() : s.bahan === 'kayu' ? teksturKayu() : teksturRumput();
   const sifat = s.bahan === 'karet' ? { roughness: 0.8, metalness: 0.05 } : s.bahan === 'kayu' ? { roughness: 0.42, metalness: 0.04 } : { roughness: 0.92, metalness: 0 };
-  const m = new THREE.Mesh(geoLempeng(s.w, s.d, 0.02, s.r, 0.012), new THREE.MeshStandardMaterial({ map: t, ...sifat }));
+  const m = new THREE.Mesh(geoLempeng(s.w, s.d, 0.02, s.r, 0.012), new THREE.MeshStandardMaterial({ map: t, ...sifat, ...reliefGambar(t, s.bahan === 'kayu' ? 2.2 : 1.4) }));
   m.rotation.x = -Math.PI / 2;
   m.position.set(s.x, s.bahan === 'rumput' ? 0.022 : s.bahan === 'kayu' ? 0.013 : 0.012, s.z);
   m.receiveShadow = true;
@@ -73,7 +74,7 @@ export function buatStudio(scene: THREE.Scene, d: Denah): Gedung3D {
   // Tanah gelap di luar supaya dari layar menu studio terlihat berdiri di atas sesuatu, bukan melayang di langit.
   const tanah = new THREE.Mesh(new THREE.PlaneGeometry(W + 40, D + 40), bahan(0x1a2030, 0.95, 0));
   tanah.rotation.x = -Math.PI / 2; tanah.position.y = -0.02; tanah.receiveShadow = true; akar.add(tanah);
-  const dasar = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, D + 0.5), bahan(0xe6dfd3, 0.65, 0));
+  const dasar = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, D + 0.5), bahan(0xe6dfd3, 0.65, 0, 'plester'));
   dasar.rotation.x = -Math.PI / 2; dasar.receiveShadow = true; akar.add(dasar);
   for (const s of d.permukaan) if (s.jenis === 'inlay') akar.add(lempengLantai(s));
 
@@ -123,7 +124,7 @@ export function buatStudio(scene: THREE.Scene, d: Denah): Gedung3D {
   const halo = new THREE.Mesh(geoLempeng(9.6, 2.45, 0.04, 1.22, 0.02), pendarBaru(0xffe8c2, 0x38bdf8, 1.5, 0.3));
   halo.position.z = -0.02; halo.userData.dinamis = true; cermin.add(halo);
   const bingkai = new THREE.Mesh(geoLempeng(9.35, 2.25, 0.08, 1.12, 0.03), ek); bingkai.position.z = 0.02; cermin.add(bingkai);
-  const kacaCermin = new THREE.Mesh(geoLempeng(9.05, 1.98, 0.03, 0.99, 0.01), bahan(0xe2eef8, 0.05, 0.96)); kacaCermin.position.z = 0.06; cermin.add(kacaCermin);
+  const kacaCermin = new THREE.Mesh(geoLempeng(9.05, 1.98, 0.03, 0.99, 0.01), bahan(0xe2eef8, 0.05, 0.96)); kacaCermin.position.z = 0.08; cermin.add(kacaCermin);
   dindingKiri.add(cermin);
 
   /* ---------- papan nama pil di dinding belakang ---------- */
@@ -134,7 +135,7 @@ export function buatStudio(scene: THREE.Scene, d: Denah): Gedung3D {
   papan.position.set(1.6, 3.65, -HZ + 0.205); papan.userData.tanpaGaris = true; dindingBelakang.add(papan);
 
   /* ---------- plafon: cove pil bercahaya dan bola lampu gantung ---------- */
-  const atap = new THREE.Mesh(new THREE.PlaneGeometry(W, D), bahan(0xe8e2d8, 0.9, 0));
+  const atap = new THREE.Mesh(new THREE.PlaneGeometry(W, D), bahan(0xe8e2d8, 0.9, 0, 'plester'));
   atap.rotation.x = Math.PI / 2; atap.position.y = H; atap.userData.tanpaGaris = true; plafon.add(atap);
   const NEON = [0x38bdf8, 0xf472b6, 0xfbbf24];
   const cove = [{ x: -5.8, w: 3.4 }, { x: 0.8, w: 3.4 }, { x: 7.4, w: 3.0 }].map((c) => ({ ...c, x: (c.x * HX) / 11 }));

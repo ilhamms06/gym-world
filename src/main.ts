@@ -11,12 +11,13 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { DefAlat } from './data/alat';
 import { bangunClub, CLUB, type Club } from './data/club';
 import { KUNCI_DRAF } from './builder/kunci';
-import { buatAvatar, terapkanTubuh, type Avatar } from './render/avatar';
+import { buangAvatar, buatAvatar, terapkanTubuh, type Avatar } from './render/avatar';
 import { animasiAvatar, pulihkanBagian, type Pose } from './render/gerakan';
 import { buatDunia, type Tabrak } from './render/dunia';
 import { TINGGI_PEDESTAL } from './render/ruangGanti';
 import type { Interaksi } from './sim/denah';
-import { buatEfek } from './render/efek';
+import { PassBuram } from './render/buram';
+import { buatEfek, WARNA_KILAU } from './render/efek';
 import { garis } from './render/garis';
 import { lantaiDari, tinggiTanah } from './sim/lantai';
 import { TEMPAT, titikPakai as titikPakaiDi } from './sim/tempat';
@@ -100,9 +101,18 @@ const dunia = buatDunia(klub);
  * Di HP dimatikan: satu lintasan layar penuh tambahan terlalu mahal, dan neon tetap terlihat menyala tanpa pendar.
  */
 let komposer: EffectComposer | null = null;
+/** Motion blur ikut mati di HP dengan alasan yang sama dengan bloom. */
+let buram: PassBuram | null = null;
+const kurangiGerak = matchMedia('(prefers-reduced-motion: reduce)');
 if (!HP) {
-  komposer = new EffectComposer(renderer);
+  const sasaran = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  sasaran.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); // dibaca motion blur untuk gerak kamera
+  komposer = new EffectComposer(renderer, sasaran);
+  komposer.setPixelRatio(renderer.getPixelRatio());
   komposer.addPass(new RenderPass(dunia.scene, kamera));
+  // Sebelum bloom, supaya neon yang mengabur ikut berpendar sepanjang jejaknya.
+  buram = new PassBuram(dunia.scene, kamera);
+  komposer.addPass(buram);
   // Ambang 1,6: dengan cahaya redup, permukaan biasa jauh di bawahnya; hanya neon (kecerahan 6x) yang berpendar.
   komposer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.25, 1.6));
   komposer.addPass(new OutputPass());
@@ -120,11 +130,11 @@ function pasangAvatar(pr: Profil): Avatar {
 let avatar = pasangAvatar(profilAktif);
 function gantiAvatar(pr: Profil): void {
   profilAktif = pr;
-  dunia.scene.remove(avatar.grup);
+  buangAvatar(avatar);
   avatar = pasangAvatar(pr);
 }
-const efek = buatEfek(dunia.scene);
-const kerumunan = new Kerumunan(dunia.scene, gedung, klub.alat, dunia.bagianAlat);
+const efek = buatEfek(dunia.scene, { ringan: HP, tenang: () => kurangiGerak.matches, hx: gedung.hx, hz: gedung.hz });
+const kerumunan = new Kerumunan(dunia.scene, gedung, klub.alat, dunia.bagianAlat, efek);
 /** Gelembung chat dan emote untuk pemain sendiri dan pemain lain. `ruang` dideklarasikan lebih bawah; dipakai hanya saat bingkai berjalan. */
 const gelembung = new Gelembung(dunia.scene, (id) => (id === ruang?.id ? { x: pos.x, y: pos.y, z: pos.z, tampil: true } : kerumunan.posisiKepala(id)));
 
@@ -243,6 +253,7 @@ function terapkanCahaya(dt: number): void {
   dunia.scene.environmentIntensity = l(SIANG.env, MALAM.env, k);
   renderer.toneMappingExposure = l(SIANG.paparan, MALAM.paparan, k);
   dunia.gedung.aturMalam?.(k);
+  efek.aturMalam(k);
 }
 terapkanCahaya(0);
 
@@ -379,6 +390,7 @@ function tampilkanMain(jenis: 'rep' | 'tick' | 'napas' | 'sofa', h: HasilMain, a
     const n = arg as Nilai, hd = MINI.beban.hadiah[n];
     if (hd.xp > 0) {
       popup(`${LABEL_NILAI[n]}  +${hd.xp} XP`, n === 'sempurna' ? 'amber' : n === 'bagus' ? 'mint' : '');
+      if (n !== 'oke') efek.kilauTangan(avatar, n === 'sempurna' ? 9 : 4, n === 'sempurna' ? WARNA_KILAU.emas : WARNA_KILAU.mint);
       setTimeout(() => popup(`+${hd.koin} Koin`, 'amber', 34), 140);
       (n === 'sempurna' ? sfx.sempurna : n === 'bagus' ? sfx.ding : sfx.klik)();
       setTimeout(() => sfx.koin(), 120);
@@ -389,6 +401,7 @@ function tampilkanMain(jenis: 'rep' | 'tick' | 'napas' | 'sofa', h: HasilMain, a
     if (h.xp > 0) {
       const sempurna = arg === 'sempurna';
       popup(sempurna ? `ZEN SEMPURNA  +${MINI.yoga.sempurna.xp} XP` : `NAPAS TENANG  +${MINI.yoga.tenang.xp} XP`, 'mint');
+      efek.aura(pos.x, pos.y, pos.z, sempurna ? 26 : 12, WARNA_KILAU.mint);
       setTimeout(() => popup(`+${MINI.yoga.energi} Energi`, '', 34), 150);
       sfx.sempurna();
     } else { popup('COBA LAGI', 'rose'); sfx.meleset(); }
@@ -397,7 +410,7 @@ function tampilkanMain(jenis: 'rep' | 'tick' | 'napas' | 'sofa', h: HasilMain, a
     const d = TARGET_HARIAN.find((x) => x.id === id);
     if (d) { toast(`Target Selesai: ${d.judul}`, 'b', `+${d.koin} Koin & +${d.xp} XP`); sfx.koin(); }
   }
-  if (h.naikLv) { toast(`Naik Level: LV ${P.lv}`, 'b', `+${MINI.naikLevel.koin} Koin & energi penuh`); sfx.naikLevel(); efek.debu(pos.x, pos.z, 10, 1, pos.y); }
+  if (h.naikLv) { toast(`Naik Level: LV ${P.lv}`, 'b', `+${MINI.naikLevel.koin} Koin & energi penuh`); sfx.naikLevel(); efek.konfeti(pos.x, pos.y, pos.z); }
   if (h.habis) { toast('Energi Habis', 'r', 'Istirahat di sofa lounge untuk mengisi energi'); akhiriPakai('selesai'); }
   // Sekali saja, setelah pemain anonim mulai serius: ajak menyimpan akun sebelum progresnya terlalu berharga untuk hilang.
   if (S.akun?.anonim && h.naikLv && P.lv === 3) setTimeout(() => toast('Amankan progresmu', 'b', 'Settings > Simpan dengan Google'), 1800);
@@ -489,7 +502,7 @@ function mulaiRuang(): void {
         Object.assign(P, m.saya);
         teksKomik(`+${m.hasil.xp} XP!`);
         toast(`Spotter: +${m.hasil.xp} XP`, 'b');
-        if (m.hasil.naikLv) setTimeout(() => { teksKomik(`LEVEL ${P.lv}!`, 'lv'); sfx.naikLevel(); }, 700);
+        if (m.hasil.naikLv) setTimeout(() => { teksKomik(`LEVEL ${P.lv}!`, 'lv'); sfx.naikLevel(); efek.konfeti(pos.x, pos.y, pos.z); }, 700);
       } else toast(m.sah ? 'Terima kasih sudah jadi spotter!' : 'Spotter selesai. Tidak ada hadiah kali ini.');
     },
     saatKoreksi(x, y, z) { pos.set(x, y, z); },
@@ -770,7 +783,7 @@ const sudut = (a: number, b: number, k: number) => {
   const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   return a + d * k;
 };
-let bingkai = 0, tSimpan = 0, tDebu = 0;
+let bingkai = 0, tSimpan = 0;
 let terakhir = performance.now();
 const arahMaju = new THREE.Vector3(), arahKanan = new THREE.Vector3(), tujuan = new THREE.Vector3(), ideal = new THREE.Vector3();
 
@@ -826,14 +839,12 @@ function loop(now: number): void {
     metabolisme(P, dt);
   }
 
-  if (pose === 'lari') { tDebu -= dt; if (tDebu <= 0) { tDebu = 0.14; efek.debu(pos.x - Math.sin(yawBadan) * 0.3, pos.z - Math.cos(yawBadan) * 0.3, 1, 1, pos.y); } }
-  efek.perbarui(dt);
   // Lompat dan squash-stretch: regang saat di udara, pipih sesaat saat mendarat, lalu kembali halus.
   if (lompat.y > 0 || lompat.v > 0) {
     lompat.y += lompat.v * dt; lompat.v -= 17 * dt;
     const regang = Math.max(1, Math.min(1.18, 1 + Math.abs(lompat.v) * 0.025)), balik = 1 / Math.sqrt(regang);
     squashTuju.set(balik, regang, balik);
-    if (lompat.y <= 0) { lompat.y = 0; lompat.v = 0; squash.set(1.18, 0.78, 1.18); squashTuju.set(1, 1, 1); }
+    if (lompat.y <= 0) { lompat.y = 0; lompat.v = 0; efek.mendarat(pos.x, pos.y, pos.z); squash.set(1.18, 0.78, 1.18); squashTuju.set(1, 1, 1); }
     else if (!pakai) pose = 'lompat';
   } else squashTuju.set(1, 1, 1);
   squash.lerp(squashTuju, Math.min(1, dt * 14));
@@ -841,6 +852,7 @@ function loop(now: number): void {
   avatar.grup.position.set(pos.x, pos.y + tinggi + lompat.y + (mode === 'karakter' ? TINGGI_PEDESTAL : 0), pos.z);
   avatar.grup.rotation.y = yawBadan;
   animasiAvatar(avatar, dt, kec, pose, waktu, pakai ? dunia.bagianAlat.get(pakai.alat.id) : undefined, mini.lajuAnimasi());
+  if (mode === 'main') efek.ikuti(avatar, dt, pose, pos.y);
   // Studio creator: tombol putar ditahan memutar karakter terus, dan geser di layar memutar karakter (bukan kamera).
   if (mode === 'karakter') { yawPutar += putarTahan * dt * 2.4 - r.yaw * 2; yawBadan = sudut(yawBadan, yawPutar, Math.min(1, dt * 12)); }
   const sasaran = mode === 'karakter' ? bentukAwal(profilAktif.bentuk) : P;
@@ -879,6 +891,17 @@ function loop(now: number): void {
   dunia.perbarui(waktu, pos, masuk, kamera.position);
   kerumunan.perbarui(dt, waktu, dunia.gedung.lantai2Terlihat);
   gelembung.perbarui(dt);
+  efek.perbarui(dt, waktu, pos, kamera.position, mode === 'main' || mode === 'club');
+  if (buram) {
+    buram.enabled = mode === 'main' && !kurangiGerak.matches;
+    if (buram.enabled) {
+      buram.dt = dt; buram.sasaran.length = 0;
+      buram.sasaran.push(avatar.grup, ...gelembung.daftar());
+      const b = pakai && dunia.bagianAlat.get(pakai.alat.id);
+      if (b) buram.sasaran.push(...Object.values(b));
+      kerumunan.bergerak(kamera.position, buram.sasaran);
+    } else buram.putus();
+  }
   if (komposer) komposer.render(); else renderer.render(dunia.scene, kamera);
 
   if (mode === 'main') {
@@ -897,7 +920,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) simpa
 window.addEventListener('beforeunload', () => simpan(S));
 
 // Di pengembangan, pakaiAlat(id) memulai latihan tanpa batas waktu supaya gerakan bisa diamati lama.
-if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, ALAT: klub.alat, gedung, setMode, dunia, kerumunan, ruang: () => ruang, pakaiAlat: (id: string) => { const a = klub.alat.find((x) => x.id === id); if (!a) return; const tp = titikPakai(a); pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;  pakai = { alat: { ...a, durasi: 1e9 }, t: 0, mulai: performance.now() }; }, lantai: () => lantaiDari(gedung, pos.y) };
+if (import.meta.env.DEV) (window as unknown as { __ftl: unknown }).__ftl = { info: renderer.info, pos, kam, P, S, efek, buram, kilau: () => efek.kilauTangan(avatar, 9, WARNA_KILAU.emas), ALAT: klub.alat, gedung, setMode, dunia, kerumunan, ruang: () => ruang, pakaiAlat: (id: string) => { const a = klub.alat.find((x) => x.id === id); if (!a) return; const tp = titikPakai(a); pos.set(tp.x, tp.y, tp.z); yawBadan = tp.yaw;  pakai = { alat: { ...a, durasi: 1e9 }, t: 0, mulai: performance.now() }; }, lantai: () => lantaiDari(gedung, pos.y) };
 if (cloudAktif) {
   // Sesi dipulihkan (atau dibuat dari tautan email) sebelum layar pertama dipilih.
   const sesi = await sesiSaatIni();

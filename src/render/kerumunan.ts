@@ -8,15 +8,18 @@ import type { Gedung } from '../sim/denah';
 import { lantaiDari } from '../sim/lantai';
 import { poseDariKode, type InfoPemain, type PoseKode, type Siaran } from '../sim/protokol';
 import { TEMPAT } from '../sim/tempat';
-import { buatAvatar, terapkanTubuh, type Avatar } from './avatar';
+import { buangAvatar, buatAvatar, terapkanTubuh, type Avatar } from './avatar';
 import { tekstur } from './bahan';
 import type { BagianAlat } from './gerakan';
 import { animasiAvatar, pulihkanBagian } from './gerakan';
+import type { Efek } from './efek';
 import { garis } from './garis';
 
 /** Penundaan tampilan: posisi diinterpolasi antara dua siaran terakhir yang melingkupi waktu ini. */
 const TUNDA_MS = 150;
 const MAKS_CATATAN = 12;
+/** Lebih jauh dari ini gerak tubuh kurang dari satu piksel per bingkai. */
+const JARAK_BURAM = 14;
 
 interface Catatan { t: number; x: number; y: number; z: number; yaw: number }
 interface Jauh {
@@ -45,7 +48,7 @@ function labelNama(nama: string, lv: number): THREE.Sprite {
 
 export class Kerumunan {
   private peta = new Map<string, Jauh>();
-  constructor(private scene: THREE.Scene, private gedung: Gedung, private alat: DefAlat[], private bagian: Map<string, BagianAlat>) {}
+  constructor(private scene: THREE.Scene, private gedung: Gedung, private alat: DefAlat[], private bagian: Map<string, BagianAlat>, private efek: Efek) {}
 
   jumlah(): number { return this.peta.size; }
   /** Pemain sungguhan saja: NPC pengisi tidak dihitung online. */
@@ -84,8 +87,8 @@ export class Kerumunan {
   hapus(id: string): void {
     const j = this.peta.get(id); if (!j) return;
     if (j.alat) pulihkanBagian(this.bagian.get(j.alat));
-    this.scene.remove(j.avatar.grup, j.tag);
-    (j.avatar.morf[0]?.material as THREE.Material | undefined)?.dispose();
+    this.scene.remove(j.tag);
+    buangAvatar(j.avatar);
     j.tag.material.map?.dispose(); j.tag.material.dispose();
     this.peta.delete(id);
   }
@@ -135,6 +138,17 @@ export class Kerumunan {
       const lantai = lantaiDari(this.gedung, j.y);
       const tampil = (lantai === 0 || lantai2Terlihat) && !this.senyap.has(j.info.id);
       j.avatar.grup.visible = tampil; j.tag.visible = tampil;
+      this.efek.ikuti(j.avatar, dt, pose, j.y);
+    }
+  }
+
+  /** Benda bergerak milik pemain di dekat `mata`, untuk motion blur: avatar, label nama, dan bagian alat yang dipakainya. */
+  bergerak(mata: THREE.Vector3, keluar: THREE.Object3D[]): void {
+    for (const j of this.peta.values()) {
+      if (!j.avatar.grup.visible || j.avatar.grup.position.distanceToSquared(mata) > JARAK_BURAM ** 2) continue;
+      keluar.push(j.avatar.grup, j.tag);
+      const b = j.alat ? this.bagian.get(j.alat) : undefined;
+      if (b) keluar.push(...Object.values(b));
     }
   }
 

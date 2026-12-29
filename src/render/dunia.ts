@@ -13,6 +13,7 @@ import type { BagianAlat } from './gerakan';
 import { gabungStatis } from './gabung';
 import { buatRuangGanti } from './ruangGanti';
 import { garis } from './garis';
+import { petakanUV } from './tekstur';
 
 export type { Tabrak };
 
@@ -68,6 +69,7 @@ export function buatDunia(club: Club): Dunia {
 
   const latarGanti = buatRuangGanti(scene);
 
+  petakanUV(scene);
   garis(scene);
 
   return {

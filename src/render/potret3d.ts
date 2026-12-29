@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Profil } from '../sim/profil';
 import { bentukAwal } from '../sim/state';
-import { buatAvatar, terapkanTubuh } from './avatar';
+import { buangAvatar, buatAvatar, terapkanTubuh } from './avatar';
 import { garis } from './garis';
 
 let renderer: THREE.WebGLRenderer | null = null;
@@ -45,6 +45,5 @@ export function potretKepala(cv: HTMLCanvasElement, pr: Profil, fokus: Fokus = '
   const x = cv.getContext('2d') as CanvasRenderingContext2D;
   x.clearRect(0, 0, S, S);
   x.drawImage(renderer.domElement, 0, 0, S, S);
-  scene.remove(a.grup);
-  (a.morf[0]?.material as THREE.Material | undefined)?.dispose();
+  buangAvatar(a);
 }
